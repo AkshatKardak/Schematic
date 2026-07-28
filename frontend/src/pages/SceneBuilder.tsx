@@ -1,0 +1,224 @@
+import { useState, useCallback } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm, useFieldArray } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Canvas } from '@react-three/fiber'
+import { Line, OrthographicCamera } from '@react-three/drei'
+import { api } from '../lib/api'
+import type { Scene, TemplateType } from '../lib/types'
+import TemplatePreview from '../components/TemplatePreview'
+import StatusBadge from '../components/StatusBadge'
+import InlinePulse from '../components/Spinner'
+
+const TEMPLATES: TemplateType[] = ['linear_pipeline','hub_spoke','warehouse_grid','branching']
+
+const stageSchema = z.object({
+  title: z.string().min(1, 'Required'),
+  description: z.string(),
+  color: z.string(),
+})
+const sceneSchema = z.object({
+  stages: z.array(stageSchema).min(1, 'Add at least one stage'),
+})
+type FormData = z.infer<typeof sceneSchema>
+
+function LivePreview({ stages, activeIdx, template }: { stages: { title: string }[]; activeIdx: number; template: TemplateType }) {
+  const count = Math.max(stages.length, 1)
+  const spacing = 2.2
+  const positions: [number,number,number][] = Array.from({ length: count }, (_, i) => [
+    i * spacing - ((count - 1) * spacing) / 2, 0, 0,
+  ])
+
+  return (
+    <Canvas gl={{ alpha: true }} camera={{ position: [0, 0, 8], fov: 50 }}>
+      {positions.map((pos, i) => (
+        <mesh key={i} position={pos}>
+          <boxGeometry args={[0.45, 0.45, 0.45]} />
+          <meshBasicMaterial
+            color={i === activeIdx ? '#4CB8C4' : '#C9D6E3'}
+            wireframe
+          />
+        </mesh>
+      ))}
+      {positions.slice(1).map((pos, i) => (
+        <Line
+          key={i}
+          points={[positions[i], pos]}
+          color="#A67C3D"
+          lineWidth={1.2}
+          transparent
+          opacity={0.7}
+        />
+      ))}
+    </Canvas>
+  )
+}
+
+export default function SceneBuilder() {
+  const { id } = useParams<{ id: string }>()
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const [activeIdx, setActiveIdx] = useState(0)
+  const [selectedTemplate, setSelectedTemplate] = useState<TemplateType>('linear_pipeline')
+
+  const { data: scene, isLoading } = useQuery<Scene>({
+    queryKey: ['scene', id],
+    queryFn: () => api.get(`/projects/${id}/scenes`),
+    enabled: !!id,
+  })
+
+  const { register, control, handleSubmit, formState: { errors, isDirty } } = useForm<FormData>({
+    resolver: zodResolver(sceneSchema),
+    defaultValues: { stages: [{ title: '', description: '', color: '#A67C3D' }] },
+  })
+
+  const { fields, append, remove, move } = useFieldArray({ control, name: 'stages' })
+
+  const publish = useMutation({
+    mutationFn: (sceneId: string) => api.post(`/scenes/${sceneId}/publish`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['scene', id] }),
+  })
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-blueprint-paper flex items-center justify-center">
+        <InlinePulse rows={5} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-blueprint-paper flex flex-col">
+      {/* Top bar */}
+      <header className="sticky top-0 z-30 flex items-center justify-between px-6 py-3 border-b border-steel-border bg-blueprint-paper">
+        <button onClick={() => navigate('/dashboard')} className="font-display text-base font-semibold">
+          <span className="text-brass">SCH</span><span className="text-graphite-text">EMATIC</span>
+        </button>
+        <div className="flex items-center gap-3">
+          {/* Template switcher */}
+          <select
+            value={selectedTemplate}
+            onChange={e => setSelectedTemplate(e.target.value as TemplateType)}
+            className="font-mono text-xs uppercase tracking-widest bg-white border border-steel-border rounded px-2 py-1 text-graphite-text"
+          >
+            {TEMPLATES.map(t => <option key={t} value={t}>{t.replace('_',' ')}</option>)}
+          </select>
+          {scene && <StatusBadge status={scene.status} />}
+          {scene && scene.status !== 'published' && (
+            <button
+              onClick={() => publish.mutate(scene.id)}
+              disabled={publish.isPending}
+              className="font-mono text-xs uppercase tracking-widest px-4 py-1.5 bg-brass hover:bg-polished-brass disabled:opacity-50 text-blueprint-ink rounded transition-colors"
+            >
+              {publish.isPending ? 'Publishing…' : 'Publish'}
+            </button>
+          )}
+          {scene?.status === 'published' && scene.share_slug && (
+            <a
+              href={`/p/${scene.share_slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-xs uppercase tracking-widest px-4 py-1.5 border border-olive-success text-olive-success rounded hover:bg-olive-success/10 transition-colors"
+            >
+              View Live →
+            </a>
+          )}
+        </div>
+      </header>
+
+      <div className="flex flex-1 overflow-hidden">
+        {/* LEFT: Stage list form */}
+        <aside className="w-80 border-r border-steel-border bg-white flex flex-col overflow-y-auto">
+          <div className="p-4 border-b border-steel-border">
+            <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted">Stages</p>
+          </div>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+            {fields.map((field, i) => (
+              <div
+                key={field.id}
+                onClick={() => setActiveIdx(i)}
+                className={`border rounded-lg p-3 cursor-pointer transition-colors ${
+                  i === activeIdx ? 'border-signal-cyan bg-signal-cyan/5' : 'border-steel-border hover:border-chalk-line'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted">
+                    STAGE {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); remove(i) }}
+                    className="font-mono text-[10px] text-oxide-red hover:text-oxide-red/70"
+                    aria-label="Remove stage"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <input
+                  {...register(`stages.${i}.title`)}
+                  placeholder="Stage title"
+                  className="w-full bg-transparent font-body text-sm text-graphite-text placeholder-graphite-muted/50 focus:outline-none"
+                  onClick={e => e.stopPropagation()}
+                />
+                {errors.stages?.[i]?.title && (
+                  <p className="mt-1 font-mono text-[10px] text-oxide-red">{errors.stages[i]!.title?.message}</p>
+                )}
+                <textarea
+                  {...register(`stages.${i}.description`)}
+                  placeholder="Description…"
+                  rows={2}
+                  className="w-full mt-2 bg-transparent font-body text-xs text-graphite-muted placeholder-graphite-muted/40 resize-none focus:outline-none"
+                  onClick={e => e.stopPropagation()}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="p-4 border-t border-steel-border">
+            <button
+              type="button"
+              onClick={() => append({ title: '', description: '', color: '#A67C3D' })}
+              className="w-full font-mono text-xs uppercase tracking-widest py-2 border border-dashed border-steel-border hover:border-brass text-graphite-muted hover:text-brass rounded transition-colors"
+            >
+              + Add Stage
+            </button>
+          </div>
+        </aside>
+
+        {/* RIGHT: Live 3D preview */}
+        <main className="flex-1 flex flex-col">
+          {/* CAD viewport frame */}
+          <div className="flex-1 relative bg-blueprint-ink m-4 rounded-lg border border-steel-border overflow-hidden">
+            {/* Corner tick marks */}
+            <div className="absolute top-2 left-2 w-4 h-4 border-t border-l border-chalk-line/40" />
+            <div className="absolute top-2 right-2 w-4 h-4 border-t border-r border-chalk-line/40" />
+            <div className="absolute bottom-2 left-2 w-4 h-4 border-b border-l border-chalk-line/40" />
+            <div className="absolute bottom-2 right-2 w-4 h-4 border-b border-r border-chalk-line/40" />
+            {/* Ruled grid overlay */}
+            <div className="absolute inset-0 pointer-events-none"
+              style={{
+                backgroundImage: 'linear-gradient(rgba(201,214,227,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(201,214,227,0.05) 1px, transparent 1px)',
+                backgroundSize: '40px 40px',
+              }}
+            />
+            <LivePreview
+              stages={fields}
+              activeIdx={activeIdx}
+              template={selectedTemplate}
+            />
+          </div>
+          {/* Bottom bar */}
+          <div className="px-4 pb-3 flex items-center gap-4">
+            <span className="font-mono text-xs text-graphite-muted uppercase tracking-widest">
+              STAGE {String(activeIdx + 1).padStart(2, '0')} / {String(fields.length).padStart(2, '0')}
+            </span>
+            <span className="font-mono text-xs text-graphite-muted uppercase tracking-widest">
+              {selectedTemplate.replace(/_/g,' ')}
+            </span>
+          </div>
+        </main>
+      </div>
+    </div>
+  )
+}
