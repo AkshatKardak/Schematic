@@ -2,6 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Reset ─────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 html {
@@ -14,11 +15,11 @@ html {
 
 body {
   min-height: 100dvh;
-  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
   font-size: 1rem;
   line-height: 1.6;
   color: #1A2530;
-  background-color: #F4F2EC;
+  background-color: #0E2238;
 }
 
 img, picture, video, canvas, svg { display: block; max-width: 100%; height: auto; }
@@ -28,12 +29,14 @@ input, button, textarea, select { font: inherit; color: inherit; }
 h1, h2, h3, h4, h5, h6 { text-wrap: balance; line-height: 1.15; }
 p, li { text-wrap: pretty; }
 
+/* ─── Focus ring: brass outline ─────────────────────────────────── */
 :focus-visible {
   outline: 2px solid #A67C3D;
-  outline-offset: 3px;
-  border-radius: 3px;
+  outline-offset: 2px;
+  border-radius: 2px;
 }
 
+/* ─── Reduced motion ─────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -45,7 +48,239 @@ p, li { text-wrap: pretty; }
 
 button { cursor: pointer; }
 
-/* Tailwind font utilities — must match tailwind.config.js fontFamily keys */
-.font-display { font-family: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif; }
-.font-body    { font-family: 'Inter Variable', 'Inter', system-ui, sans-serif; }
+/* ─── Font utilities ─────────────────────────────────────────────── */
+.font-display { font-family: 'Space Grotesk', system-ui, sans-serif; }
+.font-body    { font-family: 'Inter', system-ui, sans-serif; }
 .font-mono    { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+/* ─── CSS custom properties (design tokens) ─────────────────────── */
+:root {
+  --color-blueprint-ink:   #0E2238;
+  --color-blueprint-paper: #F4F2EC;
+  --color-chalk-line:      #C9D6E3;
+  --color-brass:           #A67C3D;
+  --color-signal-cyan:     #4CB8C4;
+  --color-graphite-text:   #1A2530;
+  --color-graphite-muted:  #6C7785;
+  --color-steel-border:    #30465C;
+  --color-polished-brass:  #C99A52;
+  --color-oxide-red:       #B55239;
+  --color-olive-success:   #6E8B5C;
+
+  --ease-expo-out:  cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-power2-out: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+
+  --duration-micro:  200ms;
+  --duration-short:  400ms;
+  --duration-medium: 600ms;
+  --duration-long:   900ms;
+  --duration-scene:  1200ms;
+}
+
+/* ─── Schematic component layer ─────────────────────────────────── */
+@layer components {
+
+  /* Brass CTA button */
+  .btn-brass {
+    @apply inline-flex items-center gap-2 px-6 py-3
+           bg-brass text-blueprint-ink
+           font-display font-semibold text-sm tracking-wide uppercase
+           rounded-sm border border-brass
+           transition-all duration-200;
+  }
+  .btn-brass:hover {
+    filter: brightness(1.08);
+  }
+  .btn-brass:focus-visible {
+    outline: 2px solid #A67C3D;
+    outline-offset: 2px;
+  }
+
+  /* Ghost / outline button */
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 px-6 py-3
+           bg-transparent text-chalk-line
+           font-display font-medium text-sm tracking-wide uppercase
+           rounded-sm border border-chalk-line/30
+           transition-all duration-200;
+  }
+  .btn-ghost:hover {
+    @apply border-chalk-line/70 text-blueprint-paper;
+  }
+
+  /* Section label (mono cyan tag above headings) */
+  .section-label {
+    @apply font-mono text-signal-cyan text-label-mono uppercase tracking-widest;
+  }
+
+  /* Display heading */
+  .heading-display {
+    @apply font-display font-bold uppercase tracking-tight text-blueprint-paper;
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    line-height: 1.05;
+  }
+
+  /* Section heading */
+  .heading-section {
+    @apply font-display font-bold uppercase tracking-tight text-blueprint-paper;
+    font-size: clamp(1.75rem, 3.5vw, 2.75rem);
+    line-height: 1.1;
+  }
+
+  /* Body copy on dark */
+  .body-dark {
+    @apply font-body text-chalk-line/80 text-base leading-relaxed;
+  }
+
+  /* Body copy on light (paper) */
+  .body-light {
+    @apply font-body text-graphite-text text-base leading-relaxed;
+  }
+
+  /* Mono label / metadata */
+  .label-mono {
+    @apply font-mono text-chalk-line/60 text-xs uppercase tracking-widest;
+  }
+
+  /* Brass rule — horizontal divider */
+  .brass-rule {
+    @apply block h-px bg-brass origin-left;
+  }
+
+  /* Schematic card (dark) */
+  .card-dark {
+    @apply bg-blueprint-ink border border-chalk-line/20 rounded-sm
+           transition-all duration-200;
+  }
+  .card-dark:hover {
+    @apply border-brass/60;
+  }
+
+  /* Schematic card (light) */
+  .card-light {
+    @apply bg-blueprint-paper border border-graphite-text/10 rounded-sm
+           transition-all duration-200;
+  }
+
+  /* Input — bottom-border only style */
+  .input-schematic {
+    @apply w-full bg-transparent border-0 border-b border-chalk-line/40
+           text-chalk-line placeholder:text-chalk-line/40
+           font-body text-sm py-2 px-0
+           outline-none transition-colors duration-200;
+  }
+  .input-schematic:focus {
+    @apply border-brass;
+  }
+
+  /* Input on light background */
+  .input-schematic-light {
+    @apply w-full bg-transparent border-0 border-b border-graphite-text/30
+           text-graphite-text placeholder:text-graphite-muted
+           font-body text-sm py-2 px-0
+           outline-none transition-colors duration-200;
+  }
+  .input-schematic-light:focus {
+    @apply border-brass;
+  }
+
+  /* Sidebar nav item */
+  .sidebar-item {
+    @apply flex items-center gap-3 px-4 py-2.5
+           text-chalk-line/60 font-body text-sm
+           rounded-sm transition-all duration-200
+           border-l-2 border-transparent;
+  }
+  .sidebar-item:hover {
+    @apply text-chalk-line bg-chalk-line/5;
+  }
+  .sidebar-item.active {
+    @apply text-brass border-l-brass bg-brass/5;
+  }
+
+  /* Skeleton shimmer */
+  .skeleton {
+    @apply bg-chalk-line/10 rounded-sm overflow-hidden relative;
+  }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0;
+    background: linear-gradient(90deg, transparent 0%, rgba(201,214,227,0.06) 50%, transparent 100%);
+    animation: shimmer 1.5s infinite;
+  }
+
+  /* Toast */
+  .toast {
+    @apply fixed bottom-6 right-6 z-50
+           bg-blueprint-ink border border-chalk-line/20 rounded-sm
+           px-4 py-3 font-mono text-xs text-chalk-line
+           shadow-lg;
+  }
+  .toast-success { @apply border-l-2 border-l-brass; }
+  .toast-error   { @apply border-l-2 border-l-signal-cyan; }
+
+  /* Modal overlay */
+  .modal-overlay {
+    @apply fixed inset-0 z-40 bg-blueprint-ink/70 backdrop-blur-sm
+           flex items-center justify-center p-4;
+  }
+  .modal-box {
+    @apply bg-blueprint-ink border border-chalk-line/20 rounded-sm
+           w-full max-w-lg p-8 animate-fade-in;
+  }
+
+  /* Pricing card */
+  .pricing-card {
+    @apply flex flex-col gap-6 p-8
+           bg-transparent border border-chalk-line/30 rounded-sm
+           transition-all duration-200;
+  }
+  .pricing-card:hover {
+    @apply border-chalk-line/70;
+  }
+  .pricing-card.featured {
+    @apply border-brass;
+  }
+
+  /* Tag / chip */
+  .tag {
+    @apply inline-block px-2.5 py-1
+           font-mono text-xs text-chalk-line/60 uppercase tracking-widest
+           border border-chalk-line/20 rounded-sm;
+  }
+
+  /* Dot nav (template gallery) */
+  .dot-nav-item {
+    @apply w-2 h-2 rounded-full bg-chalk-line/30
+           transition-all duration-300 cursor-pointer;
+  }
+  .dot-nav-item.active {
+    @apply bg-brass scale-125;
+  }
+}
+
+/* ─── Vignette overlay for hero ──────────────────────────────────── */
+.hero-vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 30%,
+    rgba(14, 34, 56, 0.55) 100%
+  );
+}
+
+/* ─── Scrollbar (subtle) ─────────────────────────────────────────── */
+::-webkit-scrollbar       { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 214, 227, 0.15);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(166, 124, 61, 0.5);
+}
+
+/* ─── Selection ──────────────────────────────────────────────────── */
+::selection {
+  background: rgba(166, 124, 61, 0.3);
+  color: #F4F2EC;
+}
