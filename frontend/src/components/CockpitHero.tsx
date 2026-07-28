@@ -1,45 +1,49 @@
-// CockpitHero v3 — Sazabi-style cockpit with:
-//   1. Fly-forward zoom as user scrolls (perspective scale)
-//   2. Clickable floating nodes that pop tooltip cards with connector lines
-//   3. Story chapters inside the cockpit per scroll
-//   4. Mouse/gyro parallax head-turn
+// CockpitHero v4 — cinematic copy, tighter scroll, depth parallax, inspect overlay
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-// ─── Story chapters ────────────────────────────────────────────────────────────
+// ─── Story chapters (no tag field) ───────────────────────────────────────────
 const CHAPTERS = [
   {
-    tag:     '001 — THE PROBLEM',
-    heading: 'You built\nsomething real.',
-    body:    'Your product is a pipeline. Data flows, systems talk, decisions cascade. But when you try to explain it — every format breaks.',
-    cta:     null,
+    heading: 'A system is not a screenshot.',
+    body: 'Your product has flow, dependency, and sequence. Static diagrams flatten all of that.',
+    cta: null,
   },
   {
-    tag:     '002 — THE TOOLS',
-    heading: 'Slides fail.\nDiagrams fail.',
-    body:    'Forty-box architecture diagrams that go nowhere. Loom recordings no one watches. Your complexity deserves better than static.',
-    cta:     null,
+    heading: 'People need to move through it.',
+    body: 'They should feel the handoff, the decision points, and the logic of the system as they scroll.',
+    cta: null,
   },
   {
-    tag:     '003 — THE INSIGHT',
-    heading: 'Systems\nhave rhythm.',
-    body:    'When you walk someone through your product in person — you gesture, sequence, reveal one layer at a time. Schematic puts that rhythm online.',
-    cta:     null,
+    heading: 'Schematic turns description into structure.',
+    body: 'Write what your product does in plain language and the system maps it into a visual narrative.',
+    cta: null,
   },
   {
-    tag:     '004 — THE METHOD',
-    heading: 'Describe.\nGenerate. Publish.',
-    body:    'Write in plain language. Pick a topology. Schematic builds a scroll-driven visual explainer — share a link, no code needed.',
-    cta:     'Start Building →',
+    heading: 'Inspect the generated story.',
+    body: 'Click into the system and see input, topology, flow, and publish output in one immersive sequence.',
+    cta: 'Inspect Story →',
   },
 ]
 
-// ─── Clickable node definitions (appear over city) ────────────────────────────
-// Each node lives at a % position in the viewport and triggers a tooltip card
+// ─── Scroll pacing breakpoints (intentional rhythm, not even stretch) ─────────
+const BREAKPOINTS = [0, 0.22, 0.5, 0.76, 1]
+
+const getChapterFromProgress = (pct: number) => {
+  for (let i = 0; i < BREAKPOINTS.length - 1; i++) {
+    if (pct >= BREAKPOINTS[i] && pct < BREAKPOINTS[i + 1]) return i
+  }
+  return CHAPTERS.length - 1
+}
+
+// ─── Scroll range: tight pinned section ──────────────────────────────────────
+const STORY_SCREENS = 3.35
+
+// ─── Guided product story nodes ──────────────────────────────────────────────
 const NODES: {
   id:    string
-  cx:    number   // % from left
-  cy:    number   // % from top
+  cx:    number
+  cy:    number
   color: string
   title: string
   body:  string
@@ -49,27 +53,30 @@ const NODES: {
     id:    'input',
     cx:    28, cy: 52,
     color: '#A67C3D',
-    title: 'Plain-Language Input',
-    body:  'Describe your product in one paragraph. Schematic parses intent, entities, and relationships — no diagram tools, no drag-and-drop.',
+    title: 'Describe your system',
+    body:  'Plain-language input becomes structured entities. Write one paragraph and Schematic parses intent, relationships, and components — no diagram tools.',
     dir:   'left',
   },
   {
     id:    'topology',
     cx:    55, cy: 44,
     color: '#4CB8C4',
-    title: 'Topology Engine',
-    body:  'Automatically selects the right graph shape — linear pipeline, hub-and-spoke, mesh, or tree — based on your description.',
+    title: 'Generate topology',
+    body:  'Schematic chooses pipeline, mesh, tree, or hub layout automatically based on the structure it finds in your description.',
     dir:   'right',
   },
   {
     id:    'publish',
     cx:    74, cy: 57,
     color: '#6E8B5C',
-    title: 'One-Link Publish',
-    body:  'Every explainer gets a public URL. Embed it in your docs, pitch deck, or product page. Viewers scroll through it — no login required.',
+    title: 'Publish the walkthrough',
+    body:  'Viewers scroll through a hosted explainer link. No login required — embed it in docs, a pitch deck, or a product page.',
     dir:   'right',
   },
 ]
+
+// ─── Inspect overlay steps ────────────────────────────────────────────────────
+const INSPECT_STEPS = ['Input', 'Parse', 'Topology', 'Publish']
 
 export default function CockpitHero({ loaded }: { loaded: boolean }) {
   const navigate    = useNavigate()
@@ -81,10 +88,12 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
   const rafRef      = useRef<number>(0)
 
   const [chapter,     setChapter]     = useState(0)
-  const [scrollPct,   setScrollPct]   = useState(0)   // 0..1 across full section
+  const [scrollPct,   setScrollPct]   = useState(0)
   const [activeNode,  setActiveNode]  = useState<string | null>(null)
+  const [inspectOpen, setInspectOpen] = useState(false)
+  const [inspectStep, setInspectStep] = useState(0)
 
-  // ─── Parallax + zoom RAF loop ─────────────────────────────────────────────
+  // ─── Parallax + zoom RAF loop — frame moves less than the world ───────────
   const tick = useCallback(() => {
     smoothed.current.x += (mouse.current.x - smoothed.current.x) * 0.055
     smoothed.current.y += (mouse.current.y - smoothed.current.y) * 0.055
@@ -92,19 +101,23 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
     const sy = smoothed.current.y
 
     if (envRef.current) {
-      // Zoom forward as scroll increases (1.04 → 1.35)
-      const zoom = 1.04 + scrollPct * 0.31
-      envRef.current.style.transform =
-        `perspective(900px)
-         rotateY(${sx * 10}deg)
-         rotateX(${sy * -6}deg)
-         scale(${zoom})`
+      const zoom = 1.02 + scrollPct * 0.22
+      envRef.current.style.transform = `
+        perspective(1100px)
+        translate3d(${sx * -18}px, ${sy * 10}px, 0)
+        rotateY(${sx * 8}deg)
+        rotateX(${sy * -4.5}deg)
+        scale(${zoom})
+      `
     }
     if (frameRef.current) {
-      frameRef.current.style.transform =
-        `perspective(1200px)
-         rotateY(${sx * 5}deg)
-         rotateX(${sy * -3}deg)`
+      frameRef.current.style.transform = `
+        perspective(1400px)
+        translate3d(${sx * -6}px, ${sy * 4}px, 0)
+        rotateY(${sx * 3.5}deg)
+        rotateX(${sy * -2}deg)
+        scale(1.08)
+      `
     }
     rafRef.current = requestAnimationFrame(tick)
   }, [scrollPct])
@@ -147,19 +160,19 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
     const el = sectionRef.current
     if (!el) return
     const onScroll = () => {
-      const rect    = el.getBoundingClientRect()
-      const total   = el.offsetHeight - window.innerHeight
+      const rect     = el.getBoundingClientRect()
+      const total    = el.offsetHeight - window.innerHeight
       const scrolled = Math.max(0, -rect.top)
       const pct      = Math.min(1, scrolled / total)
       setScrollPct(pct)
-      setChapter(Math.min(CHAPTERS.length - 1, Math.floor(pct * CHAPTERS.length)))
+      setChapter(getChapterFromProgress(pct))
     }
     window.addEventListener('scroll', onScroll, { passive: true })
     onScroll()
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Dismiss node tooltip on scroll or outside click
+  // Dismiss node tooltip on scroll
   useEffect(() => {
     const dismiss = () => setActiveNode(null)
     window.addEventListener('scroll', dismiss, { passive: true })
@@ -167,10 +180,10 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
   }, [])
 
   return (
-    <div ref={sectionRef} style={{ height: `${(CHAPTERS.length + 1) * 100}vh`, position: 'relative' }}>
+    <div ref={sectionRef} style={{ height: `${STORY_SCREENS * 100}vh`, position: 'relative' }}>
       <div style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'hidden' }}>
 
-        {/* ── Environment (zooms forward + parallax) ── */}
+        {/* ── Environment (zooms forward + depth parallax) ── */}
         <div
           ref={envRef}
           style={{
@@ -194,7 +207,7 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
           ))}
         </div>
 
-        {/* ── Cockpit frame (slower parallax) ── */}
+        {/* ── Cockpit frame (slower parallax, physically closer) ── */}
         <div ref={frameRef} style={{ position: 'absolute', inset: 0, willChange: 'transform', pointerEvents: 'none' }}>
           <CockpitFrame />
         </div>
@@ -202,7 +215,12 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
         {/* ── Story text (centre) ── */}
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 20, pointerEvents: 'none' }}>
           {CHAPTERS.map((ch, i) => (
-            <ChapterText key={i} ch={ch} visible={chapter === i && loaded} onCTA={() => navigate('/register')} />
+            <ChapterText
+              key={i}
+              ch={ch}
+              visible={chapter === i && loaded}
+              onCTA={() => setInspectOpen(true)}
+            />
           ))}
         </div>
 
@@ -219,13 +237,125 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
 
         {/* ── CRT scanlines ── */}
         <div style={{ position: 'absolute', inset: 0, zIndex: 5, pointerEvents: 'none', backgroundImage: 'repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(14,34,56,0.03) 2px, rgba(14,34,56,0.03) 4px)' }} />
+
+        {/* ── Inspect overlay ── */}
+        {inspectOpen && (
+          <InspectOverlay
+            step={inspectStep}
+            onStep={setInspectStep}
+            onClose={() => { setInspectOpen(false); setInspectStep(0) }}
+            onRegister={() => navigate('/register')}
+          />
+        )}
       </div>
 
       <style>{`
         @keyframes ck-fadein  { from { opacity:0; transform:translateX(-50%) translateY(10px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
         @keyframes ck-tooltip { from { opacity:0; transform:translateY(6px) scale(0.97); } to { opacity:1; transform:translateY(0) scale(1); } }
         @keyframes ck-pulse   { 0%,100% { r: 7; opacity: 0.8; } 50% { r: 10; opacity: 0.4; } }
+        @keyframes ck-overlay { from { opacity:0; transform:scale(0.97); } to { opacity:1; transform:scale(1); } }
       `}</style>
+    </div>
+  )
+}
+
+// ─── Inspect overlay ──────────────────────────────────────────────────────────
+function InspectOverlay({
+  step, onStep, onClose, onRegister,
+}: {
+  step: number
+  onStep: (s: number) => void
+  onClose: () => void
+  onRegister: () => void
+}) {
+  return (
+    <div
+      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+      style={{
+        position: 'absolute', inset: 0, zIndex: 60,
+        background: 'rgba(6,14,24,0.88)',
+        backdropFilter: 'blur(18px)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        animation: 'ck-overlay 400ms cubic-bezier(0.16,1,0.3,1) both',
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 520, padding: '2.5rem', border: '1px solid rgba(166,124,61,0.22)', background: 'rgba(10,22,38,0.95)', position: 'relative' }}>
+        {/* Close */}
+        <button
+          onClick={onClose}
+          style={{ position: 'absolute', top: 16, right: 16, background: 'none', border: 'none', color: 'rgba(201,214,227,0.4)', fontFamily: "'JetBrains Mono', monospace", fontSize: '0.65rem', letterSpacing: '0.15em', cursor: 'pointer', textTransform: 'uppercase' }}
+        >ESC</button>
+
+        {/* Step tabs */}
+        <div style={{ display: 'flex', gap: 4, marginBottom: '2rem' }}>
+          {INSPECT_STEPS.map((s, i) => (
+            <button
+              key={s}
+              onClick={() => onStep(i)}
+              style={{
+                flex: 1, padding: '0.5rem 0',
+                background: step === i ? 'rgba(166,124,61,0.15)' : 'transparent',
+                border: `1px solid ${step === i ? 'rgba(166,124,61,0.55)' : 'rgba(201,214,227,0.1)'}`,
+                color: step === i ? '#A67C3D' : 'rgba(201,214,227,0.35)',
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: '0.5625rem', letterSpacing: '0.18em', textTransform: 'uppercase',
+                cursor: 'pointer', transition: 'all 250ms',
+              }}
+            >{s}</button>
+          ))}
+        </div>
+
+        <InspectStepContent step={step} />
+
+        {/* Navigation */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2rem', gap: 12 }}>
+          {step > 0 ? (
+            <button
+              onClick={() => onStep(step - 1)}
+              style={{ padding: '0.6rem 1.5rem', background: 'transparent', border: '1px solid rgba(201,214,227,0.18)', color: 'rgba(201,214,227,0.5)', fontFamily: "'JetBrains Mono', monospace", fontSize: '0.65rem', letterSpacing: '0.14em', textTransform: 'uppercase', cursor: 'pointer' }}
+            >← Back</button>
+          ) : <span />}
+          {step < INSPECT_STEPS.length - 1 ? (
+            <button
+              onClick={() => onStep(step + 1)}
+              style={{ padding: '0.6rem 1.75rem', background: '#A67C3D', border: 'none', color: '#0E2238', fontFamily: "'JetBrains Mono', monospace", fontSize: '0.65rem', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, cursor: 'pointer' }}
+            >Next →</button>
+          ) : (
+            <button
+              onClick={onRegister}
+              style={{ padding: '0.6rem 1.75rem', background: '#A67C3D', border: 'none', color: '#0E2238', fontFamily: "'JetBrains Mono', monospace", fontSize: '0.65rem', letterSpacing: '0.14em', textTransform: 'uppercase', fontWeight: 700, cursor: 'pointer' }}
+            >Start Building →</button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function InspectStepContent({ step }: { step: number }) {
+  const content = [
+    {
+      heading: 'Input',
+      body: 'Describe your system in plain language. One paragraph is enough. Schematic reads it as a structured specification — no diagramming tools, no drag-and-drop grids.',
+    },
+    {
+      heading: 'Parse',
+      body: 'Entities, relationships, and decision points are extracted automatically. You see what the system understood before anything is rendered.',
+    },
+    {
+      heading: 'Topology',
+      body: 'The layout engine selects the right graph shape — linear pipeline, hub-and-spoke, mesh, or tree — based on the relationships it found.',
+    },
+    {
+      heading: 'Publish',
+      body: 'Every explainer becomes a scroll-driven walkthrough at a public URL. Embed it anywhere. Viewers move through it without logging in.',
+    },
+  ]
+  const c = content[step]
+  return (
+    <div>
+      <h3 style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif", fontWeight: 800, fontSize: 'clamp(1.5rem, 3vw, 2rem)', letterSpacing: '-0.02em', color: '#F4F2EC', marginBottom: '1rem' }}>{c.heading}</h3>
+      <p style={{ fontFamily: "'Inter', system-ui, sans-serif", fontSize: '0.9375rem', lineHeight: 1.75, color: 'rgba(201,214,227,0.65)' }}>{c.body}</p>
     </div>
   )
 }
@@ -260,7 +390,6 @@ function NodePin({
         onClick={onClick}
         style={{ position: 'relative', width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
       >
-        {/* Outer pulse ring */}
         <div style={{
           position: 'absolute', inset: -6,
           borderRadius: '50%',
@@ -269,7 +398,6 @@ function NodePin({
           animation: 'ck-pulse-ring 2s ease-in-out infinite',
           transition: 'opacity 300ms',
         }} />
-        {/* Core dot */}
         <div style={{
           width: 12, height: 12, borderRadius: '50%',
           background: node.color,
@@ -295,15 +423,12 @@ function NodePin({
             zIndex: 40,
           }}
         >
-          {/* Connector line */}
           <div style={{
             width: lineLen,
             height: 1,
             background: `linear-gradient(${isLeft ? '270deg' : '90deg'}, ${node.color}, transparent)`,
             flexShrink: 0,
           }} />
-
-          {/* Card */}
           <div style={{
             width: cardW,
             background: 'rgba(10,22,38,0.92)',
@@ -312,7 +437,6 @@ function NodePin({
             padding: '14px 16px',
             flexShrink: 0,
           }}>
-            {/* Card header */}
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
               <div style={{ width: 28, height: 28, borderRadius: 4, background: `${node.color}22`, border: `1px solid ${node.color}50`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                 <NodeIcon color={node.color} />
@@ -340,7 +464,7 @@ function NodeIcon({ color }: { color: string }) {
   )
 }
 
-// ─── Chapter text ──────────────────────────────────────────────────────────────
+// ─── Chapter text (no tag line) ────────────────────────────────────────────────
 function ChapterText({ ch, visible, onCTA }: { ch: typeof CHAPTERS[0]; visible: boolean; onCTA: () => void }) {
   return (
     <div style={{
@@ -355,20 +479,15 @@ function ChapterText({ ch, visible, onCTA }: { ch: typeof CHAPTERS[0]; visible: 
         : 'opacity 250ms, transform 250ms',
       pointerEvents: visible ? 'auto' : 'none',
     }}>
-      <p style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.5625rem', letterSpacing: '0.25em', textTransform: 'uppercase', color: '#A67C3D', marginBottom: '1rem' }}>
-        {ch.tag}
-      </p>
       <h2 style={{
         fontFamily: "'Space Grotesk', system-ui, sans-serif",
         fontWeight: 800,
         fontSize: 'clamp(2rem, 5vw, 3.5rem)',
         lineHeight: 1.05,
         letterSpacing: '-0.03em',
-        textTransform: 'uppercase',
         color: '#F4F2EC',
         marginBottom: '1rem',
         textShadow: '0 2px 40px rgba(6,14,24,0.95)',
-        whiteSpace: 'pre-line',
       }}>{ch.heading}</h2>
       <p style={{ fontFamily: "'Inter', system-ui, sans-serif", fontSize: 'clamp(0.875rem, 1.4vw, 1rem)', lineHeight: 1.7, color: 'rgba(201,214,227,0.65)', maxWidth: '440px', margin: '0 auto', textShadow: '0 1px 20px rgba(6,14,24,0.9)' }}>
         {ch.body}
@@ -396,7 +515,7 @@ function ChapterDots({ total, active }: { total: number; active: number }) {
   )
 }
 
-// ─── CockpitFrame SVG ─────────────────────────────────────────────────────────
+// ─── CockpitFrame SVG — thicker struts, narrower viewing window ───────────────
 function CockpitFrame() {
   return (
     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden="true">
@@ -422,25 +541,25 @@ function CockpitFrame() {
       {/* Vignette */}
       <rect width="1440" height="900" fill="url(#ck-vignette)" />
 
-      {/* Left strut */}
-      <polygon points="0,0 175,0 235,900 0,900" fill="rgba(6,14,24,0.8)" />
-      <line x1="170" y1="0" x2="230" y2="900" stroke="url(#ck-brass-v)" strokeWidth="1" />
-      <rect x="85" y="180" width="3" height="320" rx="1.5" fill="none" stroke="rgba(76,184,196,0.55)" strokeWidth="1" />
-      <rect x="85" y="180" width="3" height="320" rx="1.5" fill="rgba(76,184,196,0.07)" />
+      {/* Left strut — thicker for more immersion */}
+      <polygon points="0,0 210,0 268,900 0,900" fill="rgba(6,14,24,0.88)" />
+      <line x1="205" y1="0" x2="263" y2="900" stroke="url(#ck-brass-v)" strokeWidth="1.5" />
+      <rect x="95" y="180" width="4" height="320" rx="2" fill="none" stroke="rgba(76,184,196,0.55)" strokeWidth="1" />
+      <rect x="95" y="180" width="4" height="320" rx="2" fill="rgba(76,184,196,0.07)" />
       <polyline points="28,28 28,72 72,72" fill="none" stroke="rgba(166,124,61,0.5)" strokeWidth="1" />
       <polyline points="28,872 28,828 72,828" fill="none" stroke="rgba(166,124,61,0.5)" strokeWidth="1" />
-      <line x1="50" y1="90" x2="150" y2="90" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
-      <line x1="50" y1="810" x2="150" y2="810" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
+      <line x1="50" y1="90" x2="170" y2="90" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
+      <line x1="50" y1="810" x2="170" y2="810" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
 
-      {/* Right strut */}
-      <polygon points="1440,0 1265,0 1205,900 1440,900" fill="rgba(6,14,24,0.8)" />
-      <line x1="1270" y1="0" x2="1210" y2="900" stroke="url(#ck-brass-v)" strokeWidth="1" />
-      <rect x="1352" y="180" width="3" height="320" rx="1.5" fill="none" stroke="rgba(76,184,196,0.55)" strokeWidth="1" />
-      <rect x="1352" y="180" width="3" height="320" rx="1.5" fill="rgba(76,184,196,0.07)" />
+      {/* Right strut — thicker for more immersion */}
+      <polygon points="1440,0 1230,0 1172,900 1440,900" fill="rgba(6,14,24,0.88)" />
+      <line x1="1235" y1="0" x2="1177" y2="900" stroke="url(#ck-brass-v)" strokeWidth="1.5" />
+      <rect x="1341" y="180" width="4" height="320" rx="2" fill="none" stroke="rgba(76,184,196,0.55)" strokeWidth="1" />
+      <rect x="1341" y="180" width="4" height="320" rx="2" fill="rgba(76,184,196,0.07)" />
       <polyline points="1412,28 1412,72 1368,72" fill="none" stroke="rgba(166,124,61,0.5)" strokeWidth="1" />
       <polyline points="1412,872 1412,828 1368,828" fill="none" stroke="rgba(166,124,61,0.5)" strokeWidth="1" />
-      <line x1="1290" y1="90" x2="1390" y2="90" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
-      <line x1="1290" y1="810" x2="1390" y2="810" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
+      <line x1="1270" y1="90" x2="1390" y2="90" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
+      <line x1="1270" y1="810" x2="1390" y2="810" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
 
       {/* Top HUD */}
       <rect x="0" y="0" width="1440" height="52" fill="rgba(6,14,24,0.7)" />
@@ -455,8 +574,8 @@ function CockpitFrame() {
       <text x="720" y="30" textAnchor="middle" fontFamily="'Space Grotesk',sans-serif" fontSize="9" fontWeight="700" fill="rgba(201,214,227,0.18)" letterSpacing="4">SCHEMATIC</text>
 
       {/* Bottom HUD */}
-      <rect x="175" y="848" width="1090" height="52" fill="rgba(6,14,24,0.75)" />
-      <line x1="175" y1="848" x2="1265" y2="848" stroke="url(#ck-brass-h)" strokeWidth="1" />
+      <rect x="210" y="848" width="1020" height="52" fill="rgba(6,14,24,0.75)" />
+      <line x1="210" y1="848" x2="1230" y2="848" stroke="url(#ck-brass-h)" strokeWidth="1" />
       <rect x="560" y="852" width="320" height="40" fill="rgba(10,22,38,0.85)" stroke="rgba(166,124,61,0.18)" strokeWidth="0.75" />
       {[624,672,720,768,816].map((x, i) => (
         <g key={i}>
@@ -464,11 +583,11 @@ function CockpitFrame() {
           {i > 0 && <line x1={[624,672,720,768][i-1]} y1="872" x2={x} y2="872" stroke="rgba(166,124,61,0.28)" strokeWidth="0.5" strokeDasharray="3 2" />}
         </g>
       ))}
-      <text x="196" y="872" fontFamily="'JetBrains Mono',monospace" fontSize="7" fill="rgba(201,214,227,0.18)" letterSpacing="1">INPUT → PARSE → GRAPH → PUBLISH</text>
+      <text x="232" y="872" fontFamily="'JetBrains Mono',monospace" fontSize="7" fill="rgba(201,214,227,0.18)" letterSpacing="1">INPUT → PARSE → GRAPH → PUBLISH</text>
       <text x="1060" y="872" fontFamily="'JetBrains Mono',monospace" fontSize="7" fill="rgba(201,214,227,0.18)" letterSpacing="1">v1.0.0</text>
 
-      {/* Centre aperture */}
-      <rect x="240" y="56" width="960" height="788" fill="none" stroke="rgba(201,214,227,0.035)" strokeWidth="1" />
+      {/* Centre aperture — narrower viewing window */}
+      <rect x="280" y="56" width="880" height="788" fill="none" stroke="rgba(201,214,227,0.04)" strokeWidth="1" />
 
       {/* Crosshair */}
       <g opacity="0.18">
@@ -477,7 +596,6 @@ function CockpitFrame() {
         <circle cx="710" cy="430" r="10" fill="none" stroke="#A67C3D" strokeWidth="0.5" />
       </g>
 
-      {/* Hint text — click nodes */}
       <text x="710" y="790" textAnchor="middle" fontFamily="'JetBrains Mono',monospace" fontSize="7" fill="rgba(201,214,227,0.18)" letterSpacing="2">CLICK NODES TO EXPLORE</text>
     </svg>
   )
