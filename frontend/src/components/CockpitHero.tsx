@@ -1,8 +1,8 @@
-// CockpitHero v4 — cinematic copy, tighter scroll, depth parallax, inspect overlay
+// CockpitHero v5 — upper-framed, city-led, card-driven
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-// ─── Story chapters (no tag field) ───────────────────────────────────────────
+// ─── Story chapters ───────────────────────────────────────────────────────────
 const CHAPTERS = [
   {
     heading: 'A system is not a screenshot.',
@@ -26,7 +26,7 @@ const CHAPTERS = [
   },
 ]
 
-// ─── Scroll pacing breakpoints (intentional rhythm, not even stretch) ─────────
+// ─── Scroll pacing breakpoints ────────────────────────────────────────────────
 const BREAKPOINTS = [0, 0.22, 0.5, 0.76, 1]
 
 const getChapterFromProgress = (pct: number) => {
@@ -36,42 +36,45 @@ const getChapterFromProgress = (pct: number) => {
   return CHAPTERS.length - 1
 }
 
-// ─── Scroll range: tight pinned section ──────────────────────────────────────
-const STORY_SCREENS = 3.35
+// ─── Scroll range ─────────────────────────────────────────────────────────────
+const STORY_SCREENS = 4
 
-// ─── Guided product story nodes ──────────────────────────────────────────────
+// ─── Always-visible story cards ───────────────────────────────────────────────
 const NODES: {
-  id:    string
-  cx:    number
-  cy:    number
+  id: string
+  cx: number
+  cy: number
   color: string
   title: string
-  body:  string
-  dir:   'left' | 'right'
+  body: string
+  dir: 'left' | 'right'
 }[] = [
   {
-    id:    'input',
-    cx:    28, cy: 52,
-    color: '#A67C3D',
+    id: 'input',
+    cx: 30,
+    cy: 37,
+    color: '#D9415D',
     title: 'Describe your system',
-    body:  'Plain-language input becomes structured entities. Write one paragraph and Schematic parses intent, relationships, and components — no diagram tools.',
-    dir:   'left',
+    body: 'Plain-language input becomes structured entities and relationships.',
+    dir: 'left',
   },
   {
-    id:    'topology',
-    cx:    55, cy: 44,
-    color: '#4CB8C4',
+    id: 'topology',
+    cx: 69,
+    cy: 39,
+    color: '#2BCB9B',
     title: 'Generate topology',
-    body:  'Schematic chooses pipeline, mesh, tree, or hub layout automatically based on the structure it finds in your description.',
-    dir:   'right',
+    body: 'Schematic chooses pipeline, mesh, tree, or hub layout automatically.',
+    dir: 'right',
   },
   {
-    id:    'publish',
-    cx:    74, cy: 57,
-    color: '#6E8B5C',
+    id: 'publish',
+    cx: 57,
+    cy: 71,
+    color: '#D8D247',
     title: 'Publish the walkthrough',
-    body:  'Viewers scroll through a hosted explainer link. No login required — embed it in docs, a pitch deck, or a product page.',
-    dir:   'right',
+    body: 'Viewers scroll through a hosted explainer link built from your product flow.',
+    dir: 'right',
   },
 ]
 
@@ -79,21 +82,20 @@ const NODES: {
 const INSPECT_STEPS = ['Input', 'Parse', 'Topology', 'Publish']
 
 export default function CockpitHero({ loaded }: { loaded: boolean }) {
-  const navigate    = useNavigate()
-  const sectionRef  = useRef<HTMLDivElement>(null)
-  const envRef      = useRef<HTMLDivElement>(null)
-  const frameRef    = useRef<HTMLDivElement>(null)
-  const mouse       = useRef({ x: 0, y: 0 })
-  const smoothed    = useRef({ x: 0, y: 0 })
-  const rafRef      = useRef<number>(0)
+  const navigate   = useNavigate()
+  const sectionRef = useRef<HTMLDivElement>(null)
+  const envRef     = useRef<HTMLDivElement>(null)
+  const frameRef   = useRef<HTMLDivElement>(null)
+  const mouse      = useRef({ x: 0, y: 0 })
+  const smoothed   = useRef({ x: 0, y: 0 })
+  const rafRef     = useRef<number>(0)
 
   const [chapter,     setChapter]     = useState(0)
   const [scrollPct,   setScrollPct]   = useState(0)
-  const [activeNode,  setActiveNode]  = useState<string | null>(null)
   const [inspectOpen, setInspectOpen] = useState(false)
   const [inspectStep, setInspectStep] = useState(0)
 
-  // ─── Parallax + zoom RAF loop — frame moves less than the world ───────────
+  // ─── Parallax + zoom RAF loop ─────────────────────────────────────────────
   const tick = useCallback(() => {
     smoothed.current.x += (mouse.current.x - smoothed.current.x) * 0.055
     smoothed.current.y += (mouse.current.y - smoothed.current.y) * 0.055
@@ -172,13 +174,6 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  // Dismiss node tooltip on scroll
-  useEffect(() => {
-    const dismiss = () => setActiveNode(null)
-    window.addEventListener('scroll', dismiss, { passive: true })
-    return () => window.removeEventListener('scroll', dismiss)
-  }, [])
-
   return (
     <div ref={sectionRef} style={{ height: `${STORY_SCREENS * 100}vh`, position: 'relative' }}>
       <div style={{ position: 'sticky', top: 0, height: '100vh', overflow: 'hidden' }}>
@@ -195,14 +190,12 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
         >
           <CockpitEnvironment chapter={chapter} />
 
-          {/* Floating clickable nodes */}
+          {/* Always-visible node cards */}
           {NODES.map(node => (
-            <NodePin
+            <NodeCard
               key={node.id}
               node={node}
-              active={activeNode === node.id}
               show={chapter >= 1 && loaded}
-              onClick={() => setActiveNode(activeNode === node.id ? null : node.id)}
             />
           ))}
         </div>
@@ -212,13 +205,26 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
           <CockpitFrame />
         </div>
 
-        {/* ── Story text (centre) ── */}
-        <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', zIndex: 20, pointerEvents: 'none' }}>
+        {/* ── Story text — upper-anchored ── */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'flex-start',
+            paddingTop: '18vh',
+            zIndex: 20,
+            pointerEvents: 'none',
+          }}
+        >
           {CHAPTERS.map((ch, i) => (
             <ChapterText
               key={i}
               ch={ch}
               visible={chapter === i && loaded}
+              chapterIndex={i}
               onCTA={() => setInspectOpen(true)}
             />
           ))}
@@ -251,8 +257,6 @@ export default function CockpitHero({ loaded }: { loaded: boolean }) {
 
       <style>{`
         @keyframes ck-fadein  { from { opacity:0; transform:translateX(-50%) translateY(10px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
-        @keyframes ck-tooltip { from { opacity:0; transform:translateY(6px) scale(0.97); } to { opacity:1; transform:translateY(0) scale(1); } }
-        @keyframes ck-pulse   { 0%,100% { r: 7; opacity: 0.8; } 50% { r: 10; opacity: 0.4; } }
         @keyframes ck-overlay { from { opacity:0; transform:scale(0.97); } to { opacity:1; transform:scale(1); } }
       `}</style>
     </div>
@@ -360,97 +364,117 @@ function InspectStepContent({ step }: { step: number }) {
   )
 }
 
-// ─── NodePin — clickable node with tooltip card ──────────────────────────────
-function NodePin({
-  node, active, show, onClick,
+// ─── NodeCard — always-visible filled cinematic card ─────────────────────────
+function NodeCard({
+  node,
+  show,
 }: {
   node: typeof NODES[0]
-  active: boolean
   show: boolean
-  onClick: () => void
 }) {
-  const lineLen  = 120
-  const cardW    = 260
-  const isLeft   = node.dir === 'left'
+  const lineLen = 110
+  const cardW   = 420
+  const isLeft  = node.dir === 'left'
 
   return (
     <div
       style={{
         position: 'absolute',
-        left:    `${node.cx}%`,
-        top:     `${node.cy}%`,
+        left: `${node.cx}%`,
+        top:  `${node.cy}%`,
         transform: 'translate(-50%, -50%)',
-        zIndex: 15,
-        opacity:    show ? 1 : 0,
-        transition: `opacity 600ms ${NODES.findIndex(n => n.id === node.id) * 150}ms`,
+        zIndex: 18,
+        opacity: show ? 1 : 0,
+        transition: `opacity 700ms ${NODES.findIndex(n => n.id === node.id) * 180}ms`,
       }}
     >
-      {/* Pulse ring + dot */}
       <div
-        onClick={onClick}
-        style={{ position: 'relative', width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          position: 'absolute',
+          top: '50%',
+          [isLeft ? 'right' : 'left']: '0',
+          transform: `translate(${isLeft ? '-100%' : '0'}, -50%)`,
+          display: 'flex',
+          flexDirection: isLeft ? 'row' : 'row-reverse',
+          alignItems: 'center',
+          gap: 0,
+        }}
       >
-        <div style={{
-          position: 'absolute', inset: -6,
-          borderRadius: '50%',
-          border: `1px solid ${node.color}`,
-          opacity: active ? 0.9 : 0.35,
-          animation: 'ck-pulse-ring 2s ease-in-out infinite',
-          transition: 'opacity 300ms',
-        }} />
-        <div style={{
-          width: 12, height: 12, borderRadius: '50%',
-          background: node.color,
-          boxShadow: `0 0 12px ${node.color}`,
-          transition: 'transform 200ms',
-          transform: active ? 'scale(1.3)' : 'scale(1)',
-        }} />
-      </div>
-
-      {/* Connector + card */}
-      {active && (
         <div
           style={{
-            position: 'absolute',
-            top: '50%',
-            [isLeft ? 'right' : 'left']: '100%',
-            transform: 'translateY(-50%)',
-            display: 'flex',
-            flexDirection: isLeft ? 'row-reverse' : 'row',
-            alignItems: 'center',
-            gap: 0,
-            animation: 'ck-tooltip 350ms cubic-bezier(0.16,1,0.3,1) both',
-            zIndex: 40,
+            width: lineLen,
+            height: 2,
+            background: node.color,
+            boxShadow: `0 0 12px ${node.color}88`,
+            flexShrink: 0,
+          }}
+        />
+        <div
+          style={{
+            width: 18,
+            height: 18,
+            borderRadius: '50%',
+            background: node.color,
+            boxShadow: `0 0 18px ${node.color}`,
+            margin: '0 10px',
+            flexShrink: 0,
+          }}
+        />
+        <div
+          style={{
+            width: cardW,
+            background: `${node.color}22`,
+            border: `1px solid ${node.color}66`,
+            backdropFilter: 'blur(14px)',
+            boxShadow: `0 0 30px ${node.color}22`,
+            borderRadius: 18,
+            padding: '18px 22px',
+            flexShrink: 0,
           }}
         >
-          <div style={{
-            width: lineLen,
-            height: 1,
-            background: `linear-gradient(${isLeft ? '270deg' : '90deg'}, ${node.color}, transparent)`,
-            flexShrink: 0,
-          }} />
-          <div style={{
-            width: cardW,
-            background: 'rgba(10,22,38,0.92)',
-            border: `1px solid ${node.color}40`,
-            backdropFilter: 'blur(12px)',
-            padding: '14px 16px',
-            flexShrink: 0,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-              <div style={{ width: 28, height: 28, borderRadius: 4, background: `${node.color}22`, border: `1px solid ${node.color}50`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <NodeIcon color={node.color} />
-              </div>
-              <p style={{ fontFamily: "'Space Grotesk', system-ui, sans-serif", fontWeight: 700, fontSize: '0.8125rem', color: '#F4F2EC', letterSpacing: '-0.01em', lineHeight: 1.2 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 10,
+                background: `${node.color}22`,
+                border: `1px solid ${node.color}88`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <NodeIcon color={node.color} />
+            </div>
+            <div>
+              <p
+                style={{
+                  fontFamily: "'Space Grotesk', system-ui, sans-serif",
+                  fontWeight: 700,
+                  fontSize: '1.25rem',
+                  color: '#F4F2EC',
+                  lineHeight: 1.15,
+                  marginBottom: 4,
+                }}
+              >
                 {node.title}
               </p>
+              <p
+                style={{
+                  fontFamily: "'Inter', system-ui, sans-serif",
+                  fontSize: '1rem',
+                  lineHeight: 1.4,
+                  color: 'rgba(244,242,236,0.78)',
+                }}
+              >
+                {node.body}
+              </p>
             </div>
-            <p style={{ fontFamily: "'Inter', system-ui, sans-serif", fontSize: '0.75rem', lineHeight: 1.6, color: 'rgba(201,214,227,0.65)' }}>
-              {node.body}
-            </p>
           </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }
@@ -464,41 +488,96 @@ function NodeIcon({ color }: { color: string }) {
   )
 }
 
-// ─── Chapter text (no tag line) ────────────────────────────────────────────────
-function ChapterText({ ch, visible, onCTA }: { ch: typeof CHAPTERS[0]; visible: boolean; onCTA: () => void }) {
+// ─── ChapterText — upper-anchored, hero variant hides body ────────────────────
+function ChapterText({
+  ch,
+  visible,
+  onCTA,
+  chapterIndex,
+}: {
+  ch: typeof CHAPTERS[0]
+  visible: boolean
+  onCTA: () => void
+  chapterIndex: number
+}) {
+  const isHero = chapterIndex === 0
+
   return (
-    <div style={{
-      position: 'absolute',
-      textAlign: 'center',
-      maxWidth: '600px',
-      padding: '0 2rem',
-      opacity:    visible ? 1 : 0,
-      transform:  visible ? 'translateY(0)' : 'translateY(18px)',
-      transition: visible
-        ? 'opacity 700ms cubic-bezier(0.16,1,0.3,1), transform 700ms cubic-bezier(0.16,1,0.3,1)'
-        : 'opacity 250ms, transform 250ms',
-      pointerEvents: visible ? 'auto' : 'none',
-    }}>
-      <h2 style={{
-        fontFamily: "'Space Grotesk', system-ui, sans-serif",
-        fontWeight: 800,
-        fontSize: 'clamp(2rem, 5vw, 3.5rem)',
-        lineHeight: 1.05,
-        letterSpacing: '-0.03em',
-        color: '#F4F2EC',
-        marginBottom: '1rem',
-        textShadow: '0 2px 40px rgba(6,14,24,0.95)',
-      }}>{ch.heading}</h2>
-      <p style={{ fontFamily: "'Inter', system-ui, sans-serif", fontSize: 'clamp(0.875rem, 1.4vw, 1rem)', lineHeight: 1.7, color: 'rgba(201,214,227,0.65)', maxWidth: '440px', margin: '0 auto', textShadow: '0 1px 20px rgba(6,14,24,0.9)' }}>
-        {ch.body}
-      </p>
+    <div
+      style={{
+        position: 'absolute',
+        textAlign: 'center',
+        maxWidth: isHero ? '820px' : '620px',
+        padding: '0 2rem',
+        opacity: visible ? 1 : 0,
+        transform: visible ? 'translateY(0)' : 'translateY(18px)',
+        transition: visible
+          ? 'opacity 700ms cubic-bezier(0.16,1,0.3,1), transform 700ms cubic-bezier(0.16,1,0.3,1)'
+          : 'opacity 250ms, transform 250ms',
+        pointerEvents: visible ? 'auto' : 'none',
+      }}
+    >
+      <h2
+        style={{
+          fontFamily: "'Space Grotesk', system-ui, sans-serif",
+          fontWeight: 800,
+          fontSize: isHero
+            ? 'clamp(3.4rem, 8vw, 6.8rem)'
+            : 'clamp(2rem, 4.8vw, 3.8rem)',
+          lineHeight: isHero ? 0.92 : 1.02,
+          letterSpacing: isHero ? '-0.05em' : '-0.03em',
+          color: '#F4F2EC',
+          marginBottom: isHero ? '0.4rem' : '1rem',
+          textShadow: '0 2px 40px rgba(6,14,24,0.95)',
+          textTransform: 'uppercase',
+        }}
+      >
+        {ch.heading}
+      </h2>
+
+      {!isHero && (
+        <p
+          style={{
+            fontFamily: "'Inter', system-ui, sans-serif",
+            fontSize: 'clamp(0.9rem, 1.4vw, 1rem)',
+            lineHeight: 1.7,
+            color: 'rgba(201,214,227,0.72)',
+            maxWidth: '460px',
+            margin: '0 auto',
+            textShadow: '0 1px 20px rgba(6,14,24,0.9)',
+          }}
+        >
+          {ch.body}
+        </p>
+      )}
+
       {ch.cta && (
         <button
           onClick={onCTA}
-          style={{ marginTop: '2rem', padding: '0.75rem 2.25rem', background: '#A67C3D', border: 'none', color: '#0E2238', fontFamily: "'JetBrains Mono', monospace", fontSize: '0.75rem', letterSpacing: '0.12em', textTransform: 'uppercase', fontWeight: 700, cursor: 'pointer', transition: 'filter 200ms', pointerEvents: 'auto' }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)' }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.filter = 'brightness(1)' }}
-        >{ch.cta}</button>
+          style={{
+            marginTop: '2rem',
+            padding: '0.75rem 2.25rem',
+            background: '#A67C3D',
+            border: 'none',
+            color: '#0E2238',
+            fontFamily: "'JetBrains Mono', monospace",
+            fontSize: '0.75rem',
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            fontWeight: 700,
+            cursor: 'pointer',
+            transition: 'filter 200ms',
+            pointerEvents: 'auto',
+          }}
+          onMouseEnter={e => {
+            ;(e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'
+          }}
+          onMouseLeave={e => {
+            ;(e.currentTarget as HTMLElement).style.filter = 'brightness(1)'
+          }}
+        >
+          {ch.cta}
+        </button>
       )}
     </div>
   )
@@ -515,7 +594,7 @@ function ChapterDots({ total, active }: { total: number; active: number }) {
   )
 }
 
-// ─── CockpitFrame SVG — thicker struts, narrower viewing window ───────────────
+// ─── CockpitFrame SVG ─────────────────────────────────────────────────────────
 function CockpitFrame() {
   return (
     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} aria-hidden="true">
@@ -541,7 +620,7 @@ function CockpitFrame() {
       {/* Vignette */}
       <rect width="1440" height="900" fill="url(#ck-vignette)" />
 
-      {/* Left strut — thicker for more immersion */}
+      {/* Left strut */}
       <polygon points="0,0 210,0 268,900 0,900" fill="rgba(6,14,24,0.88)" />
       <line x1="205" y1="0" x2="263" y2="900" stroke="url(#ck-brass-v)" strokeWidth="1.5" />
       <rect x="95" y="180" width="4" height="320" rx="2" fill="none" stroke="rgba(76,184,196,0.55)" strokeWidth="1" />
@@ -551,7 +630,7 @@ function CockpitFrame() {
       <line x1="50" y1="90" x2="170" y2="90" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
       <line x1="50" y1="810" x2="170" y2="810" stroke="rgba(166,124,61,0.25)" strokeWidth="0.75" />
 
-      {/* Right strut — thicker for more immersion */}
+      {/* Right strut */}
       <polygon points="1440,0 1230,0 1172,900 1440,900" fill="rgba(6,14,24,0.88)" />
       <line x1="1235" y1="0" x2="1177" y2="900" stroke="url(#ck-brass-v)" strokeWidth="1.5" />
       <rect x="1341" y="180" width="4" height="320" rx="2" fill="none" stroke="rgba(76,184,196,0.55)" strokeWidth="1" />
@@ -586,7 +665,7 @@ function CockpitFrame() {
       <text x="232" y="872" fontFamily="'JetBrains Mono',monospace" fontSize="7" fill="rgba(201,214,227,0.18)" letterSpacing="1">INPUT → PARSE → GRAPH → PUBLISH</text>
       <text x="1060" y="872" fontFamily="'JetBrains Mono',monospace" fontSize="7" fill="rgba(201,214,227,0.18)" letterSpacing="1">v1.0.0</text>
 
-      {/* Centre aperture — narrower viewing window */}
+      {/* Centre aperture */}
       <rect x="280" y="56" width="880" height="788" fill="none" stroke="rgba(201,214,227,0.04)" strokeWidth="1" />
 
       {/* Crosshair */}
@@ -595,13 +674,11 @@ function CockpitFrame() {
         <line x1="710" y1="415" x2="710" y2="445" stroke="#A67C3D" strokeWidth="0.75" />
         <circle cx="710" cy="430" r="10" fill="none" stroke="#A67C3D" strokeWidth="0.5" />
       </g>
-
-      <text x="710" y="790" textAnchor="middle" fontFamily="'JetBrains Mono',monospace" fontSize="7" fill="rgba(201,214,227,0.18)" letterSpacing="2">CLICK NODES TO EXPLORE</text>
     </svg>
   )
 }
 
-// ─── Background environment ────────────────────────────────────────────────────
+// ─── Background environment ───────────────────────────────────────────────────
 function CockpitEnvironment({ chapter }: { chapter: number }) {
   const bgs = [
     'radial-gradient(ellipse 130% 80% at 50% 65%, #0d2035 0%, #060e18 100%)',
@@ -629,18 +706,20 @@ function StarField() {
   )
 }
 
-// ─── City silhouette ──────────────────────────────────────────────────────────
+// ─── City silhouette — denser, higher horizon ─────────────────────────────────
 const BUILDINGS: [number, number, number][] = [
-  [0,55,110],[55,38,165],[93,75,130],[168,48,190],[216,65,150],
-  [281,52,210],[333,42,160],[375,88,230],[463,58,180],[521,76,145],
-  [597,48,200],[645,68,175],[713,52,225],[765,82,155],[847,58,195],
-  [905,72,138],[977,52,185],[1029,88,155],[1117,58,215],[1175,48,165],
-  [1223,76,135],[1299,58,185],[1357,82,118],
+  [0,36,180],[38,28,230],[70,52,210],[126,34,270],[164,62,250],
+  [230,42,320],[276,58,260],[338,34,360],[376,78,300],[458,40,390],
+  [502,66,280],[572,30,430],[606,42,310],[652,58,520],[714,48,340],
+  [766,36,280],[806,76,400],[886,42,240],[932,56,330],[992,34,470],
+  [1030,60,290],[1094,48,360],[1146,28,430],[1178,72,320],[1254,44,260],
+  [1302,52,350],[1358,34,220],[1396,44,180],
 ]
 const WIN_COLORS = ['#A67C3D22','#A67C3D18','#4CB8C430','#A67C3D35']
 
 function CityLine({ chapter }: { chapter: number }) {
-  const W = 1440, HY = 560
+  const W = 1440
+  const HY = 650
   return (
     <svg style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} viewBox={`0 0 ${W} 900`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
