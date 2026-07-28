@@ -7,6 +7,7 @@ export default {
   theme: {
     extend: {
       colors: {
+        // 12 design tokens — all 12 present
         'blueprint-ink':   '#0E2238',
         'blueprint-paper': '#F4F2EC',
         'chalk-line':      '#C9D6E3',
@@ -21,8 +22,8 @@ export default {
         'steel-border':    '#30465C',
       },
       fontFamily: {
-        display: ['Space Grotesk', 'system-ui', 'sans-serif'],
-        body:    ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Space Grotesk Variable', 'Space Grotesk', 'system-ui', 'sans-serif'],
+        body:    ['Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
         mono:    ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
     },

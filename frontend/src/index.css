@@ -9,17 +9,24 @@ html {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
+  hanging-punctuation: first last;
 }
 
 body {
   min-height: 100dvh;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'Inter Variable', 'Inter', system-ui, sans-serif;
   font-size: 1rem;
+  line-height: 1.6;
   color: #1A2530;
   background-color: #F4F2EC;
 }
 
 img, picture, video, canvas, svg { display: block; max-width: 100%; height: auto; }
+ul[role="list"], ol[role="list"] { list-style: none; }
+input, button, textarea, select { font: inherit; color: inherit; }
+
+h1, h2, h3, h4, h5, h6 { text-wrap: balance; line-height: 1.15; }
+p, li { text-wrap: pretty; }
 
 :focus-visible {
   outline: 2px solid #A67C3D;
@@ -36,5 +43,9 @@ img, picture, video, canvas, svg { display: block; max-width: 100%; height: auto
   }
 }
 
-.font-display { font-family: 'Space Grotesk', system-ui, sans-serif; }
+button { cursor: pointer; }
+
+/* Tailwind font utilities — must match tailwind.config.js fontFamily keys */
+.font-display { font-family: 'Space Grotesk Variable', 'Space Grotesk', system-ui, sans-serif; }
+.font-body    { font-family: 'Inter Variable', 'Inter', system-ui, sans-serif; }
 .font-mono    { font-family: 'JetBrains Mono', ui-monospace, monospace; }
