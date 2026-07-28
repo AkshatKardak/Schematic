@@ -1,0 +1,23 @@
+import uuid
+from datetime import datetime, timezone
+from sqlalchemy import String, DateTime, ForeignKey, JSON
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+from app.db.base import Base
+
+class Scene(Base):
+    __tablename__ = "scenes"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    project_id: Mapped[str] = mapped_column(String, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    template_type: Mapped[str] = mapped_column(String, nullable=False, default="linear_pipeline")
+    # template_type values: linear_pipeline | hub_spoke | warehouse_grid | branching
+    config_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String, nullable=False, default="draft")
+    # status values: draft | published | archived
+    share_slug: Mapped[str | None] = mapped_column(String, unique=True, nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
+
+    project: Mapped["Project"] = relationship("Project", back_populates="scenes")
+    stages: Mapped[list["Stage"]] = relationship("Stage", back_populates="scene", cascade="all, delete-orphan", order_by="Stage.order_index")
+    analytics_events: Mapped[list["AnalyticsEvent"]] = relationship("AnalyticsEvent", back_populates="scene", cascade="all, delete-orphan")
