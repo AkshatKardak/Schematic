@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ─── Reset ─────────────────────────────────────────────────────── */
+/* ─── Reset ─────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 html {
@@ -29,14 +29,14 @@ input, button, textarea, select { font: inherit; color: inherit; }
 h1, h2, h3, h4, h5, h6 { text-wrap: balance; line-height: 1.15; }
 p, li { text-wrap: pretty; }
 
-/* ─── Focus ring: brass outline ─────────────────────────────────── */
+/* ─── Focus ring: brass outline ─────────────────────────────────────────── */
 :focus-visible {
   outline: 2px solid #A67C3D;
   outline-offset: 2px;
   border-radius: 2px;
 }
 
-/* ─── Reduced motion ─────────────────────────────────────────────── */
+/* ─── Reduced motion ─────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -48,12 +48,12 @@ p, li { text-wrap: pretty; }
 
 button { cursor: pointer; }
 
-/* ─── Font utilities ─────────────────────────────────────────────── */
+/* ─── Font utilities ─────────────────────────────────────────────────────── */
 .font-display { font-family: 'Space Grotesk', system-ui, sans-serif; }
 .font-body    { font-family: 'Inter', system-ui, sans-serif; }
 .font-mono    { font-family: 'JetBrains Mono', ui-monospace, monospace; }
 
-/* ─── CSS custom properties (design tokens) ─────────────────────── */
+/* ─── CSS custom properties (design tokens) ─────────────────────────────── */
 :root {
   --color-blueprint-ink:   #0E2238;
   --color-blueprint-paper: #F4F2EC;
@@ -67,7 +67,7 @@ button { cursor: pointer; }
   --color-oxide-red:       #B55239;
   --color-olive-success:   #6E8B5C;
 
-  --ease-expo-out:  cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-expo-out:   cubic-bezier(0.16, 1, 0.3, 1);
   --ease-power2-out: cubic-bezier(0.25, 0.46, 0.45, 0.94);
 
   --duration-micro:  200ms;
@@ -77,7 +77,7 @@ button { cursor: pointer; }
   --duration-scene:  1200ms;
 }
 
-/* ─── Schematic component layer ─────────────────────────────────── */
+/* ─── Schematic component layer ──────────────────────────────────────────── */
 @layer components {
 
   /* Brass CTA button */
@@ -108,9 +108,14 @@ button { cursor: pointer; }
     @apply border-chalk-line/70 text-blueprint-paper;
   }
 
-  /* Section label (mono cyan tag above headings) */
+  /* Section label (mono cyan tag above headings)
+     NOTE: font-size set with raw CSS — Tailwind custom fontSize keys
+     cannot be used inside @apply within @layer components. */
   .section-label {
-    @apply font-mono text-signal-cyan text-label-mono uppercase tracking-widest;
+    @apply font-mono text-signal-cyan uppercase tracking-widest;
+    font-size: 0.6875rem;
+    line-height: 1.4;
+    letter-spacing: 0.18em;
   }
 
   /* Display heading */
@@ -139,7 +144,10 @@ button { cursor: pointer; }
 
   /* Mono label / metadata */
   .label-mono {
-    @apply font-mono text-chalk-line/60 text-xs uppercase tracking-widest;
+    @apply font-mono text-chalk-line/60 uppercase tracking-widest;
+    font-size: 0.6875rem;
+    line-height: 1.4;
+    letter-spacing: 0.18em;
   }
 
   /* Brass rule — horizontal divider */
@@ -259,7 +267,7 @@ button { cursor: pointer; }
   }
 }
 
-/* ─── Vignette overlay for hero ──────────────────────────────────── */
+/* ─── Vignette overlay for hero ─────────────────────────────────────────── */
 .hero-vignette {
   background: radial-gradient(
     ellipse at center,
@@ -268,7 +276,7 @@ button { cursor: pointer; }
   );
 }
 
-/* ─── Scrollbar (subtle) ─────────────────────────────────────────── */
+/* ─── Scrollbar (subtle) ────────────────────────────────────────────────── */
 ::-webkit-scrollbar       { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
@@ -279,7 +287,7 @@ button { cursor: pointer; }
   background: rgba(166, 124, 61, 0.5);
 }
 
-/* ─── Selection ──────────────────────────────────────────────────── */
+/* ─── Selection ─────────────────────────────────────────────────────────── */
 ::selection {
   background: rgba(166, 124, 61, 0.3);
   color: #F4F2EC;

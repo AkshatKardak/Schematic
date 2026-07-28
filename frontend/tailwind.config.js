@@ -25,12 +25,9 @@ export default {
         body:    ['Inter', 'system-ui', 'sans-serif'],
         mono:    ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
-      fontSize: {
-        'display-xl': ['clamp(2.5rem, 7vw, 5rem)', { lineHeight: '1.05', letterSpacing: '-0.02em' }],
-        'display-lg': ['clamp(2rem, 5vw, 3.5rem)',  { lineHeight: '1.1',  letterSpacing: '-0.015em' }],
-        'display-md': ['clamp(1.5rem, 3vw, 2.25rem)',{ lineHeight: '1.15', letterSpacing: '-0.01em' }],
-        'label-mono': ['0.6875rem', { lineHeight: '1.4', letterSpacing: '0.18em' }],
-      },
+      // NOTE: custom fontSize keys intentionally removed from here.
+      // They cannot be reliably used inside @apply within @layer components.
+      // Use raw font-size CSS values in component classes instead.
       spacing: {
         '18': '4.5rem',
         '22': '5.5rem',
@@ -42,15 +39,8 @@ export default {
         md: '4px',
       },
       transitionTimingFunction: {
-        'expo-out':  'cubic-bezier(0.16, 1, 0.3, 1)',
-        'power2-out':'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
-      },
-      transitionDuration: {
-        '200': '200ms',
-        '300': '300ms',
-        '400': '400ms',
-        '600': '600ms',
-        '900': '900ms',
+        'expo-out':   'cubic-bezier(0.16, 1, 0.3, 1)',
+        'power2-out': 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
       },
       backdropBlur: {
         sm: '4px',
@@ -71,10 +61,6 @@ export default {
         'draw-line': {
           '0%':   { transform: 'scaleX(0)' },
           '100%': { transform: 'scaleX(1)' },
-        },
-        'count-up': {
-          '0%':   { opacity: '0' },
-          '100%': { opacity: '1' },
         },
         shimmer: {
           '0%':   { transform: 'translateX(-100%)' },
