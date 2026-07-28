@@ -1,14 +1,8 @@
 import { useRef, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Canvas } from '@react-three/fiber'
-import { Line } from '@react-three/drei'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import HeroCanvas from '../components/HeroCanvas'
 import TemplatePreview from '../components/TemplatePreview'
 import type { TemplateType } from '../lib/types'
-
-gsap.registerPlugin(ScrollTrigger)
 
 const TEMPLATES: TemplateType[] = ['linear_pipeline','hub_spoke','warehouse_grid','branching']
 
@@ -20,34 +14,50 @@ const STEPS = [
 
 export default function Landing() {
   const navigate = useNavigate()
-  const [scrollProgress, setScrollProgress] = useState(0)
+  const [assembled, setAssembled]       = useState(false)
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType>('linear_pipeline')
-  const heroRef = useRef<HTMLDivElement>(null)
-  const howRef  = useRef<HTMLDivElement>(null)
+  const didFireRef = useRef(false)
+
+  // Detect prefers-reduced-motion once on mount
+  const reducedMotion = typeof window !== 'undefined'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false
 
   useEffect(() => {
-    const hero = heroRef.current
-    if (!hero) return
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (prefersReduced) { setScrollProgress(1); return }
+    // If reduced motion, skip animation entirely — render final state immediately
+    if (reducedMotion) { setAssembled(true); return }
 
-    const trigger = ScrollTrigger.create({
-      trigger: hero,
-      start: 'top top',
-      end: 'bottom top',
-      onUpdate: (self) => setScrollProgress(self.progress),
-    })
-    return () => trigger.kill()
-  }, [])
+    const onScroll = () => {
+      if (didFireRef.current) return
+      if (window.scrollY > 10) {
+        didFireRef.current = true
+        setAssembled(true)
+        window.removeEventListener('scroll', onScroll)
+        window.removeEventListener('wheel', onScroll)
+        window.removeEventListener('touchmove', onScroll)
+      }
+    }
+
+    window.addEventListener('scroll',    onScroll, { passive: true })
+    window.addEventListener('wheel',     onScroll, { passive: true })
+    window.addEventListener('touchmove', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll',    onScroll)
+      window.removeEventListener('wheel',     onScroll)
+      window.removeEventListener('touchmove', onScroll)
+    }
+  }, [reducedMotion])
 
   return (
     <div className="bg-blueprint-ink text-blueprint-paper">
+
       {/* ── NAV ── */}
       <nav className="fixed top-0 inset-x-0 z-50 flex items-center justify-between px-8 py-4 border-b border-steel-border bg-blueprint-ink/90 backdrop-blur-sm">
         <span className="font-display text-lg font-semibold tracking-tight">
           <span className="text-brass">SCH</span>EMATIC
         </span>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-6">
+          {/* Plain text link — not a competing button */}
           <button
             onClick={() => navigate('/login')}
             className="font-mono text-xs uppercase tracking-widest text-graphite-muted hover:text-chalk-line transition-colors"
@@ -64,14 +74,31 @@ export default function Landing() {
       </nav>
 
       {/* ── HERO ── */}
-      <section
-        ref={heroRef}
-        className="relative min-h-screen flex flex-col items-center justify-center pt-20 px-8"
-      >
-        <div className="absolute inset-0 pointer-events-none">
-          <HeroCanvas scrollProgress={scrollProgress} />
+      {/*
+        Full-bleed R3F canvas as absolute background layer.
+        Text sits on top via z-10. Canvas fills 100vw × 100vh.
+      */}
+      <section className="relative min-h-screen flex flex-col items-center justify-center">
+        {/* Canvas: full-bleed background, pointer-events-none so scroll passes through */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          aria-hidden="true"
+        >
+          <HeroCanvas assembled={assembled} reducedMotion={reducedMotion} />
         </div>
-        <div className="relative z-10 text-center max-w-3xl">
+
+        {/* Subtle dark vignette so text stays readable over bright nodes */}
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(ellipse 60% 50% at 50% 50%, transparent 30%, rgba(10,14,23,0.55) 100%)',
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Text content */}
+        <div className="relative z-10 text-center max-w-3xl px-8 pt-20">
           <p className="font-mono text-xs uppercase tracking-[0.25em] text-signal-cyan mb-4">
             Product Explainer Engine
           </p>
@@ -83,20 +110,30 @@ export default function Landing() {
           <p className="font-body text-chalk-line text-lg max-w-xl mx-auto mb-10">
             Turn technical workflows into scroll-driven 3D explainers — no custom animation, no engineering effort.
           </p>
+          {/* Single CTA */}
           <button
             onClick={() => navigate('/register')}
             className="font-mono text-sm uppercase tracking-widest px-8 py-3 bg-brass hover:bg-polished-brass text-blueprint-ink rounded transition-colors"
           >
             Start Building →
           </button>
+
+          {/* Scroll hint — only shown before assembly fires */}
+          {!assembled && !reducedMotion && (
+            <p className="font-mono text-xs text-graphite-muted uppercase tracking-widest mt-10 animate-pulse">
+              Scroll to assemble
+            </p>
+          )}
         </div>
+
+        {/* Down-arrow scroll indicator */}
         <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce">
           <div className="w-px h-10 bg-steel-border mx-auto" />
         </div>
       </section>
 
       {/* ── HOW IT WORKS ── */}
-      <section ref={howRef} className="py-32 px-8 border-t border-steel-border">
+      <section className="py-32 px-8 border-t border-steel-border">
         <p className="font-mono text-xs uppercase tracking-[0.25em] text-signal-cyan mb-2 text-center">Workflow</p>
         <h2 className="font-display text-4xl font-bold text-center uppercase tracking-tight mb-16">
           How It Works
