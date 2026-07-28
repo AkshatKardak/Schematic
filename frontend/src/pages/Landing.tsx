@@ -7,31 +7,29 @@ import TemplateGallery from '../components/TemplateGallery'
 import PricingSection from '../components/PricingSection'
 import Footer from '../components/Footer'
 import Nav from '../components/Nav'
+import Loader from '../components/Loader'
 
 export default function Landing() {
-  const navigate    = useNavigate()
-  const [loaded,    setLoaded]    = useState(false)
-  const [assembled, setAssembled] = useState(false)
-  const didFireRef  = useRef(false)
+  const navigate      = useNavigate()
+  const [loaded,      setLoaded]      = useState(false)
+  const [assembled,   setAssembled]   = useState(false)
+  const [showTapHint, setShowTapHint] = useState(false)
+  const didFireRef    = useRef(false)
 
   const reducedMotion =
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false
 
+  // ── First scroll → assemble canvas nodes
   useEffect(() => {
-    if (reducedMotion) { setLoaded(true); setAssembled(true); return }
-    const t = setTimeout(() => setLoaded(true), 2200)
-    return () => clearTimeout(t)
-  }, [reducedMotion])
-
-  useEffect(() => {
-    if (reducedMotion) return
+    if (reducedMotion) { setAssembled(true); return }
     const fire = () => {
       if (didFireRef.current) return
       if (window.scrollY > 10) {
         didFireRef.current = true
         setAssembled(true)
+        setShowTapHint(false)
         window.removeEventListener('scroll',    fire)
         window.removeEventListener('wheel',     fire)
         window.removeEventListener('touchmove', fire)
@@ -47,50 +45,23 @@ export default function Landing() {
     }
   }, [reducedMotion])
 
+  // ── Show "Tap to explore" gyro hint after loader on mobile
+  useEffect(() => {
+    if (!loaded || reducedMotion) return
+    // Only on touch devices
+    const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0
+    if (isTouch) {
+      const t = setTimeout(() => setShowTapHint(true), 600)
+      return () => clearTimeout(t)
+    }
+  }, [loaded, reducedMotion])
+
   return (
     <div className="bg-blueprint-ink text-blueprint-paper overflow-x-hidden">
 
       {/* ━━━ CINEMATIC LOADER */}
-      {!reducedMotion && (
-        <div
-          aria-hidden="true"
-          style={{
-            position: 'fixed', inset: 0, zIndex: 9999,
-            background: '#0E2238',
-            display: 'flex', flexDirection: 'column',
-            alignItems: 'center', justifyContent: 'center', gap: '2rem',
-            transition: 'opacity 700ms cubic-bezier(0.16,1,0.3,1), visibility 700ms',
-            opacity:    loaded ? 0 : 1,
-            visibility: loaded ? 'hidden' : 'visible',
-            pointerEvents: loaded ? 'none' : 'auto',
-          }}
-        >
-          <div style={{ overflow: 'hidden' }}>
-            <p style={{
-              fontFamily: "'Space Grotesk', system-ui, sans-serif",
-              fontWeight: 700, fontSize: '1.125rem',
-              letterSpacing: '0.25em', textTransform: 'uppercase',
-              color: '#F4F2EC',
-            }}>
-              <span style={{ color: '#A67C3D' }}>SCH</span>EMATIC
-            </p>
-          </div>
-          <div style={{ width: '120px', height: '1px', background: 'rgba(201,214,227,0.15)', position: 'relative', overflow: 'hidden' }}>
-            <div style={{
-              position: 'absolute', inset: '0 auto 0 0',
-              background: '#A67C3D',
-              width: loaded ? '100%' : '0%',
-              transition: 'width 1800ms cubic-bezier(0.25,0.46,0.45,0.94)',
-            }} />
-          </div>
-          <p style={{
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: '0.625rem', letterSpacing: '0.2em',
-            textTransform: 'uppercase', color: 'rgba(201,214,227,0.35)',
-          }}>
-            Initialising scene
-          </p>
-        </div>
+      {!reducedMotion && !loaded && (
+        <Loader onDone={() => setLoaded(true)} />
       )}
 
       {/* ━━━ NAV */}
@@ -99,17 +70,27 @@ export default function Landing() {
       {/* ━━━ HERO */}
       <section
         className="relative min-h-screen flex flex-col items-center justify-center"
-        style={{ opacity: loaded ? 1 : 0, transition: 'opacity 800ms 300ms cubic-bezier(0.16,1,0.3,1)' }}
+        style={{
+          opacity:    loaded || reducedMotion ? 1 : 0,
+          transition: 'opacity 800ms 200ms cubic-bezier(0.16,1,0.3,1)',
+        }}
       >
+        {/* Full-bleed R3F canvas with mouse + gyro parallax */}
         <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
           <HeroCanvas assembled={assembled} reducedMotion={reducedMotion} />
         </div>
+
+        {/* Vignette */}
         <div className="absolute inset-0 pointer-events-none hero-vignette" aria-hidden="true" />
 
+        {/* Hero text */}
         <div className="relative z-10 text-center max-w-4xl px-8 pt-20">
           <p
             className="section-label mb-6"
-            style={{ opacity: loaded ? 1 : 0, transition: 'opacity 600ms 2400ms' }}
+            style={{
+              opacity:    loaded || reducedMotion ? 1 : 0,
+              transition: 'opacity 600ms 400ms',
+            }}
           >
             Product Explainer Engine
           </p>
@@ -118,10 +99,11 @@ export default function Landing() {
             className="font-display font-bold uppercase text-blueprint-paper"
             style={{
               fontSize: 'clamp(3rem, 8vw, 6rem)',
-              lineHeight: 1.0, letterSpacing: '-0.02em',
-              opacity:    loaded ? 1 : 0,
-              transform:  loaded ? 'translateY(0)' : 'translateY(24px)',
-              transition: 'opacity 900ms 2600ms cubic-bezier(0.16,1,0.3,1), transform 900ms 2600ms cubic-bezier(0.16,1,0.3,1)',
+              lineHeight: 1.0,
+              letterSpacing: '-0.02em',
+              opacity:    loaded || reducedMotion ? 1 : 0,
+              transform:  loaded || reducedMotion ? 'translateY(0)' : 'translateY(24px)',
+              transition: 'opacity 900ms 600ms cubic-bezier(0.16,1,0.3,1), transform 900ms 600ms cubic-bezier(0.16,1,0.3,1)',
             }}
           >
             Your Product<br />
@@ -133,11 +115,15 @@ export default function Landing() {
           <button
             onClick={() => navigate('/register')}
             className="btn-brass mt-12"
-            style={{ opacity: loaded ? 1 : 0, transition: 'opacity 600ms 3200ms' }}
+            style={{
+              opacity:    loaded || reducedMotion ? 1 : 0,
+              transition: 'opacity 600ms 1200ms',
+            }}
           >
             Start Building →
           </button>
 
+          {/* Scroll-to-assemble hint */}
           {!assembled && !reducedMotion && loaded && (
             <p className="font-mono text-xs text-chalk-line/30 uppercase tracking-widest mt-10 animate-pulse">
               Scroll to assemble
@@ -145,10 +131,36 @@ export default function Landing() {
           )}
         </div>
 
+        {/* Mobile — Tap to explore gyro hint (Sazabi-style) */}
+        {showTapHint && (
+          <div
+            className="absolute bottom-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
+            style={{
+              opacity: 1,
+              animation: 'fadeIn 600ms cubic-bezier(0.16,1,0.3,1) both',
+            }}
+          >
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="14" stroke="rgba(166,124,61,0.35)" strokeWidth="1" />
+              <circle cx="16" cy="16" r="14" stroke="rgba(166,124,61,0.15)" strokeWidth="6" />
+              <circle cx="16" cy="16" r="4"  fill="rgba(166,124,61,0.6)" />
+            </svg>
+            <p
+              className="font-mono text-xs uppercase tracking-widest"
+              style={{ color: 'rgba(201,214,227,0.35)', letterSpacing: '0.2em' }}
+            >
+              Tilt to explore
+            </p>
+          </div>
+        )}
+
         {/* Scroll caret */}
         <div
           className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
-          style={{ opacity: loaded ? 1 : 0, transition: 'opacity 600ms 3400ms' }}
+          style={{
+            opacity:    loaded || reducedMotion ? 1 : 0,
+            transition: 'opacity 600ms 1400ms',
+          }}
           aria-hidden="true"
         >
           <p className="font-mono text-xs text-chalk-line/30 uppercase tracking-widest">Scroll</p>
@@ -162,13 +174,13 @@ export default function Landing() {
       {/* ━━━ MARQUEE TICKER */}
       <MarqueeTicker />
 
-      {/* ━━━ STORY SECTION — scroll storytelling */}
+      {/* ━━━ STORY */}
       <StorySection />
 
-      {/* ━━━ FEATURE TRIO */}
+      {/* ━━━ FEATURES */}
       <FeatureTrio />
 
-      {/* ━━━ TEMPLATE GALLERY */}
+      {/* ━━━ TEMPLATES */}
       <TemplateGallery />
 
       {/* ━━━ PRICING */}
@@ -179,6 +191,13 @@ export default function Landing() {
 
       {/* ━━━ FOOTER */}
       <Footer />
+
+      <style>{`
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(8px) translateX(-50%); }
+          to   { opacity: 1; transform: translateY(0) translateX(-50%); }
+        }
+      `}</style>
     </div>
   )
 }
@@ -213,12 +232,11 @@ function FinalCTA({ navigate }: { navigate: (path: string) => void }) {
   }, [])
   return (
     <section ref={ref} className="bg-blueprint-ink border-t border-chalk-line/10 py-32 md:py-48 px-6 text-center">
-      <p className="section-label mb-8" style={{ opacity: vis ? 1 : 0, transition: 'opacity 600ms cubic-bezier(0.16,1,0.3,1)' }}>Get Started</p>
+      <p className="section-label mb-8" style={{ opacity: vis ? 1 : 0, transition: 'opacity 600ms' }}>Get Started</p>
       <h2
         className="font-display font-bold uppercase text-blueprint-paper mx-auto mb-12"
         style={{
-          fontSize: 'clamp(2.5rem, 6vw, 5rem)', lineHeight: 1.0, letterSpacing: '-0.025em',
-          maxWidth: '800px',
+          fontSize: 'clamp(2.5rem, 6vw, 5rem)', lineHeight: 1.0, letterSpacing: '-0.025em', maxWidth: '800px',
           opacity:    vis ? 1 : 0,
           transform:  vis ? 'translateY(0)' : 'translateY(24px)',
           transition: 'opacity 800ms 100ms cubic-bezier(0.16,1,0.3,1), transform 800ms 100ms cubic-bezier(0.16,1,0.3,1)',
