@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional
 
+
 class StageCreate(BaseModel):
     title: str
     description: str = ""
@@ -9,14 +10,17 @@ class StageCreate(BaseModel):
     media_asset_id: Optional[str] = None
     order_index: int = 0
 
+
 class StageUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
     color: Optional[str] = None
     order_index: Optional[int] = None
 
+
 class StageReorder(BaseModel):
     stage_ids: list[str]  # ordered list of stage IDs
+
 
 class StageOut(BaseModel):
     model_config = {"from_attributes": True}
@@ -28,3 +32,8 @@ class StageOut(BaseModel):
     color: str
     icon_asset_id: Optional[str]
     media_asset_id: Optional[str]
+
+
+# Aliases — keep both names usable
+StageResponse = StageOut
+StageReorderRequest = StageReorder
