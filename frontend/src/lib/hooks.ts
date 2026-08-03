@@ -1,62 +1,42 @@
 /**
- * Typed React Query hooks for every resource the frontend consumes.
+ * hooks.ts — React Query hooks for every API resource.
  *
- * Convention:
- *   useProjects()          — list query
- *   useProject(id)         — single-item query
- *   useCreateProject()     — create mutation
- *   useUpdateProject()     — update/patch mutation
- *   useDeleteProject()     — delete mutation
- *
- * The same pattern repeats for Scene, Stage, and Analytics.
- * All hooks share the same queryClient instance (imported via the module,
- * not from a context hook) so cache invalidation works predictably.
+ * Naming convention:
+ *   useProjects()        → list
+ *   useProject(id)       → single
+ *   useCreateProject()   → mutation
+ *   useUpdateProject()   → mutation
+ *   useDeleteProject()   → mutation
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from './api'
+import {
+  auth, projects, scenes, stages, assets, analytics, publicApi,
+  ApiError,
+} from './api'
 import type {
-  Project,
-  Scene,
-  Stage,
-  AnalyticsSummary,
-  TemplateType,
-  SceneConfig,
+  ProjectCreate, ProjectUpdate,
+  SceneCreate, SceneUpdate,
+  StageCreate, StageUpdate,
 } from './types'
 
-// ---------------------------------------------------------------------------
-// Query key factory — one place to update if the API paths ever change
-// ---------------------------------------------------------------------------
+// ─── Auth ─────────────────────────────────────────────────────
+export function useMe() {
+  return useQuery({ queryKey: ['me'], queryFn: auth.me, retry: false })
+}
 
-export const keys = {
-  projects: () => ['projects'] as const,
-  project: (id: string) => ['projects', id] as const,
-
-  scenes: (projectId: string) => ['projects', projectId, 'scenes'] as const,
-  scene: (id: string) => ['scenes', id] as const,
-
-  stages: (sceneId: string) => ['scenes', sceneId, 'stages'] as const,
-
-  analytics: (sceneId: string) => ['scenes', sceneId, 'analytics'] as const,
-
-  publicScene: (slug: string) => ['public', 'scenes', slug] as const,
-} as const
-
-// ---------------------------------------------------------------------------
-// Projects
-// ---------------------------------------------------------------------------
-
-export function useProjects() {
+// ─── Projects ─────────────────────────────────────────────────
+export function useProjects(limit = 20, offset = 0) {
   return useQuery({
-    queryKey: keys.projects(),
-    queryFn: () => api.get<Project[]>('/projects'),
+    queryKey: ['projects', limit, offset],
+    queryFn: () => projects.list(limit, offset),
   })
 }
 
 export function useProject(id: string) {
   return useQuery({
-    queryKey: keys.project(id),
-    queryFn: () => api.get<Project>(`/projects/${id}`),
+    queryKey: ['project', id],
+    queryFn: () => projects.get(id),
     enabled: Boolean(id),
   })
 }
@@ -64,22 +44,18 @@ export function useProject(id: string) {
 export function useCreateProject() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { name: string; description?: string; visibility?: 'private' | 'public' }) =>
-      api.post<Project>('/projects', body),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: keys.projects() })
-    },
+    mutationFn: (payload: ProjectCreate) => projects.create(payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
   })
 }
 
-export function useUpdateProject() {
+export function useUpdateProject(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...body }: Partial<Project> & { id: string }) =>
-      api.patch<Project>(`/projects/${id}`, body),
-    onSuccess: (updated) => {
-      qc.invalidateQueries({ queryKey: keys.projects() })
-      qc.setQueryData(keys.project(updated.id), updated)
+    mutationFn: (payload: ProjectUpdate) => projects.update(id, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['projects'] })
+      qc.invalidateQueries({ queryKey: ['project', id] })
     },
   })
 }
@@ -87,192 +63,151 @@ export function useUpdateProject() {
 export function useDeleteProject() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.delete<void>(`/projects/${id}`),
-    onSuccess: (_data, id) => {
-      qc.invalidateQueries({ queryKey: keys.projects() })
-      qc.removeQueries({ queryKey: keys.project(id) })
-    },
+    mutationFn: (id: string) => projects.delete(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
   })
 }
 
-// ---------------------------------------------------------------------------
-// Scenes
-// ---------------------------------------------------------------------------
-
-export function useScenes(projectId: string) {
+// ─── Scenes ───────────────────────────────────────────────────
+export function useScenesForProject(projectId: string) {
   return useQuery({
-    queryKey: keys.scenes(projectId),
-    queryFn: () => api.get<Scene[]>(`/projects/${projectId}/scenes`),
+    queryKey: ['scenes', projectId],
+    queryFn: () => scenes.listForProject(projectId),
     enabled: Boolean(projectId),
   })
 }
 
 export function useScene(id: string) {
   return useQuery({
-    queryKey: keys.scene(id),
-    queryFn: () => api.get<Scene>(`/scenes/${id}`),
+    queryKey: ['scene', id],
+    queryFn: () => scenes.get(id),
     enabled: Boolean(id),
   })
 }
 
-export function usePublicScene(slug: string) {
-  return useQuery({
-    queryKey: keys.publicScene(slug),
-    queryFn: () => api.get<Scene>(`/public/scenes/${slug}`),
-    enabled: Boolean(slug),
-    // Public viewer should always stay fresh
-    staleTime: 0,
+export function useCreateScene(projectId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: SceneCreate) => scenes.create(projectId, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['scenes', projectId] }),
   })
 }
 
-export function useCreateScene() {
+export function useUpdateScene(id: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      projectId,
-      body,
-    }: {
-      projectId: string
-      body: { template_type: TemplateType; config_json: SceneConfig }
-    }) => api.post<Scene>(`/projects/${projectId}/scenes`, body),
-    onSuccess: (_data, { projectId }) => {
-      qc.invalidateQueries({ queryKey: keys.scenes(projectId) })
-    },
-  })
-}
-
-export function useUpdateScene() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, ...body }: Partial<Scene> & { id: string }) =>
-      api.patch<Scene>(`/scenes/${id}`, body),
-    onSuccess: (updated) => {
-      qc.setQueryData(keys.scene(updated.id), updated)
-      qc.invalidateQueries({ queryKey: keys.scenes(updated.project_id) })
-    },
+    mutationFn: (payload: SceneUpdate) => scenes.update(id, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['scene', id] }),
   })
 }
 
 export function usePublishScene() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => api.post<Scene>(`/scenes/${id}/publish`, {}),
-    onSuccess: (updated) => {
-      qc.setQueryData(keys.scene(updated.id), updated)
-      qc.invalidateQueries({ queryKey: keys.scenes(updated.project_id) })
-    },
+    mutationFn: (id: string) => scenes.publish(id),
+    onSuccess: (_data, id) => qc.invalidateQueries({ queryKey: ['scene', id] }),
   })
 }
 
-export function useDeleteScene() {
+export function useDeleteScene(projectId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, projectId }: { id: string; projectId: string }) =>
-      api.delete<void>(`/scenes/${id}`),
-    onSuccess: (_data, { id, projectId }) => {
-      qc.invalidateQueries({ queryKey: keys.scenes(projectId) })
-      qc.removeQueries({ queryKey: keys.scene(id) })
-    },
+    mutationFn: (id: string) => scenes.delete(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['scenes', projectId] }),
   })
 }
 
-// ---------------------------------------------------------------------------
-// Stages
-// ---------------------------------------------------------------------------
+export function useImportMarkdown(sceneId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (markdown: string) => scenes.importMarkdown(sceneId, markdown),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['scene', sceneId] }),
+  })
+}
 
+// ─── Stages ───────────────────────────────────────────────────
 export function useStages(sceneId: string) {
   return useQuery({
-    queryKey: keys.stages(sceneId),
-    queryFn: () => api.get<Stage[]>(`/scenes/${sceneId}/stages`),
+    queryKey: ['stages', sceneId],
+    queryFn: () => stages.list(sceneId),
     enabled: Boolean(sceneId),
   })
 }
 
-export function useCreateStage() {
+export function useCreateStage(sceneId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({
-      sceneId,
-      body,
+    mutationFn: (payload: StageCreate) => stages.create(sceneId, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stages', sceneId] }),
+  })
+}
+
+export function useUpdateStage(sceneId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: StageUpdate }) =>
+      stages.update(id, payload),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stages', sceneId] }),
+  })
+}
+
+export function useDeleteStage(sceneId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => stages.delete(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stages', sceneId] }),
+  })
+}
+
+export function useReorderStages(sceneId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (orderedIds: string[]) => stages.reorder(sceneId, orderedIds),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['stages', sceneId] }),
+  })
+}
+
+// ─── Assets ───────────────────────────────────────────────────
+export function useUploadAsset(projectId: string) {
+  return useMutation({
+    mutationFn: async ({
+      file,
+      assetType,
     }: {
-      sceneId: string
-      body: Omit<Stage, 'id' | 'scene_id'>
-    }) => api.post<Stage>(`/scenes/${sceneId}/stages`, body),
-    onSuccess: (_data, { sceneId }) => {
-      qc.invalidateQueries({ queryKey: keys.stages(sceneId) })
+      file: File
+      assetType: 'icon' | 'image' | 'video'
+    }) => {
+      const { upload_url, s3_key, asset_id } = await assets.getUploadUrl(
+        projectId,
+        assetType,
+        file.type,
+      )
+      await fetch(upload_url, { method: 'PUT', body: file })
+      await assets.confirm(asset_id)
+      return { s3_key, asset_id }
     },
   })
 }
 
-export function useUpdateStage() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, sceneId, ...body }: Partial<Stage> & { id: string; sceneId: string }) =>
-      api.patch<Stage>(`/stages/${id}`, body),
-    onSuccess: (_data, { sceneId }) => {
-      qc.invalidateQueries({ queryKey: keys.stages(sceneId) })
-    },
-  })
-}
-
-export function useDeleteStage() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, sceneId }: { id: string; sceneId: string }) =>
-      api.delete<void>(`/stages/${id}`),
-    onSuccess: (_data, { sceneId }) => {
-      qc.invalidateQueries({ queryKey: keys.stages(sceneId) })
-    },
-  })
-}
-
-export function useReorderStages() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      sceneId,
-      order,
-    }: {
-      sceneId: string
-      order: Array<{ id: string; order_index: number }>
-    }) => api.post<void>(`/scenes/${sceneId}/stages/reorder`, { order }),
-    onSuccess: (_data, { sceneId }) => {
-      qc.invalidateQueries({ queryKey: keys.stages(sceneId) })
-    },
-  })
-}
-
-// ---------------------------------------------------------------------------
-// Analytics
-// ---------------------------------------------------------------------------
-
-export function useAnalytics(sceneId: string) {
+// ─── Analytics ────────────────────────────────────────────────
+export function useSceneAnalytics(sceneId: string) {
   return useQuery({
-    queryKey: keys.analytics(sceneId),
-    queryFn: () => api.get<AnalyticsSummary>(`/scenes/${sceneId}/analytics`),
+    queryKey: ['analytics', sceneId],
+    queryFn: () => analytics.get(sceneId),
     enabled: Boolean(sceneId),
-    staleTime: 30_000, // analytics refreshes every 30 s
+    refetchInterval: 30_000, // poll every 30 s for live-ish dashboard
   })
 }
 
-// Public event logging (fire-and-forget — errors are swallowed intentionally)
-export function useLogAnalyticsEvent() {
-  return useMutation({
-    mutationFn: ({
-      slug,
-      event_type,
-      stage_index,
-      session_id,
-    }: {
-      slug: string
-      event_type: 'view' | 'stage_reached' | 'scroll_complete'
-      stage_index?: number
-      session_id: string
-    }) =>
-      api.post<void>(`/public/scenes/${slug}/events`, {
-        event_type,
-        stage_index,
-        session_id,
-      }),
+// ─── Public viewer ────────────────────────────────────────────
+export function usePublicScene(slug: string) {
+  return useQuery({
+    queryKey: ['public-scene', slug],
+    queryFn: () => publicApi.getScene(slug),
+    enabled: Boolean(slug),
+    staleTime: Infinity, // published scenes are immutable until re-published
   })
 }
+
+// Re-export ApiError so callers don't need a second import
+export { ApiError }
