@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, RoundedBox, Html } from '@react-three/drei';
+import { Canvas } from '@react-three/fiber';
+import { RoundedBox, Html } from '@react-three/drei';
 import gsap from 'gsap';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../stores/authStore';
-import { FlowPacket } from '../../components/3d/FlowPacket';
+// FIX: corrected import path — pages/ is one level deep inside src/, so components/ is at ../components/
+import { FlowPacket } from '../components/3d/FlowPacket';
+import * as THREE from 'three';
 
 interface NodeConfig {
   id: string;
@@ -27,24 +29,20 @@ const loginNodes: NodeConfig[] = [
   { id: 'cache', label: 'CACHE', targetX: 1.5, targetY: 1.5, targetZ: 0, rotation: 0.15, stage: 3 },
 ];
 
-const LoginSchematic: React.FC<{ onLoginSuccess: () => void }> = ({ onLoginSuccess }) => {
+const RegisterSchematic: React.FC<{ onSuccess: () => void }> = ({ onSuccess }) => {
   const [path, setPath] = useState<THREE.Vector3[]>([]);
   const [scatterDone, setScatterDone] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const tlRef = useRef<gsap.timeline | null>(null);
+  // FIX: correct GSAP timeline type
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
       const timeline = gsap.timeline({ paused: true });
-      
-      // Phase 1: Scatter in
+
       loginNodes.forEach((node, i) => {
-        const randomX = (Math.random() - 0.5) * 8;
-        const randomY = (Math.random() - 0.5) * 7;
-        const randomZ = -2 - Math.random() * 1.5;
-        
         timeline.to(
-          `#node-${node.id}`,
+          `#reg-node-${node.id}`,
           {
             x: node.targetX,
             y: node.targetY,
@@ -52,52 +50,40 @@ const LoginSchematic: React.FC<{ onLoginSuccess: () => void }> = ({ onLoginSucce
             rotation: { x: 0, y: 0, z: node.rotation },
             opacity: 1,
             duration: 0.8,
-            ease: "power3.out",
+            ease: 'power3.out',
           },
           i * 0.1
         );
       });
 
-      timeline.add(() => setScatterDone(true), "+=0.2");
+      timeline.add(() => setScatterDone(true), '+=0.2');
 
-      // Phase 2: Assemble connectors
-      const connectorProgress = {};
+      const connectorProgress: Record<number, number> = {};
       loginNodes.forEach((_, i) => {
         if (i > 0) {
           timeline.to(
             connectorProgress,
-            {
-              [i]: 1,
-              duration: 0.4,
-              ease: "power2.out",
-            },
+            { [i]: 1, duration: 0.4, ease: 'power2.out' },
             0.1
           );
         }
       });
 
-      // Phase 3: Lock pulse
-      timeline.call(() => {
-        loginNodes.forEach((node) => {
-          gsap.to(`#node-${node.id}`, {
-            scale: 1.2,
-            duration: 0.2,
-            yoyo: true,
-            repeat: 1,
-            ease: "power2.in",
+      timeline.call(
+        () => {
+          loginNodes.forEach((node) => {
+            gsap.to(`#reg-node-${node.id}`, {
+              scale: 1.2,
+              duration: 0.2,
+              yoyo: true,
+              repeat: 1,
+              ease: 'power2.in',
+            });
           });
-        });
-      }, [], "+=0.4");
-
-      // Phase 4: Idle loop animation
-      timeline.call(() => {
-        const packetTimeline = gsap.timeline({ repeat: -1, repeatRefresh: true });
-        packetTimeline.to(".flow-packet", {
-          progress: 1,
-          duration: 4,
-          ease: "none",
-        });
-      }, [], "+=0.1");
+        },
+        [],
+        '+=0.4'
+      );
 
       timeline.play();
       tlRef.current = timeline;
@@ -107,78 +93,40 @@ const LoginSchematic: React.FC<{ onLoginSuccess: () => void }> = ({ onLoginSucce
   }, []);
 
   useEffect(() => {
-    const computedPath = loginNodes.map((node) => 
-      new THREE.Vector3(node.targetX, node.targetY, node.targetZ)
+    const computedPath = loginNodes.map(
+      (node) => new THREE.Vector3(node.targetX, node.targetY, node.targetZ)
     );
     setPath(computedPath);
   }, []);
 
-  const handleLoginComplete = () => {
-    const ctx = gsap.context(() => {
-      const exitTl = gsap.timeline({
-        onComplete: onLoginSuccess
-      });
-      
-      exitTl
-        .to(".login-node", {
-          scale: 0,
-          duration: 0.2,
-          stagger: {
-            each: 0.04,
-            from: "end",
-          },
-          ease: "power2.in",
-        })
-        .to(canvasRef.current, {
-          backgroundColor: "#FFFFFF",
-          duration: 0.4,
-          ease: "power2.in",
-        }, "-=0.3");
-    });
-    
-    return () => ctx.revert();
-  };
-
-  useAuthStore.getState().setLoginSuccessCallback?.(handleLoginComplete);
-
   return (
     <div ref={canvasRef} style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <Canvas 
-        camera={{ position: [0, 0, 8], fov: 50 }}
-        gl={{ antialias: true, alpha: false }}
-      >
+      <Canvas camera={{ position: [0, 0, 8], fov: 50 }} gl={{ antialias: true, alpha: false }}>
         <ambientLight intensity={0.5} />
         <directionalLight position={[5, 10, 7]} intensity={0.8} />
-        
         <group>
           {loginNodes.map((node) => (
-            <group key={node.id} id={`node-${node.id}`} className="login-node">
+            <group key={node.id} id={`reg-node-${node.id}`} className="login-node">
               <RoundedBox args={[0.8, 0.8, 0.8]} radius={0.12}>
                 <meshStandardMaterial color="#B08D57" />
               </RoundedBox>
               <Html
                 position={[0, 1.2, 0]}
                 center
-                style={{ 
-                  color: "#1A2530", 
-                  fontSize: "0.7rem", 
-                  fontFamily: "JetBrains Mono",
-                  textTransform: "uppercase",
-                  letterSpacing: "0.1em"
+                style={{
+                  color: '#1A2530',
+                  fontSize: '0.7rem',
+                  fontFamily: 'JetBrains Mono',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em',
                 }}
               >
                 {node.label}
               </Html>
             </group>
           ))}
-          
           {path.length > 1 && (
-            <FlowPacket 
-              path={path} 
-              progress={0.5} 
-              color="#B08D57" 
-              className="flow-packet"
-            />
+            <FlowPacket path={path} progress={0.5} color="#B08D57" className="flow-packet" />
           )}
         </group>
       </Canvas>
@@ -188,49 +136,42 @@ const LoginSchematic: React.FC<{ onLoginSuccess: () => void }> = ({ onLoginSucce
 
 const Register: React.FC = () => {
   const navigate = useNavigate();
-  const schematicRef = useRef<{ triggerExit: () => void } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleRegisterSuccess = () => {
-    navigate('/dashboard');
-  };
+  const handleRegisterSuccess = () => navigate('/dashboard');
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-    
+
     const formData = new FormData(e.currentTarget);
-    const name = formData.get("name") as string;
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
-    const confirm = formData.get("confirmPassword") as string;
-    
+    const name = formData.get('name') as string;
+    const email = formData.get('email') as string;
+    const password = formData.get('password') as string;
+    const confirm = formData.get('confirmPassword') as string;
+
     if (password !== confirm) {
-      setError("Passwords do not match.");
+      setError('Passwords do not match.');
       setIsLoading(false);
       return;
     }
-    
+
     try {
       const response = await fetch('http://localhost:8000/api/v1/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password })
+        body: JSON.stringify({ name, email, password }),
       });
-      
-      if (!response.ok) throw new Error("Registration failed");
-      
+
+      if (!response.ok) throw new Error('Registration failed');
+
       const data = await response.json();
-      useAuthStore.getState().setAuth(data.access_token, {
-        id: 1,
-        name,
-        email
-      });
+      useAuthStore.getState().setAuth(data.access_token, { id: 1, name, email });
       handleRegisterSuccess();
     } catch (err) {
-      setError("Registration failed. Please try again.");
+      setError('Registration failed. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -238,22 +179,16 @@ const Register: React.FC = () => {
 
   return (
     <div className="h-screen w-screen flex overflow-hidden bg-blueprint-ink text-graphite-text">
-      {/* Left: Interactive 3D Canvas */}
       <div className="w-1/2 h-full relative">
-        <Canvas 
-          camera={{ position: [0, 0, 8], fov: 50 }}
-          gl={{ antialias: true }}
-        >
+        <Canvas camera={{ position: [0, 0, 8], fov: 50 }} gl={{ antialias: true }}>
           <ambientLight intensity={0.4} />
           <directionalLight position={[5, 10, 7]} intensity={0.8} color="#0E2238" />
-          <LoginSchematic onLoginSuccess={handleRegisterSuccess} />
+          <RegisterSchematic onSuccess={handleRegisterSuccess} />
         </Canvas>
       </div>
 
-      {/* Right: Form Panel */}
       <div className="w-1/2 h-full flex items-center justify-center bg-blueprint-paper">
         <div className="w-full max-w-md p-12">
-          {/* Logo */}
           <div className="mb-12">
             <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
               <circle cx="16" cy="16" r="14" stroke="#1A2530" strokeWidth="1.5" />
@@ -267,7 +202,9 @@ const Register: React.FC = () => {
                 />
               ))}
             </svg>
-            <h1 className="text-3xl font-display text-graphite-text mt-4">Create your Schematic account</h1>
+            <h1 className="text-3xl font-display text-graphite-text mt-4">
+              Create your Schematic account
+            </h1>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -278,7 +215,7 @@ const Register: React.FC = () => {
                   type="text"
                   name="name"
                   placeholder="Your name"
-                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none transition-all"
                   required
                 />
               </div>
@@ -291,7 +228,7 @@ const Register: React.FC = () => {
                   type="email"
                   name="email"
                   placeholder="you@example.com"
-                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none transition-all"
                   required
                 />
               </div>
@@ -304,7 +241,7 @@ const Register: React.FC = () => {
                   type="password"
                   name="password"
                   placeholder="••••••••"
-                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none transition-all"
                   required
                   minLength={8}
                 />
@@ -312,21 +249,21 @@ const Register: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-mono text-graphite-muted mb-2">Confirm Password</label>
+              <label className="block text-sm font-mono text-graphite-muted mb-2">
+                Confirm Password
+              </label>
               <div className="border-b border-chalk-line pb-2">
                 <input
                   type="password"
                   name="confirmPassword"
                   placeholder="••••••••"
-                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none transition-all"
                   required
                 />
               </div>
             </div>
 
-            {error && (
-              <p className="text-sm font-mono text-signal-amber">{error}</p>
-            )}
+            {error && <p className="text-sm font-mono text-signal-amber">{error}</p>}
 
             <button
               type="submit"
@@ -336,7 +273,7 @@ const Register: React.FC = () => {
             >
               {isLoading ? (
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-5 h-px bg-chalk-line animate-[draw-line_0.8s_infinite_alternate]"></div>
+                  <div className="w-5 h-px bg-chalk-line animate-pulse"></div>
                 </div>
               ) : (
                 'Create Account'
@@ -345,7 +282,10 @@ const Register: React.FC = () => {
           </form>
 
           <p className="text-xs font-mono text-graphite-muted mt-8 text-center">
-            Already have an account? <a href="/login" className="text-brass hover:underline">Sign in</a>
+            Already have an account?{' '}
+            <a href="/login" className="text-brass hover:underline">
+              Sign in
+            </a>
           </p>
         </div>
       </div>
