@@ -1,25 +1,31 @@
-# Re-export all SQLAlchemy ORM models from a single entry point.
-#
-# This is required so Alembic's autogenerate (`alembic revision --autogenerate`)
-# can discover every model by doing:
-#
-#   from app.models import *
-#
-# Without this, new models added in separate files would be silently skipped
-# and no migration would be generated for them.
+import uuid
+from datetime import datetime
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Text, Boolean
+from sqlalchemy.orm import relationship
+from app.db.base import Base
 
-from app.models.user import User            # noqa: F401
-from app.models.project import Project      # noqa: F401
-from app.models.scene import Scene          # noqa: F401
-from app.models.stage import Stage          # noqa: F401
-from app.models.asset import Asset          # noqa: F401
-from app.models.analytics_event import AnalyticsEvent  # noqa: F401
+class UserModel(Base):
+    __tablename__ = 'users'
+    id = Column(Integer, primary_key=True)
+    email = Column(String(255), unique=True, nullable=False)
+    password_hash = Column(String(255), nullable=False)
+    name = Column(String(255))
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    projects = relationship("ProjectModel", back_populates="owner")
 
-__all__ = [
-    "User",
-    "Project",
-    "Scene",
-    "Stage",
-    "Asset",
-    "AnalyticsEvent",
-]
+class ProjectModel(Base):
+    __tablename__ = 'projects'
+    id = Column(Integer, primary_key=True)
+    owner_id = Column(Integer, ForeignKey('users.id'), nullable=False)
+    name = Column(String(255), nullable=False)
+    description = Column(Text)
+    visibility = Column(String(20), default='private', nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    share_slug = Column(String(36), unique=True, nullable=True)
+    
+    # Relationships
+    owner = relationship("UserModel", back_populates="projects")

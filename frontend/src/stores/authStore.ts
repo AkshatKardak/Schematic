@@ -1,25 +1,23 @@
-import { create } from 'zustand'
-
-export interface User {
-  id: string
-  email: string
-  name: string
-}
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
 interface AuthState {
-  accessToken: string | null
-  refreshToken: string | null
-  user: User | null
-  setTokens: (access: string, refresh: string) => void
-  setUser: (user: User) => void
-  logout: () => void
+  accessToken: string | null;
+  user: {
+    id: number;
+    name: string;
+    email: string;
+  } | null;
+  setAuth: (token: string, user: { id: number; name: string; email: string }) => void;
+  clearAuth: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-  accessToken: null,
-  refreshToken: null,
-  user: null,
-  setTokens: (access, refresh) => set({ accessToken: access, refreshToken: refresh }),
-  setUser: (user) => set({ user }),
-  logout: () => set({ accessToken: null, refreshToken: null, user: null }),
-}))
+export const useAuthStore = persist(create<AuthState>((set) => ({
+    accessToken: null,
+    user: null,
+    setAuth: (token, user) => set({ accessToken: token, user }),
+    clearAuth: () => set({ accessToken: null, user: null })
+  })), {
+    name: 'auth-store',
+    getStorage: () => ({ getItem: () => null, setItem: () => {}, removeItem: () => {} })
+});

@@ -1,350 +1,356 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { z } from 'zod'
-import { gsap } from 'gsap'
-import { api } from '../lib/api'
-import { useAuthStore } from '../stores/authStore'
+import React, { useEffect, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { OrbitControls, RoundedBox, Html } from '@react-three/drei';
+import gsap from 'gsap';
+import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../stores/authStore';
+import { FlowPacket } from '../../components/3d/FlowPacket';
 
-// ─── Schema ──────────────────────────────────────────────────────────────────
-const schema = z.object({
-  name:            z.string().min(2, 'Name must be at least 2 characters'),
-  email:           z.string().email('Enter a valid email'),
-  password:        z.string().min(8, 'Password must be at least 8 characters'),
-  confirmPassword: z.string(),
-}).refine(d => d.password === d.confirmPassword, {
-  message: 'Passwords do not match',
-  path: ['confirmPassword'],
-})
-type FormValues = z.infer<typeof schema>
+interface NodeConfig {
+  id: string;
+  label: string;
+  targetX: number;
+  targetY: number;
+  targetZ: number;
+  rotation: number;
+  stage: number;
+}
 
-const STEPS = [
-  { label: '01', name: 'Identity',  fields: ['name', 'email'] as const },
-  { label: '02', name: 'Security',  fields: ['password', 'confirmPassword'] as const },
-  { label: '03', name: 'Launch',    fields: [] as const },
-]
+const loginNodes: NodeConfig[] = [
+  { id: 'input', label: 'INPUT', targetX: -3, targetY: 0.5, targetZ: 0, rotation: 0.2, stage: 1 },
+  { id: 'process1', label: 'VALIDATE', targetX: 0, targetY: 0, targetZ: 0, rotation: 0.1, stage: 2 },
+  { id: 'process2', label: 'AUTH', targetX: 0, targetY: -0.8, targetZ: 0, rotation: 0.15, stage: 2 },
+  { id: 'process3', label: 'TOKEN', targetX: 0, targetY: 0.8, targetZ: 0, rotation: 0.05, stage: 2 },
+  { id: 'output', label: 'SESSION', targetX: 3, targetY: 0.5, targetZ: 0, rotation: 0.3, stage: 3 },
+  { id: 'db', label: 'DATABASE', targetX: 1.5, targetY: -1.5, targetZ: 0, rotation: 0.1, stage: 2 },
+  { id: 'api', label: 'API', targetX: -1.5, targetY: 1.5, targetZ: 0, rotation: 0.2, stage: 1 },
+  { id: 'cache', label: 'CACHE', targetX: 1.5, targetY: 1.5, targetZ: 0, rotation: 0.15, stage: 3 },
+];
 
-// Blueprint nodes for the right-panel animation
-const NODES = [
-  { cx: 80,  cy: 60  }, { cx: 240, cy: 30  }, { cx: 400, cy: 80  },
-  { cx: 160, cy: 160 }, { cx: 320, cy: 170 }, { cx: 80,  cy: 220 }, { cx: 420, cy: 200 },
-]
-const EDGES = [[0,1],[1,2],[0,3],[3,4],[2,4],[3,5],[4,6]]
+const LoginSchematic: React.FC<{ onLoginSuccess: () => void }> = ({ onLoginSuccess }) => {
+  const [path, setPath] = useState<THREE.Vector3[]>([]);
+  const [scatterDone, setScatterDone] = useState(false);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const tlRef = useRef<gsap.timeline | null>(null);
 
-export default function Register() {
-  const navigate   = useNavigate()
-  const setTokens  = useAuthStore(s => s.setTokens)
-  const setUser    = useAuthStore(s => s.setUser)
-
-  const [step, setStep]           = useState(0)
-  const [serverError, setServerError] = useState('')
-  const [loading, setLoading]     = useState(false)
-
-  const formPanelRef = useRef<HTMLDivElement>(null)
-  const progressRefs = useRef<(HTMLDivElement | null)[]>([])
-  const edgeRefs     = useRef<(SVGLineElement | null)[]>([])
-  const nodeRefs     = useRef<(SVGCircleElement | null)[]>([])
-  const packetRef    = useRef<SVGCircleElement | null>(null)
-
-  const {
-    register, handleSubmit, trigger, getValues,
-    formState: { errors },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), mode: 'onBlur' })
-
-  // ── Entrance animation ──────────────────────────────────────────────────
   useEffect(() => {
-    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } })
-    if (formPanelRef.current) {
-      tl.fromTo(formPanelRef.current,
-        { opacity: 0, x: 40 }, { opacity: 1, x: 0, duration: 0.7 }, 0)
-    }
-    EDGES.forEach((_, i) => {
-      const el = edgeRefs.current[i]
-      if (!el) return
-      gsap.set(el, { strokeDasharray: 220, strokeDashoffset: 220, opacity: 1 })
-      tl.to(el, { strokeDashoffset: 0, duration: 0.4 }, 0.2 + i * 0.09)
-    })
-    NODES.forEach((_, i) => {
-      const el = nodeRefs.current[i]
-      if (!el) return
-      gsap.set(el, { scale: 0, transformOrigin: 'center', opacity: 0 })
-      tl.to(el, { scale: 1, opacity: 1, duration: 0.25, ease: 'back.out(2)' }, 0.3 + i * 0.07)
-    })
-    if (packetRef.current) {
-      gsap.set(packetRef.current, { opacity: 1 })
-      const pts = NODES.map(n => `${n.cx},${n.cy}`).join(' ')
-      gsap.to(packetRef.current, {
-        motionPath: { path: `M ${pts}`, autoRotate: false },
-        duration: 5, ease: 'power1.inOut', repeat: -1, yoyo: true, delay: 1.5,
-      })
-    }
-  }, [])
+    const ctx = gsap.context(() => {
+      const timeline = gsap.timeline({ paused: true });
+      
+      // Phase 1: Scatter in
+      loginNodes.forEach((node, i) => {
+        const randomX = (Math.random() - 0.5) * 8;
+        const randomY = (Math.random() - 0.5) * 7;
+        const randomZ = -2 - Math.random() * 1.5;
+        
+        timeline.to(
+          `#node-${node.id}`,
+          {
+            x: node.targetX,
+            y: node.targetY,
+            z: node.targetZ,
+            rotation: { x: 0, y: 0, z: node.rotation },
+            opacity: 1,
+            duration: 0.8,
+            ease: "power3.out",
+          },
+          i * 0.1
+        );
+      });
 
-  // ── Animate progress bar on step change ────────────────────────────────
+      timeline.add(() => setScatterDone(true), "+=0.2");
+
+      // Phase 2: Assemble connectors
+      const connectorProgress = {};
+      loginNodes.forEach((_, i) => {
+        if (i > 0) {
+          timeline.to(
+            connectorProgress,
+            {
+              [i]: 1,
+              duration: 0.4,
+              ease: "power2.out",
+            },
+            0.1
+          );
+        }
+      });
+
+      // Phase 3: Lock pulse
+      timeline.call(() => {
+        loginNodes.forEach((node) => {
+          gsap.to(`#node-${node.id}`, {
+            scale: 1.2,
+            duration: 0.2,
+            yoyo: true,
+            repeat: 1,
+            ease: "power2.in",
+          });
+        });
+      }, [], "+=0.4");
+
+      // Phase 4: Idle loop animation
+      timeline.call(() => {
+        const packetTimeline = gsap.timeline({ repeat: -1, repeatRefresh: true });
+        packetTimeline.to(".flow-packet", {
+          progress: 1,
+          duration: 4,
+          ease: "none",
+        });
+      }, [], "+=0.1");
+
+      timeline.play();
+      tlRef.current = timeline;
+    });
+
+    return () => ctx.revert();
+  }, []);
+
   useEffect(() => {
-    progressRefs.current.forEach((el, i) => {
-      if (!el) return
-      gsap.to(el, {
-        backgroundColor: i <= step ? '#B08D57' : 'rgba(201,214,227,0.2)',
-        duration: 0.3, ease: 'power2.out',
-      })
-    })
-  }, [step])
+    const computedPath = loginNodes.map((node) => 
+      new THREE.Vector3(node.targetX, node.targetY, node.targetZ)
+    );
+    setPath(computedPath);
+  }, []);
 
-  // ── Step advance ────────────────────────────────────────────────────────
-  const nextStep = async () => {
-    const fieldsToValidate = STEPS[step].fields
-    if (fieldsToValidate.length > 0) {
-      const valid = await trigger(fieldsToValidate)
-      if (!valid) return
-    }
-    setStep(s => Math.min(s + 1, STEPS.length - 1))
-  }
-
-  // ── Final submit ────────────────────────────────────────────────────────
-  const onSubmit = async (_data: FormValues) => {
-    setServerError('')
-    setLoading(true)
-    const { name, email, password } = getValues()
-    try {
-      await api.post('/auth/register', { name, email, password })
-      const res = await api.post<{ access_token: string; refresh_token: string }>(
-        '/auth/login', { email, password },
-      )
-      setTokens(res.access_token, res.refresh_token)
-      const me = await api.get<{ id: string; email: string; name: string }>('/auth/me')
-      setUser(me)
-      if (formPanelRef.current) {
-        gsap.to(formPanelRef.current, {
-          boxShadow: '0 0 0 2px #B08D57', duration: 0.4,
-          onComplete: () => navigate('/dashboard'),
+  const handleLoginComplete = () => {
+    const ctx = gsap.context(() => {
+      const exitTl = gsap.timeline({
+        onComplete: onLoginSuccess
+      });
+      
+      exitTl
+        .to(".login-node", {
+          scale: 0,
+          duration: 0.2,
+          stagger: {
+            each: 0.04,
+            from: "end",
+          },
+          ease: "power2.in",
         })
-      } else navigate('/dashboard')
-    } catch (err: unknown) {
-      setServerError(err instanceof Error ? err.message : 'Registration failed')
-      setStep(0)
-    } finally {
-      setLoading(false)
-    }
-  }
+        .to(canvasRef.current, {
+          backgroundColor: "#FFFFFF",
+          duration: 0.4,
+          ease: "power2.in",
+        }, "-=0.3");
+    });
+    
+    return () => ctx.revert();
+  };
 
-  // ── Field visibility by step ────────────────────────────────────────────
-  const visible = (field: string) =>
-    STEPS[step].fields.includes(field as never) || step >= STEPS.findIndex(s => s.fields.includes(field as never))
+  useAuthStore.getState().setLoginSuccessCallback?.(handleLoginComplete);
 
   return (
-    <div className="min-h-screen bg-blueprint-ink flex">
+    <div ref={canvasRef} style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <Canvas 
+        camera={{ position: [0, 0, 8], fov: 50 }}
+        gl={{ antialias: true, alpha: false }}
+      >
+        <ambientLight intensity={0.5} />
+        <directionalLight position={[5, 10, 7]} intensity={0.8} />
+        
+        <group>
+          {loginNodes.map((node) => (
+            <group key={node.id} id={`node-${node.id}`} className="login-node">
+              <RoundedBox args={[0.8, 0.8, 0.8]} radius={0.12}>
+                <meshStandardMaterial color="#B08D57" />
+              </RoundedBox>
+              <Html
+                position={[0, 1.2, 0]}
+                center
+                style={{ 
+                  color: "#1A2530", 
+                  fontSize: "0.7rem", 
+                  fontFamily: "JetBrains Mono",
+                  textTransform: "uppercase",
+                  letterSpacing: "0.1em"
+                }}
+              >
+                {node.label}
+              </Html>
+            </group>
+          ))}
+          
+          {path.length > 1 && (
+            <FlowPacket 
+              path={path} 
+              progress={0.5} 
+              color="#B08D57" 
+              className="flow-packet"
+            />
+          )}
+        </group>
+      </Canvas>
+    </div>
+  );
+};
 
-      {/* ── Left panel: animated schematic ──────────────────────────── */}
-      <div className="hidden lg:flex flex-1 relative items-center justify-center overflow-hidden border-r border-chalk-line/10">
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(201,214,227,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(201,214,227,0.05) 1px, transparent 1px)',
-            backgroundSize: '40px 40px',
-          }}
-        />
-        {['top-8 left-8','top-8 right-8','bottom-8 left-8','bottom-8 right-8'].map(pos => (
-          <div key={pos} className={`absolute ${pos}`}>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path d="M 0 10 L 0 0 L 10 0" stroke="#B08D57" strokeWidth="1.5" opacity="0.5" />
-            </svg>
-          </div>
-        ))}
-        <div className="relative z-10 px-12 text-center max-w-sm">
-          <p className="section-label mb-4">Create account</p>
-          <h2 className="font-display font-bold text-blueprint-paper text-3xl uppercase tracking-tight mb-4">
-            Three steps to your first explainer.
-          </h2>
-          <p className="body-dark text-sm">
-            No credit card required. Your first three explainers are free, forever.
-          </p>
-        </div>
-        <svg
-          viewBox="0 0 500 270"
-          className="absolute bottom-10 left-1/2 -translate-x-1/2 w-4/5 opacity-60"
-          style={{ overflow: 'visible' }}
+const Register: React.FC = () => {
+  const navigate = useNavigate();
+  const schematicRef = useRef<{ triggerExit: () => void } | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleRegisterSuccess = () => {
+    navigate('/dashboard');
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setError('');
+    
+    const formData = new FormData(e.currentTarget);
+    const name = formData.get("name") as string;
+    const email = formData.get("email") as string;
+    const password = formData.get("password") as string;
+    const confirm = formData.get("confirmPassword") as string;
+    
+    if (password !== confirm) {
+      setError("Passwords do not match.");
+      setIsLoading(false);
+      return;
+    }
+    
+    try {
+      const response = await fetch('http://localhost:8000/api/v1/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password })
+      });
+      
+      if (!response.ok) throw new Error("Registration failed");
+      
+      const data = await response.json();
+      useAuthStore.getState().setAuth(data.access_token, {
+        id: 1,
+        name,
+        email
+      });
+      handleRegisterSuccess();
+    } catch (err) {
+      setError("Registration failed. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="h-screen w-screen flex overflow-hidden bg-blueprint-ink text-graphite-text">
+      {/* Left: Interactive 3D Canvas */}
+      <div className="w-1/2 h-full relative">
+        <Canvas 
+          camera={{ position: [0, 0, 8], fov: 50 }}
+          gl={{ antialias: true }}
         >
-          {EDGES.map(([a, b], i) => (
-            <line key={i} ref={el => { edgeRefs.current[i] = el }}
-              x1={NODES[a].cx} y1={NODES[a].cy}
-              x2={NODES[b].cx} y2={NODES[b].cy}
-              stroke="#C9D6E3" strokeWidth="1.5" opacity="0" />
-          ))}
-          {NODES.map((n, i) => (
-            <circle key={i} ref={el => { nodeRefs.current[i] = el }}
-              cx={n.cx} cy={n.cy} r="9"
-              fill="#0E2238" stroke="#B08D57" strokeWidth="1.5" opacity="0" />
-          ))}
-          <circle ref={packetRef} r="5" fill="#B08D57" opacity="0" />
-        </svg>
-        <p className="absolute bottom-4 right-6 label-mono opacity-30">AUTH / 02.REGISTER</p>
+          <ambientLight intensity={0.4} />
+          <directionalLight position={[5, 10, 7]} intensity={0.8} color="#0E2238" />
+          <LoginSchematic onLoginSuccess={handleRegisterSuccess} />
+        </Canvas>
       </div>
 
-      {/* ── Right panel: step form ───────────────────────────────────── */}
-      <div className="flex-1 lg:max-w-lg flex items-center justify-center px-8 py-16">
-        <div ref={formPanelRef} className="w-full max-w-sm opacity-0">
-
-          <Link to="/" className="inline-block mb-10">
-            <span className="font-display font-bold text-brass text-2xl tracking-widest uppercase">SCHEMATIC</span>
-          </Link>
-
-          {/* Step progress indicator */}
-          <div className="flex items-center gap-3 mb-8">
-            {STEPS.map((s, i) => (
-              <div key={i} className="flex items-center gap-3">
-                <div className="flex flex-col items-center gap-1">
-                  <div
-                    ref={el => { progressRefs.current[i] = el }}
-                    className="w-6 h-6 rounded-sm flex items-center justify-center transition-colors"
-                    style={{ backgroundColor: i <= step ? '#B08D57' : 'rgba(201,214,227,0.15)' }}
-                  >
-                    <span className="font-mono text-xs text-blueprint-ink font-bold">{s.label}</span>
-                  </div>
-                  <span className="font-mono text-[10px] text-chalk-line/40 uppercase tracking-wider">{s.name}</span>
-                </div>
-                {i < STEPS.length - 1 && (
-                  <div className="h-px w-8 bg-chalk-line/15 mb-4" />
-                )}
-              </div>
-            ))}
+      {/* Right: Form Panel */}
+      <div className="w-1/2 h-full flex items-center justify-center bg-blueprint-paper">
+        <div className="w-full max-w-md p-12">
+          {/* Logo */}
+          <div className="mb-12">
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="14" stroke="#1A2530" strokeWidth="1.5" />
+              {[0, 90, 180, 270].map((angle) => (
+                <line
+                  key={angle}
+                  x1="16" y1="4"
+                  x2="16" y2="28"
+                  stroke="#1A2530" strokeWidth="1"
+                  transform={`rotate(${angle} 16 16)`}
+                />
+              ))}
+            </svg>
+            <h1 className="text-3xl font-display text-graphite-text mt-4">Create your Schematic account</h1>
           </div>
 
-          <p className="label-mono mb-2">Step {STEPS[step].label} of 03</p>
-          <h1 className="font-display font-bold text-blueprint-paper text-3xl uppercase tracking-tight mb-1">
-            {STEPS[step].name}
-          </h1>
-          <p className="body-dark text-sm mb-10">
-            {step === 0 && 'Tell us who you are.'}
-            {step === 1 && 'Set a strong password.'}
-            {step === 2 && 'You\'re all set — create your first explainer.'}
-          </p>
-
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            noValidate
-            className="flex flex-col gap-8"
-          >
-            {/* Step 0 — Identity */}
-            {step === 0 && (
-              <>
-                <div>
-                  <label className="label-mono block mb-2">Full name</label>
-                  <input type="text" className="input-schematic"
-                    placeholder="Akshat Kardak" autoComplete="name"
-                    {...register('name')} />
-                  {errors.name && (
-                    <p className="font-mono text-xs text-oxide-red mt-2">{errors.name.message}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="label-mono block mb-2">Email address</label>
-                  <input type="email" className="input-schematic"
-                    placeholder="you@company.com" autoComplete="email"
-                    {...register('email')} />
-                  {errors.email && (
-                    <p className="font-mono text-xs text-oxide-red mt-2">{errors.email.message}</p>
-                  )}
-                </div>
-              </>
-            )}
-
-            {/* Step 1 — Security */}
-            {step === 1 && (
-              <>
-                <div>
-                  <label className="label-mono block mb-2">Password</label>
-                  <input type="password" className="input-schematic"
-                    placeholder="Min. 8 characters" autoComplete="new-password"
-                    {...register('password')} />
-                  {errors.password && (
-                    <p className="font-mono text-xs text-oxide-red mt-2">{errors.password.message}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="label-mono block mb-2">Confirm password</label>
-                  <input type="password" className="input-schematic"
-                    placeholder="Repeat password" autoComplete="new-password"
-                    {...register('confirmPassword')} />
-                  {errors.confirmPassword && (
-                    <p className="font-mono text-xs text-oxide-red mt-2">{errors.confirmPassword.message}</p>
-                  )}
-                </div>
-              </>
-            )}
-
-            {/* Step 2 — Launch */}
-            {step === 2 && (
-              <div className="border border-chalk-line/15 rounded-sm p-5">
-                <p className="label-mono mb-3">Account summary</p>
-                <div className="flex flex-col gap-2">
-                  <p className="font-mono text-xs text-chalk-line/60">
-                    <span className="text-chalk-line/30">NAME </span>{getValues('name')}
-                  </p>
-                  <p className="font-mono text-xs text-chalk-line/60">
-                    <span className="text-chalk-line/30">EMAIL </span>{getValues('email')}
-                  </p>
-                  <p className="font-mono text-xs text-chalk-line/60">
-                    <span className="text-chalk-line/30">PLAN </span>Starter (free)
-                  </p>
-                </div>
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label className="block text-sm font-mono text-graphite-muted mb-2">Name</label>
+              <div className="border-b border-chalk-line pb-2">
+                <input
+                  type="text"
+                  name="name"
+                  placeholder="Your name"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  required
+                />
               </div>
-            )}
-
-            {serverError && (
-              <p className="font-mono text-xs text-oxide-red border border-oxide-red/30 rounded-sm px-3 py-2">
-                {serverError}
-              </p>
-            )}
-
-            {/* Navigation buttons */}
-            <div className="flex items-center gap-3">
-              {step > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setStep(s => s - 1)}
-                  className="btn-ghost flex-1 justify-center !py-2.5"
-                >
-                  ← Back
-                </button>
-              )}
-              {step < STEPS.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={nextStep}
-                  className="btn-brass flex-1 justify-center"
-                >
-                  Continue →
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="btn-brass flex-1 justify-center disabled:opacity-50"
-                >
-                  {loading ? (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="w-3 h-3 border border-blueprint-ink/40 border-t-blueprint-ink rounded-full animate-spin" />
-                      Creating account…
-                    </span>
-                  ) : 'Launch Schematic →'}
-                </button>
-              )}
             </div>
+
+            <div>
+              <label className="block text-sm font-mono text-graphite-muted mb-2">Email</label>
+              <div className="border-b border-chalk-line pb-2">
+                <input
+                  type="email"
+                  name="email"
+                  placeholder="you@example.com"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-mono text-graphite-muted mb-2">Password</label>
+              <div className="border-b border-chalk-line pb-2">
+                <input
+                  type="password"
+                  name="password"
+                  placeholder="••••••••"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  required
+                  minLength={8}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-mono text-graphite-muted mb-2">Confirm Password</label>
+              <div className="border-b border-chalk-line pb-2">
+                <input
+                  type="password"
+                  name="confirmPassword"
+                  placeholder="••••••••"
+                  className="w-full bg-transparent text-graphite-text font-body placeholder-graphite-muted focus:outline-none focus:border-b-2 focus:border-brass transition-all"
+                  required
+                />
+              </div>
+            </div>
+
+            {error && (
+              <p className="text-sm font-mono text-signal-amber">{error}</p>
+            )}
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full relative overflow-hidden bg-brass text-blueprint-ink py-3 px-6 font-display uppercase text-sm tracking-wider transition-colors duration-300 hover:bg-signal-amber"
+              style={{ borderRadius: '2px' }}
+            >
+              {isLoading ? (
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="w-5 h-px bg-chalk-line animate-[draw-line_0.8s_infinite_alternate]"></div>
+                </div>
+              ) : (
+                'Create Account'
+              )}
+            </button>
           </form>
 
-          <p className="body-dark text-xs mt-8">
-            Already have an account?{' '}
-            <Link to="/login" className="text-brass hover:text-polished-brass transition-colors underline underline-offset-4">
-              Sign in
-            </Link>
+          <p className="text-xs font-mono text-graphite-muted mt-8 text-center">
+            Already have an account? <a href="/login" className="text-brass hover:underline">Sign in</a>
           </p>
-
-          <p className="label-mono mt-10 opacity-30">SCHEMATIC / BUILD 2026</p>
         </div>
       </div>
     </div>
-  )
-}
+  );
+};
+
+export default Register;
