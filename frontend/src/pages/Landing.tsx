@@ -13,7 +13,7 @@
 import { useRef, useEffect } from 'react'
 import Nav from '../components/Nav'
 import Loader from '../components/Loader'
-import SchematicEngine, { SchematicEngineHandle } from '../components/SchematicEngine'
+import SchematicEngine, { type SchematicEngineHandle } from '../components/SchematicEngine'
 import EngineHUD from '../components/EngineHUD'
 import { useState } from 'react'
 
