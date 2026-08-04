@@ -15,8 +15,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+from pydantic import BaseModel, Field, field_validator
+
+
 class MarkdownImportRequest(BaseModel):
-    content: str  # raw markdown/YAML string
+    content: str = Field(..., max_length=1_000_000)  # max 1MB text input
+
+    @field_validator("content")
+    @classmethod
+    def validate_content(cls, v: str) -> str:
+        if "\x00" in v:
+            raise ValueError("Null bytes are not allowed in markdown input")
+        return v
+
 
 
 @router.post("/scenes/{scene_id}/import-markdown")
@@ -43,7 +54,14 @@ async def import_markdown(
     if validation_error:
         raise HTTPException(status_code=422, detail=validation_error)
 
-    scene.config_json = config
-    scene.updated_at = datetime.now(timezone.utc)
-    logger.info("imported markdown to scene=%s", scene.id)
-    return {"ok": True, "config": config}
+from app.services.markdown_import import parse_markdown_to_scene, generate_draft_from_docs
+
+
+@router.post("/markdown/suggest-stages")
+async def suggest_stages_from_docs(
+    body: MarkdownImportRequest,
+    current_user: User = Depends(get_current_user),
+):
+    suggestions = generate_draft_from_docs(body.content)
+    return {"suggestions": suggestions}
+

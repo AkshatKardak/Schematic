@@ -85,3 +85,41 @@ def parse_markdown_to_scene(content: str) -> dict[str, Any]:
         "theme": {"primary": "#A67C3D", "background": "#0E2238"},
     }
     return {"config": config, "errors": []}
+
+
+def generate_draft_from_docs(content: str) -> list[dict[str, str]]:
+    """
+    Pattern-based heuristic parser for documentation.
+    Headings (## or ###) become candidate stage titles.
+    The first paragraph under each heading becomes the candidate stage description.
+    Returns a list of suggested stage objects without auto-committing to DB.
+    """
+    lines = content.split("\n")
+    suggestions: list[dict[str, str]] = []
+    current_title: str | None = None
+    current_desc: list[str] = []
+
+    for line in lines:
+        line_str = line.strip()
+        heading_match = re.match(r"^#{1,3}\s+(.+)", line_str)
+        if heading_match:
+            if current_title:
+                suggestions.append({
+                    "title": current_title,
+                    "description": " ".join(current_desc).strip(),
+                })
+            current_title = heading_match.group(1).strip()
+            current_desc = []
+        elif current_title and line_str and not line_str.startswith("#"):
+            # capture description lines until empty line or next heading
+            if len(current_desc) < 4:  # limit description to first paragraph snippet
+                current_desc.append(line_str)
+
+    if current_title:
+        suggestions.append({
+            "title": current_title,
+            "description": " ".join(current_desc).strip(),
+        })
+
+    return suggestions
+

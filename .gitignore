@@ -12,6 +12,11 @@ node_modules/
 dist/
 dist-ssr/
 *.local
+.env
+.env.*
+backend/.env
+frontend/.env
+
 
 # Python Virtual Environment
 backend/.venv/

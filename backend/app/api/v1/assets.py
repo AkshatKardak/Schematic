@@ -39,6 +39,15 @@ def _generate_presigned_url(s3_key: str) -> str:
         return f"/dev/upload-placeholder/{s3_key}"
 
 
+ALLOWED_ASSET_TYPES = {"icon", "image", "video", "audio"}
+ALLOWED_EXTENSIONS = {
+    "icon": {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"},
+    "image": {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif"},
+    "video": {".mp4", ".webm"},
+    "audio": {".mp3", ".wav", ".ogg", ".m4a"},
+}
+
+
 @router.post("/projects/{project_id}/assets/upload-url", response_model=AssetUploadResponse)
 async def request_upload_url(
     project_id: str,
@@ -50,13 +59,33 @@ async def request_upload_url(
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Project not found")
 
-    s3_key = f"{project_id}/{uuid.uuid4().hex}/{body.filename}"
+    if body.type not in ALLOWED_ASSET_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid asset type '{body.type}'. Must be one of {sorted(ALLOWED_ASSET_TYPES)}",
+        )
+
+    # Sanitize filename & validate extension
+    clean_filename = body.filename.split("/")[-1].split("\\")[-1]
+    if not clean_filename or "." not in clean_filename:
+        raise HTTPException(status_code=400, detail="Invalid filename: missing extension")
+
+    ext = f".{clean_filename.rsplit('.', 1)[-1].lower()}"
+    allowed_exts = ALLOWED_EXTENSIONS.get(body.type, set())
+    if ext not in allowed_exts:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid extension '{ext}' for asset type '{body.type}'. Allowed: {sorted(allowed_exts)}",
+        )
+
+    s3_key = f"{project_id}/{uuid.uuid4().hex}/{clean_filename}"
     asset = Asset(project_id=project_id, type=body.type, s3_key=s3_key, confirmed=False)
     db.add(asset)
     await db.flush()
 
     upload_url = _generate_presigned_url(s3_key)
     return AssetUploadResponse(asset_id=asset.id, upload_url=upload_url, s3_key=s3_key)
+
 
 
 @router.post("/assets/{asset_id}/confirm", response_model=AssetOut)

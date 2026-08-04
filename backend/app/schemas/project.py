@@ -27,3 +27,8 @@ class ProjectResponse(ProjectBase):
     share_slug: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+# Aliases — routers import ProjectOut
+ProjectOut = ProjectResponse
+

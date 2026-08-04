@@ -7,7 +7,7 @@ from slowapi.util import get_remote_address
 from app.core.deps import get_db
 from app.models.scene import Scene
 from app.models.analytics_event import AnalyticsEvent
-from app.schemas.scene import SceneOut
+from app.schemas.scene import PublicSceneOut
 from app.schemas.analytics import EventCreate
 import uuid
 
@@ -16,7 +16,8 @@ limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
 
 
-@router.get("/public/scenes/{share_slug}", response_model=SceneOut)
+@router.get("/public/scenes/{share_slug}", response_model=PublicSceneOut)
+
 @limiter.limit("60/minute")
 async def get_public_scene(
     request: Request,

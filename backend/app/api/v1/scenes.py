@@ -95,19 +95,62 @@ async def update_scene(
     return scene
 
 
-@router.post("/scenes/{scene_id}/publish", response_model=SceneOut)
-async def publish_scene(
+from app.schemas.scene import SceneCreate, SceneUpdate, SceneOut, PublishSceneRequest
+from app.services.scene_config import validate_scene_config
+from app.services.health_score import compute_health_score
+
+
+@router.get("/scenes/{scene_id}/health")
+async def get_scene_health(
     scene_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     scene = await _get_scene_for_user(scene_id, current_user, db)
+    # compute health from DB stages or config_json stages
+    stages = scene.stages
+    if not stages and isinstance(scene.config_json, dict) and "stages" in scene.config_json:
+        stages = scene.config_json["stages"]
+    return compute_health_score(stages)
+
+
+from app.services.publish_checklist import evaluate_publish_checklist
+
+
+@router.get("/scenes/{scene_id}/publish-checklist")
+async def get_publish_checklist(
+    scene_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    scene = await _get_scene_for_user(scene_id, current_user, db)
+    return evaluate_publish_checklist(scene)
+
+
+@router.post("/scenes/{scene_id}/publish", response_model=SceneOut)
+async def publish_scene(
+    scene_id: str,
+    body: PublishSceneRequest | None = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    scene = await _get_scene_for_user(scene_id, current_user, db)
+    checklist = evaluate_publish_checklist(scene)
+    if not checklist["ready"]:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"message": "Publish checklist requirements not met", "checklist": checklist},
+        )
     scene.status = "published"
+    if body and body.og_image_url:
+        scene.og_image_url = body.og_image_url
     if not scene.share_slug:
         scene.share_slug = uuid.uuid4().hex[:12]
     scene.updated_at = datetime.now(timezone.utc)
     logger.info("published scene=%s slug=%s", scene.id, scene.share_slug)
     return scene
+
+
 
 
 @router.delete("/scenes/{scene_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -10,9 +10,35 @@ export type TemplateType =
 
 export type Visibility = 'private' | 'link_shared'
 
-export type AssetType = 'icon' | 'image' | 'video'
+export type AssetType = 'icon' | 'image' | 'video' | 'audio'
 
 export type EventType = 'view' | 'stage_reached' | 'scroll_complete'
+
+// Health Score & Checklist
+export interface HealthFinding {
+  type: 'error' | 'warning' | 'info'
+  category: string
+  message: string
+}
+
+export interface HealthScore {
+  score: number
+  findings: HealthFinding[]
+  stage_count: number
+}
+
+export interface PublishCheckItem {
+  key: string
+  label: string
+  passed: boolean
+  message?: string
+}
+
+export interface PublishChecklist {
+  ready: boolean
+  score: number
+  checks: PublishCheckItem[]
+}
 
 // ── Auth ─────────────────────────────────────────────────────
 export interface TokenPair {
@@ -70,8 +96,10 @@ export interface Scene {
   project_id: string
   template_type: TemplateType
   config_json: SceneConfig
+  status: 'draft' | 'published' | 'archived'
   published: boolean
   share_slug: string | null
+  og_image_url?: string | null
   created_at: string
   updated_at: string
 }
@@ -81,7 +109,26 @@ export interface SceneCreate {
   config_json: SceneConfig
 }
 
-export interface SceneUpdate extends Partial<SceneCreate> {}
+export interface SceneUpdate extends Partial<SceneCreate> {
+  status?: 'draft' | 'published' | 'archived'
+  og_image_url?: string | null
+}
+
+export interface SceneVersion {
+  id: string
+  scene_id: string
+  version_number: number
+  change_summary: string
+  config_json_snapshot: SceneConfig
+  created_by?: string
+  created_at: string
+}
+
+export interface VersionDiff {
+  added_stages: string[]
+  removed_stages: string[]
+  modified_stages: { index: number; title: string; changes: string[] }[]
+}
 
 // ── Stage ────────────────────────────────────────────────────
 export interface Stage {
@@ -92,6 +139,8 @@ export interface Stage {
   description: string
   icon_asset_id: string | null
   media_asset_id: string | null
+  narration_asset_id?: string | null
+  presenter_notes?: string | null
   color: string
 }
 
@@ -101,6 +150,8 @@ export interface StageCreate {
   description?: string
   icon_asset_id?: string | null
   media_asset_id?: string | null
+  narration_asset_id?: string | null
+  presenter_notes?: string | null
   color?: string
 }
 
@@ -125,6 +176,7 @@ export interface PresignedUpload {
 export interface StageDropoff {
   stage_index: number
   reach_count: number
+  reached?: number
 }
 
 export interface SceneAnalytics {
@@ -132,7 +184,10 @@ export interface SceneAnalytics {
   scroll_completion_rate: number
   completions: number
   stage_dropoff: StageDropoff[]
+  view_count?: number
+  per_stage_dropoff?: StageDropoff[]
 }
+
 
 // ── Public viewer ────────────────────────────────────────────
 export interface PublicScene {

@@ -7,10 +7,14 @@ import { z } from 'zod'
 import { Canvas } from '@react-three/fiber'
 import { Line, OrthographicCamera } from '@react-three/drei'
 import { api } from '../lib/api'
-import type { Scene, TemplateType } from '../lib/types'
+import type { Scene, TemplateType, HealthScore } from '../lib/types'
 import TemplatePreview from '../components/TemplatePreview'
 import StatusBadge from '../components/StatusBadge'
 import InlinePulse from '../components/Spinner'
+import HealthScoreBadge from '../components/HealthScoreBadge'
+import DraftFromDocsModal from '../components/DraftFromDocsModal'
+import PublishChecklistModal from '../components/PublishChecklistModal'
+import VersionHistoryDrawer from '../components/VersionHistoryDrawer'
 
 const TEMPLATES: TemplateType[] = ['linear_pipeline','hub_spoke','warehouse_grid','branching']
 
@@ -18,6 +22,8 @@ const stageSchema = z.object({
   title: z.string().min(1, 'Required'),
   description: z.string(),
   color: z.string(),
+  presenter_notes: z.string().optional(),
+  narration_asset_id: z.string().nullable().optional(),
 })
 const sceneSchema = z.object({
   stages: z.array(stageSchema).min(1, 'Add at least one stage'),
@@ -63,23 +69,44 @@ export default function SceneBuilder() {
   const [activeIdx, setActiveIdx] = useState(0)
   const [selectedTemplate, setSelectedTemplate] = useState<TemplateType>('linear_pipeline')
 
+  // Modals state
+  const [showDocsModal, setShowDocsModal] = useState(false)
+  const [showPublishModal, setShowPublishModal] = useState(false)
+  const [showHistoryDrawer, setShowHistoryDrawer] = useState(false)
+
   const { data: scene, isLoading } = useQuery<Scene>({
     queryKey: ['scene', id],
     queryFn: () => api.get(`/projects/${id}/scenes`),
     enabled: !!id,
   })
 
-  const { register, control, handleSubmit, formState: { errors, isDirty } } = useForm<FormData>({
+  const { data: healthData, isLoading: isHealthLoading } = useQuery<HealthScore>({
+    queryKey: ['scene-health', scene?.id],
+    queryFn: () => api.get(`/scenes/${scene?.id}/health`),
+    enabled: !!scene?.id,
+  })
+
+  const { register, control, handleSubmit, formState: { errors, isDirty }, setValue } = useForm<FormData>({
     resolver: zodResolver(sceneSchema),
-    defaultValues: { stages: [{ title: '', description: '', color: '#A67C3D' }] },
+    defaultValues: { stages: [{ title: '', description: '', color: '#A67C3D', presenter_notes: '' }] },
   })
 
   const { fields, append, remove, move } = useFieldArray({ control, name: 'stages' })
 
   const publish = useMutation({
     mutationFn: (sceneId: string) => api.post(`/scenes/${sceneId}/publish`, {}),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['scene', id] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['scene', id] })
+      qc.invalidateQueries({ queryKey: ['scene-health', scene?.id] })
+      setShowPublishModal(false)
+    },
   })
+
+  const handleAcceptDocsStages = (newStages: { title: string; description: string }[]) => {
+    newStages.forEach((s) => {
+      append({ title: s.title, description: s.description, color: '#A67C3D', presenter_notes: '' })
+    })
+  }
 
   if (isLoading) {
     return (
@@ -97,7 +124,20 @@ export default function SceneBuilder() {
           <span className="text-brass">SCH</span><span className="text-graphite-text">EMATIC</span>
         </button>
         <div className="flex items-center gap-3">
-          {/* Template switcher */}
+          <button
+            onClick={() => setShowDocsModal(true)}
+            className="font-mono text-xs uppercase tracking-widest px-3 py-1 bg-white border border-steel-border text-graphite-text rounded hover:bg-blueprint-paper transition-colors"
+          >
+            Draft from Docs
+          </button>
+          <button
+            onClick={() => setShowHistoryDrawer(true)}
+            className="font-mono text-xs uppercase tracking-widest px-3 py-1 bg-white border border-steel-border text-graphite-text rounded hover:bg-blueprint-paper transition-colors"
+          >
+            History
+          </button>
+          <HealthScoreBadge health={healthData} isLoading={isHealthLoading} />
+
           <select
             value={selectedTemplate}
             onChange={e => setSelectedTemplate(e.target.value as TemplateType)}
@@ -105,14 +145,14 @@ export default function SceneBuilder() {
           >
             {TEMPLATES.map(t => <option key={t} value={t}>{t.replace('_',' ')}</option>)}
           </select>
+
           {scene && <StatusBadge status={scene.status} />}
           {scene && scene.status !== 'published' && (
             <button
-              onClick={() => publish.mutate(scene.id)}
-              disabled={publish.isPending}
-              className="font-mono text-xs uppercase tracking-widest px-4 py-1.5 bg-brass hover:bg-polished-brass disabled:opacity-50 text-blueprint-ink rounded transition-colors"
+              onClick={() => setShowPublishModal(true)}
+              className="font-mono text-xs uppercase tracking-widest px-4 py-1.5 bg-brass hover:bg-polished-brass text-blueprint-ink rounded transition-colors font-semibold"
             >
-              {publish.isPending ? 'Publishing…' : 'Publish'}
+              Publish
             </button>
           )}
           {scene?.status === 'published' && scene.share_slug && (
@@ -131,10 +171,11 @@ export default function SceneBuilder() {
       <div className="flex flex-1 overflow-hidden">
         {/* LEFT: Stage list form */}
         <aside className="w-80 border-r border-steel-border bg-white flex flex-col overflow-y-auto">
-          <div className="p-4 border-b border-steel-border">
+          <div className="p-4 border-b border-steel-border flex items-center justify-between">
             <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted">Stages</p>
+            <span className="font-mono text-[10px] text-graphite-muted">{fields.length} items</span>
           </div>
-          <div className="flex-1 overflow-y-auto p-4 space-y-3">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4">
             {fields.map((field, i) => (
               <div
                 key={field.id}
@@ -159,7 +200,7 @@ export default function SceneBuilder() {
                 <input
                   {...register(`stages.${i}.title`)}
                   placeholder="Stage title"
-                  className="w-full bg-transparent font-body text-sm text-graphite-text placeholder-graphite-muted/50 focus:outline-none"
+                  className="w-full bg-transparent font-body text-sm font-semibold text-graphite-text placeholder-graphite-muted/50 focus:outline-none"
                   onClick={e => e.stopPropagation()}
                 />
                 {errors.stages?.[i]?.title && (
@@ -172,13 +213,25 @@ export default function SceneBuilder() {
                   className="w-full mt-2 bg-transparent font-body text-xs text-graphite-muted placeholder-graphite-muted/40 resize-none focus:outline-none"
                   onClick={e => e.stopPropagation()}
                 />
+                <div className="mt-3 pt-2 border-t border-dashed border-steel-border/60">
+                  <label className="font-mono text-[10px] uppercase text-graphite-muted block mb-1">
+                    Presenter Notes (Private)
+                  </label>
+                  <textarea
+                    {...register(`stages.${i}.presenter_notes`)}
+                    placeholder="Private speaker script / talking points..."
+                    rows={2}
+                    className="w-full font-mono text-[11px] bg-blueprint-paper/40 p-1.5 rounded text-graphite-text border border-steel-border/50 resize-none focus:outline-none"
+                    onClick={e => e.stopPropagation()}
+                  />
+                </div>
               </div>
             ))}
           </div>
           <div className="p-4 border-t border-steel-border">
             <button
               type="button"
-              onClick={() => append({ title: '', description: '', color: '#A67C3D' })}
+              onClick={() => append({ title: '', description: '', color: '#A67C3D', presenter_notes: '' })}
               className="w-full font-mono text-xs uppercase tracking-widest py-2 border border-dashed border-steel-border hover:border-brass text-graphite-muted hover:text-brass rounded transition-colors"
             >
               + Add Stage
@@ -188,14 +241,11 @@ export default function SceneBuilder() {
 
         {/* RIGHT: Live 3D preview */}
         <main className="flex-1 flex flex-col">
-          {/* CAD viewport frame */}
           <div className="flex-1 relative bg-blueprint-ink m-4 rounded-lg border border-steel-border overflow-hidden">
-            {/* Corner tick marks */}
             <div className="absolute top-2 left-2 w-4 h-4 border-t border-l border-chalk-line/40" />
             <div className="absolute top-2 right-2 w-4 h-4 border-t border-r border-chalk-line/40" />
             <div className="absolute bottom-2 left-2 w-4 h-4 border-b border-l border-chalk-line/40" />
             <div className="absolute bottom-2 right-2 w-4 h-4 border-b border-r border-chalk-line/40" />
-            {/* Ruled grid overlay */}
             <div className="absolute inset-0 pointer-events-none"
               style={{
                 backgroundImage: 'linear-gradient(rgba(201,214,227,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(201,214,227,0.05) 1px, transparent 1px)',
@@ -208,7 +258,6 @@ export default function SceneBuilder() {
               template={selectedTemplate}
             />
           </div>
-          {/* Bottom bar */}
           <div className="px-4 pb-3 flex items-center gap-4">
             <span className="font-mono text-xs text-graphite-muted uppercase tracking-widest">
               STAGE {String(activeIdx + 1).padStart(2, '0')} / {String(fields.length).padStart(2, '0')}
@@ -219,6 +268,31 @@ export default function SceneBuilder() {
           </div>
         </main>
       </div>
+
+      {/* Modals & Drawers */}
+      <DraftFromDocsModal
+        isOpen={showDocsModal}
+        onClose={() => setShowDocsModal(false)}
+        onAcceptStages={handleAcceptDocsStages}
+      />
+      {scene && (
+        <PublishChecklistModal
+          isOpen={showPublishModal}
+          sceneId={scene.id}
+          onClose={() => setShowPublishModal(false)}
+          onConfirmPublish={() => publish.mutate(scene.id)}
+          isPublishing={publish.isPending}
+        />
+      )}
+      {scene && (
+        <VersionHistoryDrawer
+          isOpen={showHistoryDrawer}
+          sceneId={scene.id}
+          onClose={() => setShowHistoryDrawer(false)}
+        />
+      )}
     </div>
   )
+}
+
 }

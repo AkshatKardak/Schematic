@@ -53,7 +53,7 @@ export default function AnalyticsDashboard() {
             </div>
 
             {/* Drop-off funnel */}
-            <div className="border border-steel-border rounded-lg p-6 bg-white">
+            <div className="border border-steel-border rounded-lg p-6 bg-white mb-8">
               <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted mb-6">Stage Drop-off Funnel</p>
               <div className="space-y-3">
                 {data.per_stage_dropoff.map((s, i) => {
@@ -87,6 +87,54 @@ export default function AnalyticsDashboard() {
                 })}
               </div>
             </div>
+
+            {/* Spatial Scroll Heatmap */}
+            <div className="border border-steel-border rounded-lg p-6 bg-blueprint-paper/40">
+              <div className="flex items-center justify-between mb-4">
+                <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted">Interactive Spatial Scroll Heatmap</p>
+                <div className="flex items-center gap-3 font-mono text-[10px]">
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-olive-success inline-block"></span> High (&gt;75%)</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-brass inline-block"></span> Medium (40-75%)</span>
+                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-oxide-red inline-block"></span> Drop-off (&lt;40%)</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {data.per_stage_dropoff.map((s, i) => {
+                  const maxReached = data.per_stage_dropoff[0]?.reached ?? 1
+                  const pct = maxReached > 0 ? (s.reached / maxReached) * 100 : 0
+                  let heatBg = 'bg-olive-success/15 border-olive-success text-olive-success'
+                  if (pct < 40) heatBg = 'bg-oxide-red/15 border-oxide-red text-oxide-red'
+                  else if (pct < 75) heatBg = 'bg-brass/15 border-brass text-brass'
+
+                  return (
+                    <div
+                      key={i}
+                      className={`p-4 rounded-lg border flex flex-col justify-between h-28 relative overflow-hidden ${heatBg}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono text-[10px] uppercase font-bold tracking-widest">
+                          Stage {String(i + 1).padStart(2, '0')}
+                        </span>
+                        <span className="font-mono text-xs font-extrabold">{pct.toFixed(0)}%</span>
+                      </div>
+                      <div className="mt-2">
+                        <p className="font-body text-xs text-graphite-text font-semibold">Stage Flow {i + 1}</p>
+                        <p className="font-mono text-[10px] text-graphite-muted">{s.reached} viewers</p>
+                      </div>
+                      <div
+                        className="absolute bottom-0 left-0 right-0 h-1.5"
+                        style={{
+                          backgroundColor: pct < 40 ? '#B55239' : pct < 75 ? '#A67C3D' : '#6E8B5C',
+                          opacity: 0.8
+                        }}
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+
           </>
         )}
       </main>

@@ -13,6 +13,9 @@ class Stage(Base):
     description: Mapped[str] = mapped_column(String, default="")
     icon_asset_id: Mapped[str | None] = mapped_column(String, ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
     media_asset_id: Mapped[str | None] = mapped_column(String, ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
+    narration_asset_id: Mapped[str | None] = mapped_column(String, ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
+    presenter_notes: Mapped[str | None] = mapped_column(String, default="")
     color: Mapped[str] = mapped_column(String, default="#A67C3D")
 
     scene: Mapped["Scene"] = relationship("Scene", back_populates="stages")
+

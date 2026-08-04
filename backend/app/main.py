@@ -5,11 +5,36 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 
+import time
+from fastapi import Request
+from starlette.middleware.base import BaseHTTPMiddleware
+
 logging.basicConfig(
     level=logging.INFO,
     format='{"time": "%(asctime)s", "level": "%(levelname)s", "name": "%(name)s", "msg": %(message)s}',
 )
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("schematic.api")
+
+
+class StructuredLoggingMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        start_time = time.perf_counter()
+        response = await call_next(request)
+        duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        
+        # Log 4xx/5xx or auth/write operations structured
+        if response.status_code >= 400 or request.url.path.startswith("/api/v1/auth"):
+            user_id = getattr(request.state, "user_id", None)
+            logger.info(
+                '{"path": "%s", "method": "%s", "status": %d, "duration_ms": %.2f, "user_id": "%s"}',
+                request.url.path,
+                request.method,
+                response.status_code,
+                duration_ms,
+                user_id or "anonymous",
+            )
+        return response
+
 
 try:
     from app.core.config import settings
@@ -27,6 +52,7 @@ app = FastAPI(
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(StructuredLoggingMiddleware)
 
 allowed_origins = ["http://localhost:5173"]
 if settings is not None:
@@ -43,6 +69,7 @@ app.add_middleware(
 )
 
 
+
 @app.get("/health", tags=["health"])
 async def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -57,6 +84,7 @@ from app.api.v1.assets import router as assets_router
 from app.api.v1.public import router as public_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.markdown_import import router as markdown_router
+from app.api.v1.versions import router as versions_router
 
 app.include_router(auth_router,      prefix="/api/v1/auth",   tags=["auth"])
 app.include_router(projects_router,  prefix="/api/v1",         tags=["projects"])
@@ -66,5 +94,7 @@ app.include_router(assets_router,    prefix="/api/v1",         tags=["assets"])
 app.include_router(public_router,    prefix="/api/v1",         tags=["public"])
 app.include_router(analytics_router, prefix="/api/v1",         tags=["analytics"])
 app.include_router(markdown_router,  prefix="/api/v1",         tags=["markdown"])
+app.include_router(versions_router,  prefix="/api/v1",         tags=["versions"])
 
 logger.info("Schematic API started")
+

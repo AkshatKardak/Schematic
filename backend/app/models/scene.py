@@ -15,7 +15,9 @@ class Scene(Base):
     status: Mapped[str] = mapped_column(String, nullable=False, default="draft")
     # status values: draft | published | archived
     share_slug: Mapped[str | None] = mapped_column(String, unique=True, nullable=True, index=True)
+    og_image_url: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     project: Mapped["Project"] = relationship("Project", back_populates="scenes")
