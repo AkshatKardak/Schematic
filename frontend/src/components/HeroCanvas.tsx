@@ -259,7 +259,7 @@ export default function HeroCanvas({
 
     // iOS 13+ requires explicit permission
     const requestPermission = async () => {
-      const DO = DeviceOrientationEvent as DeviceOrientationEvent & {
+      const DO = DeviceOrientationEvent as unknown as {
         requestPermission?: () => Promise<string>
       }
       if (typeof DO.requestPermission === 'function') {

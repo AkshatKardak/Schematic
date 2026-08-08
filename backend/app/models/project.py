@@ -19,6 +19,7 @@ class Project(Base):
     # Relationships
     owner = relationship("User", back_populates="projects")
     scenes = relationship("Scene", back_populates="project", cascade="all, delete-orphan")
+    assets = relationship("Asset", back_populates="project", cascade="all, delete-orphan")
 
 
 def generate_slug() -> str:
@@ -26,7 +27,7 @@ def generate_slug() -> str:
     return uuid.uuid4().hex[:12]
 
 # Pre-generate a default slug if none exists
-def _ensure_slug(target, value, oldvalue, initiating):
+def _ensure_slug(mapper, connection, target):
     if not target.share_slug:
         target.share_slug = generate_slug()
 

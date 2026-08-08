@@ -10,9 +10,16 @@ export default function AnalyticsDashboard() {
 
   const { data, isLoading } = useQuery<AnalyticsSummary>({
     queryKey: ['analytics', id],
-    queryFn: () => api.get(`/scenes/${id}/analytics`),
+    queryFn: async () => {
+      const res = await api.get(`/scenes/${id}/analytics`)
+      return res.data
+    },
     enabled: !!id,
   })
+
+  const views = data?.view_count ?? data?.total_views ?? 0
+  const completionRate = data?.scroll_completion_rate ?? 0
+  const dropoffList = data?.per_stage_dropoff ?? data?.stage_dropoff ?? []
 
   return (
     <div className="min-h-screen bg-blueprint-paper">
@@ -36,19 +43,19 @@ export default function AnalyticsDashboard() {
             <div className="grid sm:grid-cols-3 gap-4 mb-12">
               <div className="border border-steel-border rounded-lg p-5 bg-white">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted mb-2">Total Views</p>
-                <p className="font-display text-3xl font-bold text-graphite-text">{data.view_count.toLocaleString()}</p>
+                <p className="font-display text-3xl font-bold text-graphite-text">{views.toLocaleString()}</p>
               </div>
               <div className="border border-steel-border rounded-lg p-5 bg-white">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted mb-2">Scroll Completion</p>
                 <p className="font-display text-3xl font-bold"
-                  style={{ color: data.scroll_complete_rate > 0.5 ? '#6E8B5C' : '#B55239' }}
+                  style={{ color: completionRate > 0.5 ? '#6E8B5C' : '#B55239' }}
                 >
-                  {(data.scroll_complete_rate * 100).toFixed(1)}%
+                  {(completionRate * 100).toFixed(1)}%
                 </p>
               </div>
               <div className="border border-steel-border rounded-lg p-5 bg-white">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted mb-2">Stages</p>
-                <p className="font-display text-3xl font-bold text-graphite-text">{data.per_stage_dropoff.length}</p>
+                <p className="font-display text-3xl font-bold text-graphite-text">{dropoffList.length}</p>
               </div>
             </div>
 
@@ -56,9 +63,10 @@ export default function AnalyticsDashboard() {
             <div className="border border-steel-border rounded-lg p-6 bg-white mb-8">
               <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted mb-6">Stage Drop-off Funnel</p>
               <div className="space-y-3">
-                {data.per_stage_dropoff.map((s, i) => {
-                  const maxReached = data.per_stage_dropoff[0]?.reached ?? 1
-                  const pct = maxReached > 0 ? (s.reached / maxReached) * 100 : 0
+                {dropoffList.map((s: any, i: number) => {
+                  const maxReached = (dropoffList[0]?.reached ?? dropoffList[0]?.reach_count ?? 1)
+                  const reachedVal = s.reached ?? s.reach_count ?? 0
+                  const pct = maxReached > 0 ? (reachedVal / maxReached) * 100 : 0
                   const isLow = pct < 40
                   return (
                     <div key={i}>
@@ -70,7 +78,7 @@ export default function AnalyticsDashboard() {
                           className="font-mono text-[10px] uppercase tracking-widest"
                           style={{ color: isLow ? '#B55239' : '#6E8B5C' }}
                         >
-                          {s.reached.toLocaleString()} ({pct.toFixed(0)}%)
+                          {reachedVal.toLocaleString()} ({pct.toFixed(0)}%)
                         </span>
                       </div>
                       <div className="w-full h-2 bg-steel-border/20 rounded-full overflow-hidden">
@@ -100,9 +108,10 @@ export default function AnalyticsDashboard() {
               </div>
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {data.per_stage_dropoff.map((s, i) => {
-                  const maxReached = data.per_stage_dropoff[0]?.reached ?? 1
-                  const pct = maxReached > 0 ? (s.reached / maxReached) * 100 : 0
+                {dropoffList.map((s: any, i: number) => {
+                  const maxReached = (dropoffList[0]?.reached ?? dropoffList[0]?.reach_count ?? 1)
+                  const reachedVal = s.reached ?? s.reach_count ?? 0
+                  const pct = maxReached > 0 ? (reachedVal / maxReached) * 100 : 0
                   let heatBg = 'bg-olive-success/15 border-olive-success text-olive-success'
                   if (pct < 40) heatBg = 'bg-oxide-red/15 border-oxide-red text-oxide-red'
                   else if (pct < 75) heatBg = 'bg-brass/15 border-brass text-brass'
@@ -120,7 +129,7 @@ export default function AnalyticsDashboard() {
                       </div>
                       <div className="mt-2">
                         <p className="font-body text-xs text-graphite-text font-semibold">Stage Flow {i + 1}</p>
-                        <p className="font-mono text-[10px] text-graphite-muted">{s.reached} viewers</p>
+                        <p className="font-mono text-[10px] text-graphite-muted">{reachedVal} viewers</p>
                       </div>
                       <div
                         className="absolute bottom-0 left-0 right-0 h-1.5"

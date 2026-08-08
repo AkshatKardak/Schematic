@@ -2,8 +2,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from slowapi import Limiter
-from slowapi.util import get_remote_address
+from app.core.limiter import limiter
 from app.core.deps import get_db, get_current_user
 from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token, decode_token
 from app.models.user import User
@@ -11,7 +10,6 @@ from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, Refre
 from app.schemas.user import UserOut
 
 logger = logging.getLogger(__name__)
-limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
 
 
@@ -26,8 +24,8 @@ async def register(request: Request, body: RegisterRequest, db: AsyncSession = D
     await db.flush()
     logger.info("registered user=%s", user.id)
     return TokenResponse(
-        access_token=create_access_token({"sub": user.id}),
-        refresh_token=create_refresh_token({"sub": user.id}),
+        access_token=create_access_token({"sub": str(user.id)}),
+        refresh_token=create_refresh_token({"sub": str(user.id)}),
     )
 
 
@@ -40,8 +38,8 @@ async def login(request: Request, body: LoginRequest, db: AsyncSession = Depends
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     return TokenResponse(
-        access_token=create_access_token({"sub": user.id}),
-        refresh_token=create_refresh_token({"sub": user.id}),
+        access_token=create_access_token({"sub": str(user.id)}),
+        refresh_token=create_refresh_token({"sub": str(user.id)}),
     )
 
 
@@ -58,8 +56,8 @@ async def refresh(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=401, detail="User not found")
     return TokenResponse(
-        access_token=create_access_token({"sub": user_id}),
-        refresh_token=create_refresh_token({"sub": user_id}),
+        access_token=create_access_token({"sub": str(user_id)}),
+        refresh_token=create_refresh_token({"sub": str(user_id)}),
     )
 
 

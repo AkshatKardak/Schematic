@@ -33,10 +33,11 @@ async def get_current_user(
     )
     try:
         payload = decode_token(token)
-        user_id: str | None = payload.get("sub")
-        if user_id is None:
+        raw_sub = payload.get("sub")
+        if raw_sub is None:
             raise credentials_exc
-    except ValueError:
+        user_id = int(raw_sub)
+    except Exception:
         raise credentials_exc
 
     result = await db.execute(select(User).where(User.id == user_id))

@@ -41,7 +41,7 @@ try:
 except Exception:
     settings = None  # type: ignore
 
-limiter = Limiter(key_func=get_remote_address)
+from app.core.limiter import limiter
 
 app = FastAPI(
     title="Schematic — Product Explainer Engine API",
@@ -86,8 +86,8 @@ from app.api.v1.analytics import router as analytics_router
 from app.api.v1.markdown_import import router as markdown_router
 from app.api.v1.versions import router as versions_router
 
-app.include_router(auth_router,      prefix="/api/v1/auth",   tags=["auth"])
-app.include_router(projects_router,  prefix="/api/v1",         tags=["projects"])
+app.include_router(auth_router,      prefix="/api/v1/auth",      tags=["auth"])
+app.include_router(projects_router,  prefix="/api/v1/projects",  tags=["projects"])
 app.include_router(scenes_router,    prefix="/api/v1",         tags=["scenes"])
 app.include_router(stages_router,    prefix="/api/v1",         tags=["stages"])
 app.include_router(assets_router,    prefix="/api/v1",         tags=["assets"])

@@ -2,274 +2,294 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import SpatialCard from '../components/SpatialCard'
 
 gsap.registerPlugin(ScrollTrigger)
 
 const PLANS = [
   {
     id: 'starter',
-    label: '01',
+    label: '01 // ENTRY',
     name: 'Starter',
     price: { monthly: 0, annual: 0 },
-    tagline: 'For individuals exploring the platform.',
-    cta: 'Start free',
+    tagline: 'For developers exploring 3D schematic storytelling.',
+    cta: 'Start Free',
     ctaHref: '/register',
     featured: false,
     features: [
       '3 published explainers',
-      '1 flow template (Linear)',
-      'Shareable link',
-      'Basic analytics (view count)',
-      'Schematic watermark',
+      'Linear topology template',
+      'Direct shareable link',
+      'Basic analytics (view counter)',
+      'Schematic watermark tag',
     ],
     missing: [
       'Custom domain embed',
-      'All 4 templates',
-      'Stage media uploads',
-      'Presentation mode',
-      'API access',
+      'All 4 3D flow topologies',
+      'Stage media & asset uploads',
+      'Presenter mode & controls',
+      'REST API access',
     ],
   },
   {
     id: 'pro',
-    label: '02',
-    name: 'Pro',
+    label: '02 // POPULAR',
+    name: 'Pro Engine',
     price: { monthly: 29, annual: 23 },
-    tagline: 'For startups that ship product demos every week.',
-    cta: 'Start 14-day trial',
+    tagline: 'For product teams shipping weekly interactive demos.',
+    cta: 'Start 14-Day Trial',
     ctaHref: '/register?plan=pro',
     featured: true,
     features: [
-      'Unlimited explainers',
-      'All 4 flow templates',
-      'Custom domain embed',
-      'Stage media uploads (images)',
-      'Full analytics — drop-off funnel',
-      'Presentation mode',
+      'Unlimited 3D explainers',
+      'All 4 flow topologies (Hub, Grid, Branch)',
+      'Custom domain embed & iframe',
+      'Stage asset uploads (images & icons)',
+      'Full analytics — stage drop-off funnel',
+      'Presenter mode & speaker notes',
       'Markdown-to-scene compiler',
-      'No watermark',
+      'Watermark removal',
     ],
     missing: [
-      'API access',
-      'Priority support',
+      'REST API access',
+      '24/7 Priority support',
     ],
   },
   {
     id: 'team',
-    label: '03',
-    name: 'Team',
+    label: '03 // SCALE',
+    name: 'Team / Enterprise',
     price: { monthly: 79, annual: 63 },
-    tagline: 'For engineering and marketing teams moving fast together.',
-    cta: 'Contact us',
-    ctaHref: 'mailto:akshat@schematic.so',
+    tagline: 'For engineering and product teams moving fast together.',
+    cta: 'Request Enterprise Access',
+    ctaHref: '/register?plan=team',
     featured: false,
     features: [
-      'Everything in Pro',
-      'Up to 10 team members',
-      'REST API access',
-      'Priority support (24 h)',
-      'Video export (coming soon)',
-      'Custom icon library',
-      'SSO / SAML (roadmap)',
+      'Everything in Pro Engine',
+      'Up to 10 team seats',
+      'REST API access & webhooks',
+      'Priority 24h technical support',
+      'Custom icon & CAD asset library',
+      'SSO & SAML authentication',
     ],
     missing: [],
   },
 ]
 
 const FEATURE_MATRIX = [
-  { feature: 'Published explainers',       starter: '3',   pro: 'Unlimited',  team: 'Unlimited'  },
-  { feature: 'Flow templates',             starter: '1',   pro: 'All 4',       team: 'All 4'       },
-  { feature: 'Shareable link',             starter: true,  pro: true,          team: true          },
-  { feature: 'Embed (custom domain)',      starter: false, pro: true,          team: true          },
-  { feature: 'Analytics — view count',     starter: true,  pro: true,          team: true          },
-  { feature: 'Analytics — drop-off funnel',starter: false, pro: true,          team: true          },
-  { feature: 'Presentation mode',          starter: false, pro: true,          team: true          },
-  { feature: 'Media uploads per stage',    starter: false, pro: true,          team: true          },
-  { feature: 'Markdown compiler',          starter: false, pro: true,          team: true          },
-  { feature: 'API access',                 starter: false, pro: false,         team: true          },
-  { feature: 'Team members',               starter: '1',   pro: '1',           team: '10'          },
-  { feature: 'Watermark',                  starter: true,  pro: false,         team: false         },
-  { feature: 'Priority support',           starter: false, pro: false,         team: true          },
+  { feature: 'Published Explainers',       starter: '3',   pro: 'Unlimited',  team: 'Unlimited'  },
+  { feature: '3D Topologies',              starter: '1',   pro: 'All 4',       team: 'All 4'       },
+  { feature: 'Shareable Direct Link',      starter: true,  pro: true,          team: true          },
+  { feature: 'Custom Domain Embed',        starter: false, pro: true,          team: true          },
+  { feature: 'View Count Analytics',       starter: true,  pro: true,          team: true          },
+  { feature: 'Stage Drop-off Funnel',      starter: false, pro: true,          team: true          },
+  { feature: 'Presentation Control Mode',  starter: false, pro: true,          team: true          },
+  { feature: 'Media & Icon Uploads',       starter: false, pro: true,          team: true          },
+  { feature: 'Markdown Spec Compiler',     starter: false, pro: true,          team: true          },
+  { feature: 'REST API Access',            starter: false, pro: false,         team: true          },
+  { feature: 'Team Seats',                 starter: '1',   pro: '1',           team: '10 Seats'    },
+  { feature: 'Watermark Removal',          starter: false, pro: true,          team: true          },
+  { feature: 'Priority Engineering Support',starter: false, pro: false,        team: true          },
 ]
 
 function Check() {
-  return <span className="text-brass font-mono text-sm">✓</span>
+  return <span className="font-mono text-xs text-brass font-bold">✓</span>
 }
 function Cross() {
-  return <span className="text-chalk-line/25 font-mono text-sm">—</span>
+  return <span className="font-mono text-xs text-chalk-line/20">—</span>
 }
 
 export default function Pricing() {
   const [annual, setAnnual] = useState(true)
   const headerRef = useRef<HTMLDivElement>(null)
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const tableRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (headerRef.current) {
       gsap.fromTo(headerRef.current,
         { opacity: 0, y: 32 },
-        { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out',
-          scrollTrigger: { trigger: headerRef.current, start: 'top 85%' } })
-    }
-    cardRefs.current.forEach((el, i) => {
-      if (!el) return
-      gsap.fromTo(el,
-        { opacity: 0, y: 48 },
-        { opacity: 1, y: 0, duration: 0.65, ease: 'power3.out', delay: i * 0.15,
-          scrollTrigger: { trigger: el, start: 'top 90%' } }
+        { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }
       )
-    })
+    }
     if (tableRef.current) {
       gsap.fromTo(tableRef.current,
         { opacity: 0, y: 32 },
-        { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out',
-          scrollTrigger: { trigger: tableRef.current, start: 'top 85%' } })
+        { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out', delay: 0.3 }
+      )
     }
-    return () => { ScrollTrigger.getAll().forEach(t => t.kill()) }
   }, [])
 
   return (
-    <main className="min-h-screen bg-blueprint-ink">
-      {/* Nav */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-4 border-b border-chalk-line/10 bg-blueprint-ink/90 backdrop-blur-sm">
-        <Link to="/" className="font-display font-bold text-brass text-xl tracking-widest uppercase">SCHEMATIC</Link>
+    <main className="min-h-screen bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink">
+      {/* Top Navbar */}
+      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-4 border-b border-chalk-line/10 bg-blueprint-ink/90 backdrop-blur-md">
+        <Link to="/" className="font-heading font-bold text-brass text-xl tracking-widest uppercase">
+          SCHEMATIC
+        </Link>
         <div className="flex items-center gap-8">
-          <Link to="/templates" className="font-mono text-xs text-chalk-line/60 uppercase tracking-widest hover:text-chalk-line transition-colors">Templates</Link>
-          <Link to="/examples" className="font-mono text-xs text-chalk-line/60 uppercase tracking-widest hover:text-chalk-line transition-colors">Examples</Link>
-          <Link to="/pricing" className="font-mono text-xs text-brass uppercase tracking-widest">Pricing</Link>
-          <Link to="/login" className="btn-ghost !py-2 !px-4 !text-xs">Login</Link>
-          <Link to="/register" className="btn-brass !py-2 !px-4 !text-xs">Get started</Link>
+          <Link to="/templates" className="font-mono text-xs text-chalk-line/60 uppercase tracking-widest hover:text-chalk-line transition-colors">
+            Topologies
+          </Link>
+          <Link to="/examples" className="font-mono text-xs text-chalk-line/60 uppercase tracking-widest hover:text-chalk-line transition-colors">
+            Showcase
+          </Link>
+          <Link to="/pricing" className="font-mono text-xs text-brass uppercase tracking-widest font-bold">
+            Pricing
+          </Link>
+          <Link to="/login" className="font-mono text-xs text-chalk-line/80 hover:text-chalk-line uppercase tracking-widest">
+            Sign In
+          </Link>
+          <Link to="/register" className="rounded bg-brass px-4 py-2 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-colors">
+            Get Started →
+          </Link>
         </div>
       </nav>
 
-      <div className="pt-28 pb-24 px-6 md:px-12 max-w-6xl mx-auto">
+      <div className="pt-32 pb-24 px-6 md:px-12 max-w-6xl mx-auto">
         {/* Header */}
-        <div ref={headerRef} className="mb-16 text-center opacity-0">
-          <p className="section-label mb-4">Pricing</p>
-          <h1 className="heading-display mb-6">Pay for what you ship.</h1>
-          <p className="body-dark max-w-md mx-auto mb-10">
-            No per-seat nonsense, no hidden storage fees.
-            Start free and upgrade when you need more templates or analytics.
+        <div ref={headerRef} className="mb-16 text-center">
+          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
+            // TRANSPARENT PRICING
           </p>
-          {/* Toggle */}
-          <div className="inline-flex items-center gap-4 border border-chalk-line/20 rounded-sm p-1">
+          <h1 className="font-heading text-4xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line mb-6">
+            Pay For What You Ship.
+          </h1>
+          <p className="font-body text-sm text-chalk-line/60 max-w-lg mx-auto mb-10">
+            No per-seat tax, no surprise bandwidth limits. Start free and scale up as your product documentation grows.
+          </p>
+
+          {/* Billing Switch */}
+          <div className="inline-flex items-center gap-2 border border-chalk-line/20 rounded p-1 bg-blueprint-ink/80 backdrop-blur-sm">
             <button
               onClick={() => setAnnual(false)}
-              className={`px-4 py-1.5 font-mono text-xs uppercase tracking-widest rounded-sm transition-all duration-200 ${
-                !annual ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-all ${
+                !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
-              Monthly
+              Monthly Billing
             </button>
             <button
               onClick={() => setAnnual(true)}
-              className={`px-4 py-1.5 font-mono text-xs uppercase tracking-widest rounded-sm transition-all duration-200 flex items-center gap-2 ${
-                annual ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-all flex items-center gap-2 ${
+                annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
-              Annual
-              <span className="text-[10px] opacity-75">save 20%</span>
+              Annual Billing
+              <span className="rounded bg-blueprint-ink/30 px-2 py-0.5 text-[9px] uppercase tracking-wider">
+                Save 20%
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Plan cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-24">
-          {PLANS.map((plan, i) => (
-            <div
+        {/* Plan Cards with AR/VR 3D Spatial Tilt */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-24">
+          {PLANS.map((plan) => (
+            <SpatialCard
               key={plan.id}
-              ref={el => { cardRefs.current[i] = el }}
-              className={`pricing-card opacity-0 relative ${
-                plan.featured ? 'featured' : ''
+              className={`rounded border p-8 flex flex-col justify-between ${
+                plan.featured
+                  ? 'border-brass bg-blueprint-ink/90 shadow-2xl shadow-brass/10'
+                  : 'border-chalk-line/15 bg-blueprint-ink/50 hover:border-chalk-line/40'
               }`}
             >
-              {plan.featured && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="bg-brass text-blueprint-ink font-mono text-xs uppercase tracking-widest px-3 py-1 rounded-sm">
-                    Most popular
-                  </span>
-                </div>
-              )}
-
               <div>
-                <span className="label-mono block mb-2">{plan.label}</span>
-                <h2 className="font-display font-bold text-blueprint-paper text-2xl uppercase tracking-tight mb-2">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-brass">{plan.label}</span>
+                  {plan.featured && (
+                    <span className="rounded bg-brass px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-blueprint-ink font-bold">
+                      Recommended
+                    </span>
+                  )}
+                </div>
+
+                <h2 className="font-heading text-2xl font-bold uppercase tracking-tight text-chalk-line mb-2">
                   {plan.name}
                 </h2>
-                <p className="body-dark text-sm mb-6">{plan.tagline}</p>
+                <p className="font-body text-xs text-chalk-line/60 mb-6">{plan.tagline}</p>
 
-                {/* Price */}
-                <div className="mb-6 pb-6 border-b border-chalk-line/15">
+                {/* Price Display */}
+                <div className="mb-6 pb-6 border-b border-chalk-line/10">
                   {plan.price.monthly === 0 ? (
-                    <span className="font-display font-bold text-brass text-4xl">Free</span>
+                    <span className="font-heading font-bold text-brass text-4xl">Free</span>
                   ) : (
-                    <div className="flex items-end gap-2">
-                      <span className="font-display font-bold text-brass text-4xl">
+                    <div className="flex items-baseline gap-1">
+                      <span className="font-heading font-bold text-brass text-4xl">
                         ${annual ? plan.price.annual : plan.price.monthly}
                       </span>
-                      <span className="font-mono text-xs text-chalk-line/40 mb-1.5">/mo</span>
+                      <span className="font-mono text-xs text-chalk-line/40">/month</span>
                     </div>
                   )}
                   {plan.price.monthly > 0 && annual && (
-                    <p className="font-mono text-xs text-chalk-line/40 mt-1">
-                      Billed annually — ${plan.price.annual * 12}/yr
+                    <p className="font-mono text-[10px] text-chalk-line/40 mt-1">
+                      Billed annually at ${plan.price.annual * 12}/year
                     </p>
                   )}
                 </div>
-              </div>
 
-              {/* Features */}
-              <ul className="flex flex-col gap-2.5 flex-1 mb-8">
-                {plan.features.map(f => (
-                  <li key={f} className="flex items-start gap-3 font-body text-sm text-chalk-line/80">
-                    <Check />
-                    <span>{f}</span>
-                  </li>
-                ))}
-                {plan.missing.map(f => (
-                  <li key={f} className="flex items-start gap-3 font-body text-sm text-chalk-line/30">
-                    <Cross />
-                    <span>{f}</span>
-                  </li>
-                ))}
-              </ul>
+                {/* Feature List */}
+                <ul className="flex flex-col gap-3 mb-8">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-start gap-3 font-body text-xs text-chalk-line/80">
+                      <Check />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                  {plan.missing.map((f) => (
+                    <li key={f} className="flex items-start gap-3 font-body text-xs text-chalk-line/30">
+                      <Cross />
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
 
               <Link
                 to={plan.ctaHref}
-                className={plan.featured ? 'btn-brass w-full justify-center' : 'btn-ghost w-full justify-center'}
+                className={`w-full py-3 text-center font-mono text-xs uppercase tracking-widest rounded font-bold transition-all ${
+                  plan.featured
+                    ? 'bg-brass text-blueprint-ink hover:bg-polished-brass'
+                    : 'border border-chalk-line/20 text-chalk-line hover:border-brass hover:text-brass'
+                }`}
               >
-                {plan.cta}
+                {plan.cta} →
               </Link>
-            </div>
+            </SpatialCard>
           ))}
         </div>
 
-        {/* Feature matrix */}
-        <div ref={tableRef} className="opacity-0">
-          <p className="section-label mb-6">Full feature comparison</p>
+        {/* Feature Comparison Matrix */}
+        <div ref={tableRef} className="rounded border border-chalk-line/15 bg-blueprint-ink/40 p-8 backdrop-blur-sm">
+          <h3 className="font-heading text-xl font-bold uppercase tracking-tight text-chalk-line mb-6">
+            Detailed Capability Matrix
+          </h3>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
+            <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-chalk-line/15">
-                  <th className="text-left font-mono text-xs text-chalk-line/40 uppercase tracking-widest pb-4 pr-8">Feature</th>
-                  {PLANS.map(p => (
-                    <th key={p.id} className={`font-display font-bold uppercase text-sm pb-4 px-4 text-center ${
-                      p.featured ? 'text-brass' : 'text-chalk-line/60'
-                    }`}>{p.name}</th>
+                  <th className="font-mono text-xs text-chalk-line/40 uppercase tracking-widest pb-4 pr-6">Engine Feature</th>
+                  {PLANS.map((p) => (
+                    <th
+                      key={p.id}
+                      className={`font-heading font-bold uppercase text-sm pb-4 px-4 text-center ${
+                        p.featured ? 'text-brass' : 'text-chalk-line/70'
+                      }`}
+                    >
+                      {p.name}
+                    </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {FEATURE_MATRIX.map((row, i) => (
-                  <tr key={i} className="border-b border-chalk-line/8 hover:bg-chalk-line/3 transition-colors">
-                    <td className="font-body text-sm text-chalk-line/70 py-3 pr-8">{row.feature}</td>
-                    {(['starter', 'pro', 'team'] as const).map(plan => (
-                      <td key={plan} className="text-center py-3 px-4">
-                        {typeof row[plan] === 'boolean' ? (
-                          row[plan] ? <Check /> : <Cross />
+                  <tr key={i} className="border-b border-chalk-line/10 hover:bg-chalk-line/5 transition-colors">
+                    <td className="font-body text-xs text-chalk-line/80 py-3.5 pr-6">{row.feature}</td>
+                    {(['starter', 'pro', 'team'] as const).map((planKey) => (
+                      <td key={planKey} className="text-center py-3.5 px-4">
+                        {typeof row[planKey] === 'boolean' ? (
+                          row[planKey] ? <Check /> : <Cross />
                         ) : (
-                          <span className="font-mono text-xs text-chalk-line/70">{row[plan]}</span>
+                          <span className="font-mono text-xs text-chalk-line/80 font-semibold">{row[planKey]}</span>
                         )}
                       </td>
                     ))}
@@ -280,14 +300,13 @@ export default function Pricing() {
           </div>
         </div>
 
-        {/* FAQ nudge */}
-        <div className="mt-20 text-center">
-          <p className="body-dark text-sm">
-            Questions?{' '}
-            <a href="mailto:akshat@schematic.so" className="text-brass hover:text-polished-brass transition-colors underline underline-offset-4">
-              Email us directly
+        {/* Inquiry Nudge */}
+        <div className="mt-16 text-center">
+          <p className="font-body text-xs text-chalk-line/60">
+            Have custom compliance, self-hosted deployment, or migration requirements?{' '}
+            <a href="mailto:support@schematic.so" className="text-brass hover:underline underline-offset-4 font-mono">
+              Contact our engineering team →
             </a>
-            {' '}— we reply within a business day.
           </p>
         </div>
       </div>

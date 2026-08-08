@@ -13,7 +13,7 @@ async def test_upload_url_invalid_asset_type(client: AsyncClient):
     token = resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    proj = await client.post("/api/v1/", json={"name": "Upload Project"}, headers=headers)
+    proj = await client.post("/api/v1/projects/", json={"name": "Upload Project"}, headers=headers)
     proj_id = proj.json()["id"]
 
     # Invalid type 'executable'
@@ -35,7 +35,7 @@ async def test_upload_url_invalid_file_extension(client: AsyncClient):
     token = resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    proj = await client.post("/api/v1/", json={"name": "Upload Project 2"}, headers=headers)
+    proj = await client.post("/api/v1/projects/", json={"name": "Upload Project 2"}, headers=headers)
     proj_id = proj.json()["id"]
 
     # Image type with .exe extension
@@ -57,7 +57,7 @@ async def test_upload_url_valid_image(client: AsyncClient):
     token = resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    proj = await client.post("/api/v1/", json={"name": "Upload Project 3"}, headers=headers)
+    proj = await client.post("/api/v1/projects/", json={"name": "Upload Project 3"}, headers=headers)
     proj_id = proj.json()["id"]
 
     valid_resp = await client.post(f"/api/v1/projects/{proj_id}/assets/upload-url", json={

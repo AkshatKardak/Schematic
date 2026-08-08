@@ -21,5 +21,5 @@ class Scene(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))
 
     project: Mapped["Project"] = relationship("Project", back_populates="scenes")
-    stages: Mapped[list["Stage"]] = relationship("Stage", back_populates="scene", cascade="all, delete-orphan", order_by="Stage.order_index")
+    stages: Mapped[list["Stage"]] = relationship("Stage", back_populates="scene", cascade="all, delete-orphan", order_by="Stage.order_index", lazy="selectin")
     analytics_events: Mapped[list["AnalyticsEvent"]] = relationship("AnalyticsEvent", back_populates="scene", cascade="all, delete-orphan")

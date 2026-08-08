@@ -25,9 +25,9 @@ export default function DraftFromDocsModal({ isOpen, onClose, onAcceptStages }: 
     if (!docText.trim()) return
     setLoading(true)
     setError(null)
-    try:
-      const res = await api.post('/markdown/suggest-stages', { content: docText })
-      const list: Suggestion[] = res.suggestions || []
+    try {
+      const res = await api.post<{ suggestions: Suggestion[] }>('/markdown/suggest-stages', { content: docText })
+      const list: Suggestion[] = res.data?.suggestions || []
       setSuggestions(list)
       setSelected(list.map(() => true))
       if (list.length === 0) {

@@ -1,12 +1,12 @@
 from pydantic import BaseModel, Field
-from typing import Optional
-import uuid
+from typing import Optional, Union
+from datetime import datetime
 
 
 class ProjectBase(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = None
-    visibility: Optional[str] = Field(default="private", pattern="^(public|private)$")
+    visibility: Optional[str] = Field(default="private")
 
 
 class ProjectCreate(ProjectBase):
@@ -20,10 +20,10 @@ class ProjectUpdate(BaseModel):
 
 
 class ProjectResponse(ProjectBase):
-    id: uuid.UUID
-    owner_id: uuid.UUID
-    created_at: Optional[str] = None
-    updated_at: Optional[str] = None
+    id: Union[int, str]
+    owner_id: Union[int, str]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
     share_slug: Optional[str] = None
 
     model_config = {"from_attributes": True}
@@ -31,4 +31,3 @@ class ProjectResponse(ProjectBase):
 
 # Aliases — routers import ProjectOut
 ProjectOut = ProjectResponse
-

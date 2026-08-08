@@ -11,8 +11,8 @@ import InlinePulse from '../components/Spinner'
 
 gsap.registerPlugin(ScrollTrigger)
 
-function StageScene({ stages, activeIdx }: { stages: Scene['stages']; activeIdx: number }) {
-  const count = stages.length
+function StageScene({ stages, activeIdx }: { stages: any; activeIdx: number }) {
+  const count = Array.isArray(stages) ? stages.length : 0
   const spacing = 2.2
   const positions: [number,number,number][] = Array.from({ length: count }, (_, i) => [
     i * spacing - ((count - 1) * spacing) / 2, 0, 0,
@@ -70,7 +70,8 @@ export default function Viewer() {
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (prefersReduced) return
 
-    const triggers = scene.stages.map((_, i) => (
+    const stageList = scene?.stages || (scene?.config_json?.stages as any[]) || []
+    const triggers = stageList.map((_: any, i: number) => (
       ScrollTrigger.create({
         trigger: `#stage-${i}`,
         start: 'top center',
@@ -94,7 +95,7 @@ export default function Viewer() {
     })
 
     return () => {
-      triggers.forEach(t => t.kill())
+      triggers.forEach((t: any) => t.kill())
       scrollTrigger.kill()
     }
   }, [scene, shareSlug])
@@ -111,6 +112,8 @@ export default function Viewer() {
     </div>
   )
 
+  const stageList = scene.stages || (scene.config_json?.stages as any[]) || []
+
   return (
     <div ref={containerRef} className="bg-blueprint-ink text-blueprint-paper">
       {/* Progress line */}
@@ -121,12 +124,12 @@ export default function Viewer() {
 
       {/* Sticky 3D canvas */}
       <div className="sticky top-0 h-screen pointer-events-none z-10">
-        <StageScene stages={scene.stages} activeIdx={activeIdx} />
+        <StageScene stages={stageList} activeIdx={activeIdx} />
       </div>
 
       {/* Scrollable stage cards */}
       <div className="relative z-20 -mt-screen">
-        {scene.stages.map((stage, i) => (
+        {stageList.map((stage: any, i: number) => (
           <section
             key={stage.id}
             id={`stage-${i}`}
@@ -134,7 +137,7 @@ export default function Viewer() {
           >
             <div className="max-w-sm bg-blueprint-ink/80 border border-steel-border rounded-lg p-6 backdrop-blur-sm">
               <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-signal-cyan mb-2">
-                STAGE {String(i + 1).padStart(2, '0')} / {String(scene.stages.length).padStart(2, '0')}
+                STAGE {String(i + 1).padStart(2, '0')} / {String(stageList.length).padStart(2, '0')}
               </p>
               <h2 className="font-display text-xl font-bold mb-3">{stage.title}</h2>
               <p className="font-body text-sm text-chalk-line leading-relaxed">{stage.description}</p>

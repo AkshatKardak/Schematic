@@ -7,7 +7,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        'blueprint-ink':   '#0E2238',
+        'blueprint-ink':   '#060E18',
         'blueprint-paper': '#F4F2EC',
         'chalk-line':      '#C9D6E3',
         'brass':           '#A67C3D',
@@ -21,13 +21,11 @@ export default {
         'steel-border':    '#30465C',
       },
       fontFamily: {
+        heading: ['Syne', 'sans-serif'],
         display: ['Space Grotesk', 'system-ui', 'sans-serif'],
-        body:    ['Inter', 'system-ui', 'sans-serif'],
+        body:    ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
         mono:    ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
-      // NOTE: custom fontSize keys intentionally removed from here.
-      // They cannot be reliably used inside @apply within @layer components.
-      // Use raw font-size CSS values in component classes instead.
       spacing: {
         '18': '4.5rem',
         '22': '5.5rem',

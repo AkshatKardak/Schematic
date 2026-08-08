@@ -91,17 +91,20 @@ export interface SceneConfig {
   theme: SceneTheme
 }
 
+export type SceneStatus = 'draft' | 'published' | 'archived'
+
 export interface Scene {
   id: string
   project_id: string
   template_type: TemplateType
   config_json: SceneConfig
-  status: 'draft' | 'published' | 'archived'
+  status: SceneStatus
   published: boolean
   share_slug: string | null
   og_image_url?: string | null
   created_at: string
   updated_at: string
+  stages?: Stage[]
 }
 
 export interface SceneCreate {
@@ -187,6 +190,8 @@ export interface SceneAnalytics {
   view_count?: number
   per_stage_dropoff?: StageDropoff[]
 }
+
+export type AnalyticsSummary = SceneAnalytics
 
 
 // ── Public viewer ────────────────────────────────────────────

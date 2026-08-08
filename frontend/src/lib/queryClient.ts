@@ -39,7 +39,7 @@ export const queryClient = new QueryClient({
         // If a mutation ever hits a hard 401, wipe auth state.
         // The router's auth guard will redirect to /login.
         if (isUnauthorized(error)) {
-          useAuthStore.getState().logout()
+          useAuthStore.getState().clearAuth()
         }
       },
     },

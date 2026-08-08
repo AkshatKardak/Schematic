@@ -183,6 +183,7 @@ function ConnectionEdges({ progress }: { progress: number }) {
   return (
     <group ref={linesRef}>
       {lines.map((geo, i) => (
+        /* @ts-ignore */
         <line key={i} geometry={geo}>
           {/* @ts-ignore */}
           <lineBasicMaterial color={C.wire} transparent opacity={0} />
@@ -234,6 +235,7 @@ function DimensionLine({ from, to, opacity }: { from: THREE.Vector3; to: THREE.V
   })
 
   return (
+    /* @ts-ignore */
     <line geometry={geo}>
       {/* @ts-ignore */}
       <lineBasicMaterial ref={matRef} color={C.paper} transparent opacity={0} />
@@ -348,12 +350,22 @@ function CameraController({ progress }: { progress: React.MutableRefObject<numbe
   const curPos = useRef(new THREE.Vector3())
   const curTgt = useRef(new THREE.Vector3())
 
-  useFrame(() => {
+  useFrame((state) => {
     const t = Math.max(0, Math.min(0.9999, progress.current))
-    const targetPos = camPosCurve.getPoint(t)
-    const targetTgt = camTgtCurve.getPoint(t)
-    curPos.current.lerp(targetPos, 0.045)
-    curTgt.current.lerp(targetTgt, 0.045)
+    const targetPos = camPosCurve.getPoint(t).clone()
+    const targetTgt = camTgtCurve.getPoint(t).clone()
+
+    // AR/VR Spatial Pointer Parallax
+    const mouseX = state.pointer.x * 3.5
+    const mouseY = state.pointer.y * 3.5
+
+    targetPos.x += mouseX
+    targetPos.y += mouseY
+    targetTgt.x += mouseX * 0.6
+    targetTgt.y += mouseY * 0.6
+
+    curPos.current.lerp(targetPos, 0.05)
+    curTgt.current.lerp(targetTgt, 0.05)
     camera.position.copy(curPos.current)
     camera.lookAt(curTgt.current)
   })
@@ -367,12 +379,18 @@ function CameraController({ progress }: { progress: React.MutableRefObject<numbe
 function FogController({ progress }: { progress: React.MutableRefObject<number> }) {
   const { scene } = useThree()
 
+  useEffect(() => {
+    if (!scene.fog) {
+      scene.fog = new THREE.FogExp2(C.ink, 0.012)
+    }
+  }, [scene])
+
   useFrame(() => {
+    if (!scene.fog) return
     const t = progress.current
-    // deep fog at start, opens up as we travel, closes again at exit
-    const near = 20 + t * 100
-    const far  = 80 + t * 200
-    ;(scene.fog as THREE.FogExp2).density = 0.012 - t * 0.007
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.density = Math.max(0.002, 0.012 - t * 0.007)
+    }
   })
 
   return null
@@ -577,6 +595,7 @@ function ConnectionEdgesLive({ progress }: { progress: React.MutableRefObject<nu
   return (
     <group ref={groupRef}>
       {lines.map((geo, i) => (
+        /* @ts-ignore */
         <line key={i} geometry={geo}>
           {/* @ts-ignore */}
           <lineBasicMaterial color={C.wire} transparent opacity={0} />

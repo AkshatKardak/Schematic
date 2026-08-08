@@ -23,7 +23,7 @@ async def test_cross_user_project_access_denied(client: AsyncClient):
 
     # User A creates a project
     headers_a = {"Authorization": f"Bearer {token_a}"}
-    create_resp = await client.post("/api/v1/", json={
+    create_resp = await client.post("/api/v1/projects", json={
         "name": "User A Secret Project",
         "description": "Top Secret"
     }, headers=headers_a)
@@ -32,7 +32,7 @@ async def test_cross_user_project_access_denied(client: AsyncClient):
 
     # User B attempts to fetch User A's project -> MUST return 404 Not Found (not 403)
     headers_b = {"Authorization": f"Bearer {token_b}"}
-    get_resp = await client.get(f"/api/v1/{project_id}", headers=headers_b)
+    get_resp = await client.get(f"/api/v1/projects/{project_id}", headers=headers_b)
     assert get_resp.status_code == 404
     assert get_resp.json()["detail"] == "Project not found"
 
@@ -48,7 +48,7 @@ async def test_public_endpoint_blocks_draft_scenes(client: AsyncClient):
     token = resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    proj = await client.post("/api/v1/", json={"name": "Draft Project"}, headers=headers)
+    proj = await client.post("/api/v1/projects", json={"name": "Draft Project"}, headers=headers)
     proj_id = proj.json()["id"]
 
     scene = await client.post(f"/api/v1/projects/{proj_id}/scenes", json={

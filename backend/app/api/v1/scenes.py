@@ -65,6 +65,7 @@ async def create_scene(
     scene = Scene(project_id=project_id, template_type=body.template_type, config_json=body.config_json)
     db.add(scene)
     await db.flush()
+    await db.refresh(scene)
     return scene
 
 

@@ -1,66 +1,42 @@
-import { useFrame } from '@react-three/fiber';
-import { useRef, useMemo } from 'react';
-import { Vector3 } from 'three';
+import React, { useRef, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
 
 interface FlowPacketProps {
-  path: Vector3[];
-  progress: number;
-  color?: string;
-  size?: number;
+  path: THREE.Vector3[]
+  progress: number
+  color?: string
+  size?: number
+  className?: string
 }
 
-export const FlowPacket = React.memo(({ path, progress, color = 'brass', size = 0.18 }) => {
-  const ref = useRef();
-  const meshRef = useRef();
-  const clock = useRef(0);
+export const FlowPacket: React.FC<FlowPacketProps> = React.memo(({ path, progress, color = '#A67C3D', size = 0.18 }) => {
+  const meshRef = useRef<THREE.Mesh>(null)
 
-  // Create curve once
   const curve = useMemo(() => {
-    const curve = new THREE.CatmullRomCurve3();
-    curve.fromPoints(path.map(p => new Vector3(p.x, p.y, p.z)));
-    return curve;
-  }, [path]);
+    if (!path || path.length < 2) return null
+    return new THREE.CatmullRomCurve3(path)
+  }, [path])
 
-  // Update position and orientation based on progress
   useFrame((state) => {
-    const elapsed = state.clock.getElapsedTime();
-    clock.current = elapsed;
-    meshRef.current.position.copy(curve.getPoint(progress));
-    meshRef.current.quaternion.copy(curve.getTangent(progress));
-  });
+    if (!meshRef.current || !curve) return
+    const t = Math.max(0, Math.min(1, progress))
+    const point = curve.getPoint(t)
+    const tangent = curve.getTangent(t)
+    meshRef.current.position.copy(point)
+    meshRef.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent)
 
-  // Calculate position for the mesh
-  const position = curve.getPoint(progress);
-  const direction = curve.getTangent(progress).clone().normalize();
+    const pulse = Math.sin(state.clock.getElapsedTime() * 4) * 0.15 + 1
+    meshRef.current.scale.set(pulse, pulse, pulse)
+  })
 
-  // Create geometry and material
-  const geometry = new THREE.IcosahedronGeometry(size, 1);
-  const material = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color),
-    metalness: 0.8,
-    roughness: 0.3,
-  });
+  if (!curve) return null
 
-  // Create mesh
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.copy(position);
-  mesh.quaternion.copy(direction);
-  meshRef.current = mesh;
-
-  // Add point light that follows the packet
-  const light = new THREE.PointLight(color, 2, 4);
-  light.position.copy(position);
-  meshRef.current.add(light);
-
-  // Add to scene
-  if (ref.current) {
-    meshRef.current.parent = ref.current;
-    ref.current.add(mesh);
-  }
-
-  // Pulse animation
-  const pulse = Math.sin(elapsed * 2) * 0.1 + 1;
-  mesh.scale.set(pulse, pulse, pulse);
-
-  return null;
-});
+  return (
+    <mesh ref={meshRef}>
+      <sphereGeometry args={[size, 16, 16]} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.6} />
+      <pointLight color={color} intensity={2} distance={3} />
+    </mesh>
+  )
+})

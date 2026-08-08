@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { useState, useEffect, useCallback } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
+import { api } from '../lib/api'
 import type { Scene } from '../lib/types'
 import InlinePulse from '../components/Spinner'
 
-function PresentScene({ stages, activeIdx }: { stages: Scene['stages']; activeIdx: number }) {
-  const count = stages.length
+function PresentScene({ stages, activeIdx }: { stages: any; activeIdx: number }) {
+  const count = Array.isArray(stages) ? stages.length : 0
   const spacing = 2.2
   const positions: [number,number,number][] = Array.from({ length: count }, (_, i) => [
     i * spacing - ((count - 1) * spacing) / 2, 0, 0,
@@ -44,16 +45,20 @@ export default function PresentationMode() {
 
   const { data: scene, isLoading } = useQuery<Scene>({
     queryKey: ['public-scene', shareSlug],
-    queryFn: () =>
-      fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'}/public/scenes/${shareSlug}`)
-        .then(r => r.json()),
+    queryFn: async () => {
+      const res = await api.get(`/public/scenes/${shareSlug}`)
+      return res.data
+    },
     enabled: !!shareSlug,
   })
 
+  const stageList = scene?.stages || (scene?.config_json?.stages as any[]) || []
+
   const handleKey = useCallback((e: KeyboardEvent) => {
     if (!scene) return
+    const list = scene?.stages || (scene?.config_json?.stages as any[]) || []
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
-      setActiveIdx(i => Math.min(i + 1, scene.stages.length - 1))
+      setActiveIdx(i => Math.min(i + 1, list.length - 1))
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       setActiveIdx(i => Math.max(i - 1, 0))
@@ -78,23 +83,23 @@ export default function PresentationMode() {
     </div>
   )
 
-  const stage = scene.stages[activeIdx]
+  const stage = stageList[activeIdx]
 
   return (
     <div
       className="min-h-screen bg-blueprint-ink text-blueprint-paper flex flex-col"
-      onClick={() => setActiveIdx(i => Math.min(i + 1, scene.stages.length - 1))}
+      onClick={() => setActiveIdx(i => Math.min(i + 1, stageList.length - 1))}
     >
       {/* 3D scene fills the screen */}
       <div className="flex-1">
-        <PresentScene stages={scene.stages} activeIdx={activeIdx} />
+        <PresentScene stages={stageList} activeIdx={activeIdx} />
       </div>
 
       {/* Stage info overlay */}
       <div className="absolute inset-0 pointer-events-none flex flex-col justify-end p-12">
         <div className="max-w-lg">
           <p className="font-mono text-[10px] uppercase tracking-[0.3em] text-signal-cyan mb-3">
-            {String(activeIdx + 1).padStart(2,'0')} / {String(scene.stages.length).padStart(2,'0')}
+            {String(activeIdx + 1).padStart(2,'0')} / {String(stageList.length).padStart(2,'0')}
           </p>
           <h1 className="font-display text-4xl font-bold mb-4">{stage?.title}</h1>
           <p className="font-body text-chalk-line text-base leading-relaxed">{stage?.description}</p>

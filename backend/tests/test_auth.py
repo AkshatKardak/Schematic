@@ -19,7 +19,7 @@ async def test_register_and_login(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_duplicate_email_rejected(client: AsyncClient):
-    payload = {"email": "dup@example.com", "password": "pass", "name": "Dup"}
+    payload = {"email": "dup@example.com", "password": "password123", "name": "Dup"}
     await client.post("/api/v1/auth/register", json=payload)
     resp = await client.post("/api/v1/auth/register", json=payload)
     assert resp.status_code == 409

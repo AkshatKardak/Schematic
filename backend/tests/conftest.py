@@ -8,8 +8,9 @@ from httpx import AsyncClient, ASGITransport
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
 
 from app.main import app
-from app.db.session import get_db
+from app.core.deps import get_db
 from app.db.base import Base
+from app.core.limiter import limiter
 
 TEST_DB_URL = "sqlite+aiosqlite:///:memory:"
 
@@ -26,6 +27,7 @@ def event_loop():
 
 @pytest_asyncio.fixture(scope="session", autouse=True)
 async def create_tables():
+    limiter.enabled = False
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     yield
@@ -41,9 +43,10 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
 
 @pytest_asyncio.fixture
 async def client(db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+    limiter.enabled = False
     app.dependency_overrides[get_db] = lambda: db
     async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
+        transport=ASGITransport(app=app), base_url="http://test", follow_redirects=True
     ) as ac:
         yield ac
     app.dependency_overrides.clear()
