@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Canvas } from '@react-three/fiber'
 import { Line, OrthographicCamera } from '@react-three/drei'
-import { api } from '../lib/api'
+import api from '../lib/api'
 import type { Scene, TemplateType, HealthScore } from '../lib/types'
 import TemplatePreview from '../components/TemplatePreview'
 import StatusBadge from '../components/StatusBadge'
@@ -295,4 +295,3 @@ export default function SceneBuilder() {
   )
 }
 
-}
