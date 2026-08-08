@@ -1,21 +1,18 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from app.core.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.project import Project
 from app.models.scene import Scene
-from app.services.markdown_import import parse_markdown_to_scene
+from app.models.scene_version import SceneVersion
+from app.services.markdown_import import parse_markdown_to_scene, generate_draft_from_docs
 from app.services.scene_config import validate_scene_config
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-
-
-from pydantic import BaseModel, Field, field_validator
 
 
 class MarkdownImportRequest(BaseModel):
@@ -27,7 +24,6 @@ class MarkdownImportRequest(BaseModel):
         if "\x00" in v:
             raise ValueError("Null bytes are not allowed in markdown input")
         return v
-
 
 
 @router.post("/scenes/{scene_id}/import-markdown")
@@ -54,7 +50,24 @@ async def import_markdown(
     if validation_error:
         raise HTTPException(status_code=422, detail=validation_error)
 
-from app.services.markdown_import import parse_markdown_to_scene, generate_draft_from_docs
+    scene.config_json = config
+    scene.updated_at = datetime.now(timezone.utc)
+
+    max_ver_q = await db.execute(
+        select(func.max(SceneVersion.version_number)).where(SceneVersion.scene_id == scene_id)
+    )
+    max_ver = max_ver_q.scalar() or 0
+    version = SceneVersion(
+        scene_id=scene.id,
+        version_number=max_ver + 1,
+        config_json_snapshot=config,
+        change_summary=f"Markdown import (v{max_ver + 1})",
+        created_by=current_user.id,
+    )
+    db.add(version)
+    await db.flush()
+
+    return scene
 
 
 @router.post("/markdown/suggest-stages")
@@ -64,4 +77,5 @@ async def suggest_stages_from_docs(
 ):
     suggestions = generate_draft_from_docs(body.content)
     return {"suggestions": suggestions}
+
 

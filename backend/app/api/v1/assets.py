@@ -105,6 +105,27 @@ async def confirm_asset(
     return asset
 
 
+def _delete_storage_object(s3_key: str) -> None:
+    """Delete an object from S3/R2 storage, or log for dev placeholder."""
+    if not settings.AWS_ACCESS_KEY_ID:
+        logger.info("Dev mode: pretend deleted storage object %s", s3_key)
+        return
+    try:
+        import boto3
+        from botocore.config import Config
+        client = boto3.client(
+            "s3",
+            region_name=settings.AWS_REGION,
+            endpoint_url=settings.AWS_ENDPOINT_URL or None,
+            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            config=Config(signature_version="s3v4"),
+        )
+        client.delete_object(Bucket=settings.AWS_BUCKET_NAME, Key=s3_key)
+    except Exception as exc:
+        logger.warning("storage deletion failed for s3_key=%s: %s", s3_key, exc)
+
+
 @router.delete("/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_asset(
     asset_id: str,
@@ -118,4 +139,6 @@ async def delete_asset(
     asset = result.scalar_one_or_none()
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
+    _delete_storage_object(asset.s3_key)
     await db.delete(asset)
+

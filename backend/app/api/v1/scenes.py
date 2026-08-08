@@ -2,14 +2,17 @@ import logging
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 from datetime import datetime, timezone
 from app.core.deps import get_db, get_current_user
 from app.models.user import User
 from app.models.project import Project
 from app.models.scene import Scene
-from app.schemas.scene import SceneCreate, SceneUpdate, SceneOut
+from app.models.scene_version import SceneVersion
+from app.schemas.scene import SceneCreate, SceneUpdate, SceneOut, PublishSceneRequest
 from app.services.scene_config import validate_scene_config
+from app.services.health_score import compute_health_score
+from app.services.publish_checklist import evaluate_publish_checklist
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -66,6 +69,18 @@ async def create_scene(
     db.add(scene)
     await db.flush()
     await db.refresh(scene)
+
+    if body.config_json:
+        version = SceneVersion(
+            scene_id=scene.id,
+            version_number=1,
+            config_json_snapshot=body.config_json,
+            change_summary="Initial scene creation",
+            created_by=current_user.id,
+        )
+        db.add(version)
+        await db.flush()
+
     return scene
 
 
@@ -86,36 +101,32 @@ async def update_scene(
     current_user: User = Depends(get_current_user),
 ):
     scene = await _get_scene_for_user(scene_id, current_user, db)
-    if body.config_json is not None:
+    config_changed = body.config_json is not None
+    if config_changed:
         error = validate_scene_config(body.config_json)
         if error:
             raise HTTPException(status_code=422, detail=error)
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(scene, field, value)
     scene.updated_at = datetime.now(timezone.utc)
+
+    if config_changed and scene.config_json:
+        max_ver_q = await db.execute(
+            select(func.max(SceneVersion.version_number)).where(SceneVersion.scene_id == scene_id)
+        )
+        max_ver = max_ver_q.scalar() or 0
+        version = SceneVersion(
+            scene_id=scene.id,
+            version_number=max_ver + 1,
+            config_json_snapshot=scene.config_json,
+            change_summary=f"Update version v{max_ver + 1}",
+            created_by=current_user.id,
+        )
+        db.add(version)
+        await db.flush()
+
     return scene
 
-
-from app.schemas.scene import SceneCreate, SceneUpdate, SceneOut, PublishSceneRequest
-from app.services.scene_config import validate_scene_config
-from app.services.health_score import compute_health_score
-
-
-@router.get("/scenes/{scene_id}/health")
-async def get_scene_health(
-    scene_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    scene = await _get_scene_for_user(scene_id, current_user, db)
-    # compute health from DB stages or config_json stages
-    stages = scene.stages
-    if not stages and isinstance(scene.config_json, dict) and "stages" in scene.config_json:
-        stages = scene.config_json["stages"]
-    return compute_health_score(stages)
-
-
-from app.services.publish_checklist import evaluate_publish_checklist
 
 
 @router.get("/scenes/{scene_id}/publish-checklist")

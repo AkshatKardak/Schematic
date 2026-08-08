@@ -7,10 +7,11 @@ const TOPOLOGIES = [
     id: 'linear_pipeline',
     label: '01 // LINEAR PIPELINE',
     name: 'Sequential Data Pipeline',
-    tagline: 'Linear stage progression — payload enters, transforms, surfaces value.',
+    tagline: 'Linear stage progression — payload enters, transforms, surfaces value downstream.',
     category: 'Data & Logistics',
+    nodeCount: 4,
     useCases: ['Kafka / ETL Ingestion', 'Order Fulfillment', 'CI/CD Deployment'],
-    nodes: [{ x: 60, y: 80 }, { x: 200, y: 80 }, { x: 340, y: 80 }, { x: 480, y: 80 }],
+    nodes: [{ x: 60, y: 120 }, { x: 200, y: 120 }, { x: 340, y: 120 }, { x: 480, y: 120 }],
     edges: [[0, 1], [1, 2], [2, 3]] as [number, number][],
     color: '#4CB8C4',
   },
@@ -20,12 +21,13 @@ const TOPOLOGIES = [
     name: 'Hub & Spoke Network',
     tagline: 'Central orchestration hub radiating communication outward to worker nodes.',
     category: 'Architecture',
+    nodeCount: 7,
     useCases: ['API Gateway Fanout', 'IoT Broker Networks', 'Microservice Routing'],
     nodes: [
-      { x: 270, y: 90 },
-      { x: 100, y: 30 }, { x: 440, y: 30 },
-      { x: 60,  y: 130 }, { x: 480, y: 130 },
-      { x: 180, y: 170 }, { x: 360, y: 170 },
+      { x: 270, y: 120 },
+      { x: 100, y: 40 }, { x: 440, y: 40 },
+      { x: 60, y: 140 }, { x: 480, y: 140 },
+      { x: 180, y: 200 }, { x: 360, y: 200 },
     ],
     edges: [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6]] as [number, number][],
     color: '#A67C3D',
@@ -36,11 +38,12 @@ const TOPOLOGIES = [
     name: 'Warehouse Spatial Grid',
     tagline: 'Physical spatial movement across a mapped floor layout — zone to zone.',
     category: 'Logistics',
+    nodeCount: 9,
     useCases: ['Warehouse Picking', 'Robotic Fulfillment', 'Factory Floor Flow'],
     nodes: [
-      { x: 80,  y: 50  }, { x: 240, y: 50  }, { x: 400, y: 50  },
-      { x: 80,  y: 130 }, { x: 240, y: 130 }, { x: 400, y: 130 },
-      { x: 80,  y: 210 }, { x: 240, y: 210 }, { x: 400, y: 210 },
+      { x: 80, y: 50 }, { x: 270, y: 50 }, { x: 460, y: 50 },
+      { x: 80, y: 120 }, { x: 270, y: 120 }, { x: 460, y: 120 },
+      { x: 80, y: 190 }, { x: 270, y: 190 }, { x: 460, y: 190 },
     ],
     edges: [[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8], [0, 3], [3, 6], [1, 4], [4, 7], [2, 5], [5, 8]] as [number, number][],
     color: '#6E8B5C',
@@ -51,23 +54,24 @@ const TOPOLOGIES = [
     name: 'Branching Decision Tree',
     tagline: 'Conditional logic splits the execution path based on evaluation criteria.',
     category: 'Logic Flow',
+    nodeCount: 7,
     useCases: ['Approval Pipelines', 'Risk Evaluation', 'Dynamic Routing'],
     nodes: [
-      { x: 270, y: 30  },
-      { x: 150, y: 100 }, { x: 390, y: 100 },
-      { x: 80,  y: 170 }, { x: 220, y: 170 }, { x: 320, y: 170 }, { x: 460, y: 170 },
+      { x: 270, y: 35 },
+      { x: 150, y: 110 }, { x: 390, y: 110 },
+      { x: 80, y: 185 }, { x: 220, y: 185 }, { x: 320, y: 185 }, { x: 460, y: 185 },
     ],
     edges: [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6]] as [number, number][],
     color: '#C9D6E3',
   },
 ]
 
-function SVGTopology({ nodes, edges, active }: { nodes: { x: number; y: number }[]; edges: [number, number][]; active: boolean }) {
+function SVGTopology({ nodes, edges, active, color }: { nodes: { x: number; y: number }[]; edges: [number, number][]; active: boolean; color: string }) {
   return (
     <svg viewBox="0 0 540 240" className="w-full h-full overflow-visible">
       <defs>
-        <pattern id="tp-grid" width="30" height="30" patternUnits="userSpaceOnUse">
-          <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#C9D6E3" strokeWidth="0.3" opacity="0.15" />
+        <pattern id="tp-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#C9D6E3" strokeWidth="0.3" opacity="0.12" />
         </pattern>
       </defs>
       <rect width="540" height="240" fill="url(#tp-grid)" />
@@ -79,9 +83,9 @@ function SVGTopology({ nodes, edges, active }: { nodes: { x: number; y: number }
           y1={nodes[a].y}
           x2={nodes[b].x}
           y2={nodes[b].y}
-          stroke={active ? '#A67C3D' : '#C9D6E3'}
-          strokeWidth={active ? '2' : '1'}
-          opacity={active ? 0.8 : 0.3}
+          stroke={active ? '#A67C3D' : color}
+          strokeWidth={active ? '2.5' : '1.2'}
+          opacity={active ? 0.9 : 0.4}
           className="transition-all duration-300"
         />
       ))}
@@ -91,9 +95,9 @@ function SVGTopology({ nodes, edges, active }: { nodes: { x: number; y: number }
           <circle
             cx={n.x}
             cy={n.y}
-            r={active ? '12' : '9'}
-            fill="#060E18"
-            stroke={active ? '#A67C3D' : '#30465C'}
+            r={active ? '13' : '9'}
+            fill="#0E2238"
+            stroke={active ? '#A67C3D' : color}
             strokeWidth="2"
             className="transition-all duration-300"
           />
@@ -101,9 +105,9 @@ function SVGTopology({ nodes, edges, active }: { nodes: { x: number; y: number }
             <circle
               cx={n.x}
               cy={n.y}
-              r="4"
+              r="5"
               fill="#A67C3D"
-              className="animate-ping opacity-75"
+              className="animate-ping opacity-80"
             />
           )}
         </g>
@@ -126,28 +130,40 @@ export default function TemplatesSection() {
     <section id="templates" className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/10 text-blueprint-paper">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-12">
-          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            // PARAMETRIC 3D SCENE TOPOLOGIES
-          </p>
-          <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
-            Choose Your Flow Topology.
-          </h2>
-          <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-4">
-            Every template is a pre-calculated 3D spatial curve. Define your stage steps and titles — Schematic handles camera interpolation and vector node placement.
-          </p>
+        <div className="mb-12 border-b border-chalk-line/10 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="w-2 h-2 rounded-full bg-signal-cyan animate-pulse" />
+              <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
+                // PARAMETRIC 3D SCENE TOPOLOGIES
+              </span>
+            </div>
+            <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
+              Choose Your Flow Topology.
+            </h2>
+            <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-3 leading-relaxed">
+              Every template is a pre-calculated 3D spatial curve. Define your stage steps and titles — Schematic handles camera interpolation and vector node placement.
+            </p>
+          </div>
+
+          <Link
+            to="/templates"
+            className="font-mono text-xs uppercase tracking-widest text-brass border border-brass/30 bg-brass/10 rounded px-4 py-2 hover:bg-brass hover:text-blueprint-ink font-bold transition-all"
+          >
+            Explore All Topologies →
+          </Link>
         </div>
 
         {/* Category Filters */}
-        <div className="flex flex-wrap gap-2 mb-12">
+        <div className="flex flex-wrap gap-2.5 mb-12">
           {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCat(cat)}
-              className={`px-4 py-1.5 font-mono text-xs uppercase tracking-widest rounded transition-colors ${
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-all transform active:scale-95 ${
                 selectedCat === cat
-                  ? 'bg-brass text-blueprint-ink font-bold'
-                  : 'border border-chalk-line/20 text-chalk-line/60 hover:text-chalk-line'
+                  ? 'bg-brass text-blueprint-ink font-bold shadow-lg'
+                  : 'border border-chalk-line/20 bg-blueprint-ink/40 text-chalk-line/70 hover:border-chalk-line/50 hover:text-chalk-line'
               }`}
             >
               {cat}
@@ -160,15 +176,22 @@ export default function TemplatesSection() {
           {filtered.map((t, i) => (
             <SpatialCard
               key={t.id}
-              className="rounded border border-chalk-line/15 bg-blueprint-ink/60 overflow-hidden group hover:border-brass/80"
+              className="rounded border border-chalk-line/20 bg-blueprint-ink/80 overflow-hidden group hover:border-brass/80 shadow-2xl transition-all"
               onMouseEnter={() => setActiveIdx(i)}
             >
-              {/* SVG Graphic Container */}
-              <div className="relative bg-blueprint-ink/90 h-56 p-6 border-b border-chalk-line/10">
-                <span className="font-mono text-[10px] uppercase tracking-widest text-brass absolute top-4 left-4 z-10">
+              {/* Header Badge Bar */}
+              <div className="flex items-center justify-between px-6 py-3 border-b border-chalk-line/10 bg-blueprint-ink/90">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
                   {t.label}
                 </span>
-                <SVGTopology nodes={t.nodes} edges={t.edges} active={activeIdx === i} />
+                <span className="font-mono text-[9px] uppercase tracking-widest text-signal-cyan rounded border border-signal-cyan/20 bg-signal-cyan/5 px-2 py-0.5 font-semibold">
+                  NODES: {t.nodeCount}
+                </span>
+              </div>
+
+              {/* SVG Graphic Container */}
+              <div className="relative bg-blueprint-ink/95 h-56 p-4 border-b border-chalk-line/10 overflow-hidden">
+                <SVGTopology nodes={t.nodes} edges={t.edges} active={activeIdx === i} color={t.color} />
               </div>
 
               {/* Card Text Content */}
@@ -182,13 +205,13 @@ export default function TemplatesSection() {
                   </span>
                 </div>
 
-                <p className="font-body text-xs text-chalk-line/60 mb-6">{t.tagline}</p>
+                <p className="font-body text-xs text-chalk-line/70 mb-6 leading-relaxed">{t.tagline}</p>
 
                 <div className="mb-6 flex flex-wrap gap-2">
                   {t.useCases.map((uc) => (
                     <span
                       key={uc}
-                      className="rounded bg-blueprint-ink px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass border border-brass/20"
+                      className="rounded bg-blueprint-ink px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass border border-brass/25"
                     >
                       {uc}
                     </span>
@@ -197,7 +220,7 @@ export default function TemplatesSection() {
 
                 <Link
                   to={`/register?template=${t.id}`}
-                  className="inline-flex items-center gap-2 rounded bg-brass px-6 py-2.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-all transform active:scale-[0.99] shadow-lg"
                 >
                   Instantiate Template →
                 </Link>

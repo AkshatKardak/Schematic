@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
-import uuid
+from typing import Optional, Union
+from datetime import datetime
 
 
 class UserBase(BaseModel):
@@ -14,9 +14,9 @@ class UserCreate(UserBase):
 
 class UserResponse(UserBase):
     """Full user object returned to authenticated callers."""
-    id: uuid.UUID
-    created_at: Optional[str] = None
-    updated_at: Optional[str] = None
+    id: Union[str, int]
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
     model_config = {"from_attributes": True}
 
@@ -32,5 +32,5 @@ class Token(BaseModel):
 
 
 class TokenPayload(BaseModel):
-    sub: Optional[str] = None   # stored as UUID string in JWT
+    sub: Optional[str] = None   # stored as string in JWT
     exp: Optional[int] = None

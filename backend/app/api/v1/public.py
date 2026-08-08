@@ -52,4 +52,6 @@ async def log_event(
         stage_index=body.stage_index,
     )
     db.add(event)
-    return {"ok": True}
+    await db.flush()
+    return {"ok": True, "session_id": session_id}
+

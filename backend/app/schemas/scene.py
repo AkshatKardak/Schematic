@@ -1,7 +1,7 @@
 from pydantic import BaseModel
 from typing import Optional, Any
 from datetime import datetime
-from app.schemas.stage import StageOut
+from app.schemas.stage import StageOut, PublicStageOut
 
 
 class SceneCreate(BaseModel):
@@ -53,7 +53,6 @@ class PublicSceneOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     stages: list[PublicStageOut] = []
-
 
 
 # Aliases — __init__.py and routers import these names

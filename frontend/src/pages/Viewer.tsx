@@ -65,6 +65,8 @@ export default function Viewer() {
     ).catch(() => {})
   }, [shareSlug])
 
+  const hasLoggedComplete = useRef(false)
+
   useEffect(() => {
     if (!scene || !containerRef.current) return
     const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -91,7 +93,16 @@ export default function Viewer() {
       trigger: containerRef.current,
       start: 'top top',
       end: 'bottom bottom',
-      onUpdate: self => setScrollPct(self.progress * 100),
+      onUpdate: self => {
+        setScrollPct(self.progress * 100)
+        if (self.progress >= 0.95 && !hasLoggedComplete.current && shareSlug) {
+          hasLoggedComplete.current = true
+          fetch(
+            `${import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'}/public/scenes/${shareSlug}/events`,
+            { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_type: 'scroll_complete' }) }
+          ).catch(() => {})
+        }
+      },
     })
 
     return () => {
@@ -99,6 +110,7 @@ export default function Viewer() {
       scrollTrigger.kill()
     }
   }, [scene, shareSlug])
+
 
   if (isLoading) return (
     <div className="min-h-screen bg-blueprint-ink flex items-center justify-center">

@@ -324,3 +324,25 @@ button { cursor: pointer; }
   animation: slideUpFade 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes scanBeam {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.8;
+  }
+  70% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateY(800%);
+    opacity: 0;
+  }
+}
+
+.animate-scan-beam {
+  animation: scanBeam 7s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+
