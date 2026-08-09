@@ -2,7 +2,7 @@
 
 > **Turn your technical product workflow into a scroll-driven 3D explainer — in minutes, not weeks.**
 
-Schematic is a platform that lets startups and technical teams transform hard-to-explain product workflows — data pipelines, hardware flows, order-fulfillment processes, energy systems — into animated, scroll-driven 3D explainers that can be embedded on a website or presented live. No video editor, no 3D artist, no developer required for every new update.
+Schematic is a full-stack platform that lets startups and technical teams transform hard-to-explain product workflows — data pipelines, hardware flows, order-fulfillment processes, energy systems — into animated, scroll-driven 3D explainers that can be embedded on a website or presented live. No video editor, no 3D artist, no developer required for every new update.
 
 ---
 
@@ -75,21 +75,19 @@ Four preset 3D topologies covering the majority of real-world use cases:
 | Layer | Technology |
 |---|---|
 | API Framework | FastAPI (Python 3.11+) — fully async |
-| Database | PostgreSQL (asyncpg + SQLAlchemy async) |
-| Object Storage | Cloudflare R2 / AWS S3 (presigned URLs) |
+| Database | PostgreSQL (psycopg + SQLAlchemy async) |
+| Object Storage | MinIO (local dev) / Cloudflare R2 / AWS S3 / Backblaze B2 |
 | Auth | JWT (access + refresh token pair), passlib/bcrypt |
 | Validation | Pydantic v2 (schemas strictly separated from ORM models) |
 | Migrations | Alembic |
 | Rate Limiting | slowapi (unauthenticated public endpoints) |
 
-### DevOps
+### DevOps & Infrastructure
 | Layer | Technology |
 |---|---|
-| Frontend Hosting | Vercel |
-| Backend Hosting | Railway / Render |
-| Storage | Cloudflare R2 |
-| Containerization | Docker + docker-compose |
-| CI | GitHub Actions |
+| Local Stack | Docker + Docker Compose |
+| Database Container | PostgreSQL 16 Alpine |
+| Storage Container | MinIO (Object Storage + MinIO Client `mc` auto-initializer) |
 
 ---
 
@@ -111,61 +109,10 @@ Four preset 3D topologies covering the majority of real-world use cases:
 │  Auth Service · Projects/Scenes Service · Asset Upload · Analytics │
 └──────────────┬──────────────────────┬──────────────┬────────┘
                ▼                      ▼              ▼
-          PostgreSQL              PostgreSQL         S3/R2
-         (users/auth)         (scenes/stages/       (icons,
-                                 analytics)          media)
+          PostgreSQL              PostgreSQL      MinIO / S3 / R2
+         (users/auth)         (scenes/stages/    (icons, media)
+                                 analytics)
 ```
-
-### Rendering Pipeline
-
-```
-Scene JSON
-    │
-    ▼
-Template Resolver  ──►  picks base 3D layout (positions, camera path)
-    │
-    ▼
-Stage Mapper  ──►  places stage objects/labels along the layout
-    │
-    ▼
-React Three Fiber Scene  ──►  renders 3D objects, lighting, materials
-    │
-    ▼
-GSAP ScrollTrigger  ──►  binds scroll position → camera + animation + label fade
-    │
-    ▼
-Viewer (scroll-driven) or Presentation Mode (click-through)
-```
-
-### Scene Config Format (the compiler contract)
-
-```json
-{
-  "template": "linear_pipeline",
-  "stages": [
-    { "title": "Order Placed",       "icon": "cart",  "description": "Customer places order via storefront." },
-    { "title": "Warehouse Picking",  "icon": "box",   "description": "Item located and retrieved from shelf." },
-    { "title": "Dispatch",           "icon": "truck", "description": "Parcel handed to courier for delivery." }
-  ],
-  "theme": {
-    "primary": "#B08D57",
-    "background": "#0E2238"
-  }
-}
-```
-
----
-
-## Data Models
-
-| Model | Key Fields |
-|---|---|
-| **User** | id, email, password_hash, name, created_at |
-| **Project** | id, owner_id, name, description, visibility, created_at, updated_at |
-| **Scene** | id, project_id, template_type, config_json (JSONB), published, share_slug |
-| **Stage** | id, scene_id, order_index, title, description, icon_asset_id, media_asset_id, color |
-| **Asset** | id, project_id, type (icon/image/video), s3_key, uploaded_at |
-| **AnalyticsEvent** | id, scene_id, session_id, event_type, stage_index, timestamp |
 
 ---
 
@@ -173,95 +120,80 @@ Viewer (scroll-driven) or Presentation Mode (click-through)
 
 ### Prerequisites
 
-- **Node.js** v18+ and **npm** v9+
-- **Python** 3.11+
-- **PostgreSQL** 14+ (or use Docker Compose)
-- **Git**
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/AkshatKardak/Schematic.git
-cd Schematic
-```
+- **Docker** and **Docker Compose**
+- Or **Node.js** v18+ and **Python** 3.11+ (for non-dockerized dev)
 
 ---
 
-### 2. Frontend Setup
+### 1. Full Stack via Docker Compose (Recommended)
+
+Spins up the React Frontend, FastAPI Backend, PostgreSQL database, and MinIO Object Storage with an automated bucket initializer in one command:
 
 ```bash
-cd frontend
-
-# Install dependencies
-npm install
-
-# Start the development server
-npm run dev
-```
-
-The frontend runs at **http://localhost:5173** by default.
-
-> **Troubleshooting — `'vite' is not recognized`:**
-> This error means `node_modules` was not installed. Run `npm install` inside the `frontend/` directory first, then retry `npm run dev`.
-
----
-
-### 3. Backend Setup
-
-```bash
-cd backend
-
-# Create and activate a virtual environment
-python -m venv .venv
-
-# Windows (PowerShell)
-.venv\Scripts\Activate.ps1
-
-# macOS / Linux
-source .venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Copy the example environment file and fill in your values
-cp .env.example .env
-```
-
-Edit `.env` with your database URL, JWT secret, and S3/R2 credentials (see `.env.example` for all required keys).
-
-```bash
-# Run database migrations
-alembic upgrade head
-
-# Start the development server
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-The API runs at **http://localhost:8000** and the interactive docs at **http://localhost:8000/docs**.
-
-> **Troubleshooting — `No Python at '...\Python312\python.exe'`:**
-> Your virtual environment was created with a Python interpreter that has since moved or been uninstalled. Delete the `.venv` folder (`rm -rf .venv`) and recreate it using your currently installed Python: `python -m venv .venv`.
-
----
-
-### 4. Full Stack via Docker Compose (Recommended for Local Dev)
-
-Spins up the FastAPI service + PostgreSQL in one command — no manual database setup needed.
-
-```bash
-# From the repo root
 docker compose up --build
 ```
 
-| Service | URL |
-|---|---|
-| Frontend (Vite) | http://localhost:5173 |
-| Backend (FastAPI) | http://localhost:8000 |
-| API Docs (Swagger) | http://localhost:8000/docs |
-| PostgreSQL | localhost:5432 |
+#### Service URLs & Console Endpoints
 
-To stop: `docker compose down`  
-To stop and wipe the database volume: `docker compose down -v`
+| Service | Access URL | Credentials / Notes |
+|---|---|---|
+| **Frontend** | [http://localhost:5173](http://localhost:5173) | Vite Dev Server |
+| **Backend API** | [http://localhost:8000](http://localhost:8000) | FastAPI Async Server |
+| **Swagger API Docs** | [http://localhost:8000/docs](http://localhost:8000/docs) | Interactive OpenAPI Explorer |
+| **MinIO Storage Console** | [http://localhost:9001](http://localhost:9001) | User: `minioadmin` \| Pass: `minioadmin123` |
+| **MinIO S3 API Endpoint** | [http://localhost:9000](http://localhost:9000) | Bucket: `schematic-assets` |
+
+To stop all services:
+```bash
+docker compose down
+```
+
+To stop and reset all persistent volumes (PostgreSQL data & MinIO storage):
+```bash
+docker compose down -v --remove-orphans
+```
+
+---
+
+### 2. Local Storage Configuration (MinIO vs Managed S3)
+
+MinIO is configured automatically for local Docker development.
+
+#### Local Development Credentials (`.env.example`)
+```env
+AWS_ACCESS_KEY_ID=minioadmin
+AWS_SECRET_ACCESS_KEY=minioadmin123
+AWS_ENDPOINT_URL=http://minio:9000
+AWS_PUBLIC_ENDPOINT_URL=http://localhost:9000
+AWS_BUCKET_NAME=schematic-assets
+AWS_REGION=us-east-1
+AWS_EC2_METADATA_DISABLED=true
+```
+
+> **Production Storage Notice:**  
+> MinIO is used strictly for local development. Production deployments can connect to any managed S3-compatible object storage provider (e.g. Cloudflare R2, Backblaze B2, AWS S3, DigitalOcean Spaces) simply by updating the environment variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL`, `AWS_BUCKET_NAME`, `AWS_REGION`). No code changes are required.
+
+---
+
+### 3. Manual Local Setup (Without Docker)
+
+#### Backend
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cp .env.example .env
+alembic upgrade head
+uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+#### Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
 ---
 
@@ -282,29 +214,9 @@ All authenticated endpoints are versioned under `/api/v1`. Public (unauthenticat
 
 ---
 
-## Build Phases (Roadmap)
+## License
 
-| Phase | Deliverable |
-|---|---|
-| **Phase 1** | Auth + project CRUD + PostgreSQL schema |
-| **Phase 2** | Linear Pipeline template — builder → JSON → 3D render |
-| **Phase 3** | Scroll-driven playback (GSAP ScrollTrigger) on Linear template |
-| **Phase 4** | Remaining templates (Hub-Spoke, Warehouse Grid, Branching) |
-| **Phase 5** | Asset upload (S3/R2) + Presentation Mode |
-| **Phase 6** | Analytics dashboard + Markdown-to-Scene compiler |
-| **Phase 7** | Polish — sharing/embed snippet, landing page, deploy |
-
----
-
-## Out of Scope (v1)
-
-These are deliberate exclusions to keep the project finishable. Natural Phase 2 items:
-
-- ❌ Fully freeform node-and-connector graph editor
-- ❌ Real-time multi-user co-editing
-- ❌ Custom 3D model uploads
-- ❌ Team roles / permissions beyond single-owner
-- ❌ Video export / MP4 rendering pipeline
+This project is licensed under the [MIT License](LICENSE).
 
 ---
 

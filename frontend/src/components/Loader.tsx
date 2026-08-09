@@ -147,6 +147,20 @@ export default function Loader({ onDone }: { onDone: () => void }) {
           SPATIAL_PERSPECTIVE // AR/VR READY // v2.4
         </p>
 
+        <img
+          src="/Fav.png"
+          alt="Schematic Icon"
+          style={{
+            width: '48px',
+            height: '48px',
+            objectFit: 'contain',
+            marginBottom: '0.75rem',
+            opacity: phase >= 1 ? 1 : 0,
+            transform: phase >= 1 ? 'scale(1)' : 'scale(0.8)',
+            transition: 'opacity 600ms, transform 600ms',
+          }}
+        />
+
         <div style={{ overflow: 'hidden', marginBottom: '0.5rem' }}>
           <h1
             style={{

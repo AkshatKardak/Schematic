@@ -41,9 +41,12 @@ export default function Nav() {
         ].join(' ')}
       >
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-0.5 shrink-0" aria-label="Schematic home">
-          <span className="font-display font-bold text-brass   text-base tracking-tight">SCH</span>
-          <span className="font-display font-bold text-chalk-line text-base tracking-tight">EMATIC</span>
+        <Link to="/" className="flex items-center gap-2 shrink-0" aria-label="Schematic home">
+          <img src="/Navbar.png" alt="Schematic Logo" className="h-7 w-auto object-contain" />
+          <div className="flex items-baseline gap-0.5">
+            <span className="font-display font-bold text-brass text-base tracking-tight">SCH</span>
+            <span className="font-display font-bold text-chalk-line text-base tracking-tight">EMATIC</span>
+          </div>
         </Link>
 
         {/* Desktop links */}

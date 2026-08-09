@@ -15,8 +15,10 @@ class Settings(BaseSettings):
 
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
-    AWS_ENDPOINT_URL: str = ""   # Cloudflare R2 or S3 endpoint
+    AWS_ENDPOINT_URL: str = ""        # Internal Docker or S3/R2 endpoint
+    AWS_PUBLIC_ENDPOINT_URL: str = "" # Browser-accessible endpoint for local MinIO (e.g. http://localhost:9000)
     AWS_BUCKET_NAME: str = "schematic-assets"
     AWS_REGION: str = "auto"
+    AWS_EC2_METADATA_DISABLED: str = "true"
 
 settings = Settings()

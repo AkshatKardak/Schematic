@@ -1,5 +1,6 @@
-"""Asset service — S3 presigned URL generation and record management."""
+"""Asset service — S3 / MinIO presigned URL generation and record management."""
 import uuid
+import logging
 from typing import Optional
 
 import boto3
@@ -9,61 +10,47 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.asset import Asset
-from app.schemas.asset import AssetType
+
+logger = logging.getLogger(__name__)
 
 
-def _s3_client():
+def get_s3_client():
+    """Returns a configured boto3 S3 client, or None if credentials are missing."""
+    if not settings.AWS_ACCESS_KEY_ID:
+        return None
     return boto3.client(
         "s3",
-        endpoint_url=settings.S3_ENDPOINT_URL,
-        aws_access_key_id=settings.S3_ACCESS_KEY,
-        aws_secret_access_key=settings.S3_SECRET_KEY,
-        region_name=settings.S3_REGION,
+        region_name=settings.AWS_REGION or "us-east-1",
+        endpoint_url=settings.AWS_ENDPOINT_URL or None,
+        aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
+        aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
         config=Config(signature_version="s3v4"),
     )
 
 
-def generate_presigned_put(
-    project_id: str, asset_type: AssetType, content_type: str
-) -> tuple[str, str]:
-    """Return (presigned_put_url, s3_key) for a direct-upload flow."""
-    ext_map = {
-        "image/png": "png",
-        "image/jpeg": "jpg",
-        "image/webp": "webp",
-        "image/svg+xml": "svg",
-        "video/mp4": "mp4",
-    }
-    ext = ext_map.get(content_type, "bin")
-    key = f"projects/{project_id}/{asset_type.value}/{uuid.uuid4()}.{ext}"
-    client = _s3_client()
-    url = client.generate_presigned_url(
-        "put_object",
-        Params={
-            "Bucket": settings.S3_BUCKET,
-            "Key": key,
-            "ContentType": content_type,
-        },
-        ExpiresIn=300,  # 5 minutes
-    )
-    return url, key
-
-
-async def confirm_asset(
-    db: AsyncSession,
-    project_id: str,
-    s3_key: str,
-    asset_type: AssetType,
-) -> Asset:
-    asset = Asset(
-        project_id=project_id,
-        type=asset_type,
-        s3_key=s3_key,
-    )
-    db.add(asset)
-    await db.commit()
-    await db.refresh(asset)
-    return asset
+def generate_presigned_put_url(s3_key: str) -> str:
+    """Generate a presigned PUT URL for browser direct uploads."""
+    if not settings.AWS_ACCESS_KEY_ID:
+        return f"/dev/upload-placeholder/{s3_key}"
+    try:
+        client = get_s3_client()
+        if not client:
+            return f"/dev/upload-placeholder/{s3_key}"
+        url = client.generate_presigned_url(
+            "put_object",
+            Params={"Bucket": settings.AWS_BUCKET_NAME, "Key": s3_key},
+            ExpiresIn=900,
+        )
+        if (
+            settings.AWS_PUBLIC_ENDPOINT_URL
+            and settings.AWS_ENDPOINT_URL
+            and settings.AWS_PUBLIC_ENDPOINT_URL != settings.AWS_ENDPOINT_URL
+        ):
+            url = url.replace(settings.AWS_ENDPOINT_URL, settings.AWS_PUBLIC_ENDPOINT_URL, 1)
+        return url
+    except Exception as exc:
+        logger.warning("presigned URL generation failed: %s", exc)
+        return f"/dev/upload-placeholder/{s3_key}"
 
 
 async def get_asset(db: AsyncSession, asset_id: str) -> Optional[Asset]:
@@ -71,13 +58,20 @@ async def get_asset(db: AsyncSession, asset_id: str) -> Optional[Asset]:
     return result.scalar_one_or_none()
 
 
-async def delete_asset(db: AsyncSession, asset: Asset) -> None:
-    client = _s3_client()
-    client.delete_object(Bucket=settings.S3_BUCKET, Key=asset.s3_key)
+async def delete_asset_object_and_record(db: AsyncSession, asset: Asset) -> None:
+    """Removes the object from storage (S3/MinIO) and deletes the DB record."""
+    if settings.AWS_ACCESS_KEY_ID:
+        try:
+            client = get_s3_client()
+            if client:
+                client.delete_object(Bucket=settings.AWS_BUCKET_NAME, Key=asset.s3_key)
+        except Exception as exc:
+            logger.warning("Storage object deletion failed for key=%s: %s", asset.s3_key, exc)
     await db.delete(asset)
-    await db.commit()
+    await db.flush()
 
 
-def get_public_url(s3_key: str) -> str:
-    """Return a CDN/public URL for a confirmed asset (Cloudflare R2 public bucket)."""
-    return f"{settings.S3_PUBLIC_BASE_URL}/{s3_key}"
+def get_public_asset_url(s3_key: str) -> str:
+    """Return a CDN/public URL for a confirmed asset."""
+    base = settings.AWS_PUBLIC_ENDPOINT_URL or settings.AWS_ENDPOINT_URL or "http://localhost:9000"
+    return f"{base.rstrip('/')}/{settings.AWS_BUCKET_NAME}/{s3_key}"
