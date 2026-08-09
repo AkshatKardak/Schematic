@@ -1,13 +1,12 @@
 import logging
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.util import get_remote_address
-from slowapi.errors import RateLimitExceeded
-
+import asyncio
 import time
-from fastapi import Request
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 
 logging.basicConfig(
     level=logging.INFO,
@@ -21,8 +20,7 @@ class StructuredLoggingMiddleware(BaseHTTPMiddleware):
         start_time = time.perf_counter()
         response = await call_next(request)
         duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
-        
-        # Log 4xx/5xx or auth/write operations structured
+
         if response.status_code >= 400 or request.url.path.startswith("/api/v1/auth"):
             user_id = getattr(request.state, "user_id", None)
             logger.info(
@@ -43,11 +41,23 @@ except Exception:
 
 from app.core.limiter import limiter
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        from app.services.asset_service import ensure_bucket_and_cors_exist
+        await asyncio.to_thread(ensure_bucket_and_cors_exist)
+    except Exception as exc:
+        logger.warning("Startup bucket/CORS initialization notice: %s", exc)
+    yield
+
+
 app = FastAPI(
     title="Schematic — Product Explainer Engine API",
     version="0.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    lifespan=lifespan,
 )
 
 app.state.limiter = limiter
@@ -67,7 +77,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 
 @app.get("/health", tags=["health"])
@@ -97,4 +106,3 @@ app.include_router(markdown_router,  prefix="/api/v1",         tags=["markdown"]
 app.include_router(versions_router,  prefix="/api/v1",         tags=["versions"])
 
 logger.info("Schematic API started")
-

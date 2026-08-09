@@ -23,7 +23,7 @@ interface TemplateItem {
 const TEMPLATES: TemplateItem[] = [
   {
     id: 'linear_pipeline',
-    label: '01 // LINEAR PIPELINE',
+    label: 'LINEAR PIPELINE',
     name: 'Sequential Data Pipeline',
     tagline: 'Linear stage progression — payload enters, transforms, and surfaces value downstream.',
     category: 'Data & Logistics',
@@ -38,7 +38,7 @@ const TEMPLATES: TemplateItem[] = [
   },
   {
     id: 'hub_spoke',
-    label: '02 // ORCHESTRATION',
+    label: 'ORCHESTRATION',
     name: 'Hub & Spoke Network',
     tagline: 'Central orchestration hub radiating communication outward to worker nodes.',
     category: 'Architecture',
@@ -63,7 +63,7 @@ const TEMPLATES: TemplateItem[] = [
   },
   {
     id: 'warehouse_grid',
-    label: '03 // SPATIAL GRID',
+    label: 'SPATIAL GRID',
     name: 'Warehouse Spatial Grid',
     tagline: 'Physical spatial movement across a mapped floor layout — zone to zone.',
     category: 'Logistics',
@@ -86,7 +86,7 @@ const TEMPLATES: TemplateItem[] = [
   },
   {
     id: 'branching',
-    label: '04 // CONDITIONAL',
+    label: 'CONDITIONAL',
     name: 'Branching Decision Tree',
     tagline: 'Conditional logic splits the execution path based on dynamic evaluation criteria.',
     category: 'Logic Flow',

@@ -11,9 +11,8 @@ from app.schemas.asset import AssetUploadRequest, AssetUploadResponse, AssetOut
 from app.services.asset_service import (
     generate_presigned_put_url,
     delete_asset_object_and_record,
-    get_s3_client,
+    verify_object_exists,
 )
-from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -79,14 +78,9 @@ async def confirm_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
 
-    # Optionally verify object existence if S3 credentials are available
-    if settings.AWS_ACCESS_KEY_ID:
-        try:
-            client = get_s3_client()
-            if client and asset.s3_key:
-                client.head_object(Bucket=settings.AWS_BUCKET_NAME, Key=asset.s3_key)
-        except Exception as exc:
-            logger.warning("Storage head_object check before confirm for s3_key=%s: %s", asset.s3_key, exc)
+    # Enforce strict object existence in MinIO/S3 before marking confirmed
+    if asset.s3_key:
+        await verify_object_exists(asset.s3_key)
 
     asset.confirmed = True
     await db.flush()

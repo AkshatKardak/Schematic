@@ -1,15 +1,5 @@
 /**
- * Landing.tsx  v3 — Sazabi-style storytelling experience + full landing sections
- * ─────────────────────────────────────────────────────────────
- *   - SchematicEngine       → fixed R3F canvas, persistent background
- *   - EngineHUD             → fixed HTML overlay driven by scroll progress
- *   - #engine-scroll-spacer → 3D camera scroll track
- *   - ProductSection        → Platform capabilities & architecture (#product)
- *   - TemplatesSection      → Detailed 4 3D topologies showcase (#templates)
- *   - ExamplesSection       → Real-world production flow showcase (#examples)
- *   - PricingSection        → Pricing tiers & capability matrix (#pricing)
- *   - AuthCTASection        → Pre-login & sign-up banner (#auth-cta)
- *   - FooterSection         → Full site sitemap & footer (#footer)
+ * Landing.tsx — Sazabi-style storytelling experience + full landing sections + 3D spatial cursor movement
  */
 
 import { useRef, useState } from 'react'
@@ -23,12 +13,14 @@ import ExamplesSection from '../components/ExamplesSection'
 import PricingSection from '../components/PricingSection'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
+import { useSpatialPointer } from '../lib/useSpatialPointer'
 
 const TOTAL_SCREENS = 10  // 10 chapters × ~100vh each
 
 export default function Landing() {
   const engineRef = useRef<SchematicEngineHandle>(null)
   const [loaded, setLoaded] = useState(false)
+  const { rotateX, rotateY } = useSpatialPointer(0.35)
 
   const reducedMotion =
     typeof window !== 'undefined'
@@ -40,6 +32,7 @@ export default function Landing() {
       style={{
         background: '#060E18',
         overflowX: 'hidden',
+        perspective: '1200px',
       }}
     >
       {/* ─── cinematic loader */}
@@ -78,8 +71,14 @@ export default function Landing() {
         }}
       />
 
-      {/* ─── FULL LANDING PAGE SECTIONS (Scrollable DOM Content) */}
-      <div className="relative z-20">
+      {/* ─── FULL LANDING PAGE SECTIONS (Scrollable DOM Content with Sazabi 3D Spatial Tilt) */}
+      <div
+        className="relative z-20 transition-transform duration-150 ease-out"
+        style={{
+          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
+          transformStyle: 'preserve-3d',
+        }}
+      >
         <ProductSection />
         <TemplatesSection />
         <ExamplesSection />

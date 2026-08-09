@@ -54,28 +54,8 @@ export default function Footer() {
 
           {/* Brand */}
           <div className="flex flex-col gap-4 max-w-xs">
-            <div className="flex items-center gap-2">
-              <img src="/Fav.png" alt="Schematic Favicon" className="h-6 w-auto object-contain" />
-              <div className="flex items-baseline gap-0.5">
-                <span
-                  style={{
-                    fontFamily: "'Space Grotesk', system-ui, sans-serif",
-                    fontWeight: 700, fontSize: '1.375rem',
-                    letterSpacing: '-0.02em', color: '#A67C3D',
-                  }}
-                >
-                  SCH
-                </span>
-                <span
-                  style={{
-                    fontFamily: "'Space Grotesk', system-ui, sans-serif",
-                    fontWeight: 700, fontSize: '1.375rem',
-                    letterSpacing: '-0.02em', color: '#C9D6E3',
-                  }}
-                >
-                  EMATIC
-                </span>
-              </div>
+            <div className="flex items-center">
+              <img src="/Navbar.png" alt="Logo" className="h-9 w-auto object-contain" />
             </div>
 
             <p

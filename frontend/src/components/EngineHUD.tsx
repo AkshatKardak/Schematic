@@ -259,7 +259,7 @@ function StoryDescribe({ visible, pointer }: { visible: boolean; pointer: any })
         color:         '#A67C3D',
         marginBottom:  '0.5rem',
         textTransform: 'uppercase',
-      }}>01 // TEXT-TO-SCHEMATIC PARSER</p>
+      }}>TEXT-TO-SCHEMATIC PARSER</p>
       <h3 style={{
         fontFamily:    "'Space Grotesk', system-ui, sans-serif",
         fontSize:      '1.3rem',
@@ -298,7 +298,7 @@ function StoryGenerate({ visible, pointer }: { visible: boolean; pointer: any })
         color:         '#6E8B5C',
         marginBottom:  '0.5rem',
         textTransform: 'uppercase',
-      }}>02 // REALTIME TOPOLOGY SOLVER</p>
+      }}>REALTIME TOPOLOGY SOLVER</p>
       <h3 style={{
         fontFamily:    "'Space Grotesk', system-ui, sans-serif",
         fontSize:      '1.3rem',
@@ -347,7 +347,7 @@ function StoryPublish({ visible, pointer }: { visible: boolean; pointer: any }) 
         color:         '#4CB8C4',
         marginBottom:  '0.5rem',
         textTransform: 'uppercase',
-      }}>03 // EMBED & PUBLIC LINK GENERATOR</p>
+      }}>EMBED & PUBLIC LINK GENERATOR</p>
       <h3 style={{
         fontFamily:    "'Space Grotesk', system-ui, sans-serif",
         fontSize:      '1.3rem',
@@ -399,7 +399,7 @@ function StoryViewer({ visible, pointer }: { visible: boolean; pointer: any }) {
         color:         '#A67C3D',
         marginBottom:  '0.5rem',
         textTransform: 'uppercase',
-      }}>04 // DETERMINISTIC SCROLL PLAYBACK</p>
+      }}>DETERMINISTIC SCROLL PLAYBACK</p>
       <h3 style={{
         fontFamily:    "'Space Grotesk', system-ui, sans-serif",
         fontSize:      '1.3rem',
@@ -438,7 +438,7 @@ function ProductTemplatesSection({ visible, pointer, navigate }: { visible: bool
       desc: 'Sequential stage progression. Data payload enters, transforms, and surfaces value.',
       stages: ['Kafka Stream', 'Flink Window', 'Snowflake Storage', 'Grafana Surface'],
       color: '#4CB8C4',
-      badge: '01 // SEQUENTIAL',
+      badge: 'SEQUENTIAL',
     },
     {
       id: 'hub_spoke',
@@ -447,7 +447,7 @@ function ProductTemplatesSection({ visible, pointer, navigate }: { visible: bool
       desc: 'Central orchestration hub radiating communication outward to worker nodes.',
       stages: ['ESP32 Fleet', 'MQTT Broker', 'Live Telemetry', 'Database Store'],
       color: '#A67C3D',
-      badge: '02 // ORCHESTRATION',
+      badge: 'ORCHESTRATION',
     },
     {
       id: 'warehouse_grid',
@@ -456,7 +456,7 @@ function ProductTemplatesSection({ visible, pointer, navigate }: { visible: bool
       desc: 'Physical spatial movement across a mapped floor layout — zone to zone.',
       stages: ['Zone A Access', 'AGV Pick', 'QA Inspection', 'Dispatch Bay'],
       color: '#6E8B5C',
-      badge: '03 // SPATIAL GRID',
+      badge: 'SPATIAL GRID',
     },
     {
       id: 'branching',
@@ -465,7 +465,7 @@ function ProductTemplatesSection({ visible, pointer, navigate }: { visible: bool
       desc: 'Conditional evaluation branches execution path based on risk criteria.',
       stages: ['User Prompt', 'Moderation Gate', 'GPU Cluster', 'Sanitized Response'],
       color: '#C9D6E3',
-      badge: '04 // CONDITIONAL',
+      badge: 'CONDITIONAL',
     },
   ]
 

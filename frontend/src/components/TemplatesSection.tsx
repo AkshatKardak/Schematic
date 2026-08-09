@@ -5,7 +5,7 @@ import SpatialCard from './SpatialCard'
 const TOPOLOGIES = [
   {
     id: 'linear_pipeline',
-    label: '01 // LINEAR PIPELINE',
+    label: 'LINEAR PIPELINE',
     name: 'Sequential Data Pipeline',
     tagline: 'Linear stage progression — payload enters, transforms, surfaces value downstream.',
     category: 'Data & Logistics',
@@ -17,7 +17,7 @@ const TOPOLOGIES = [
   },
   {
     id: 'hub_spoke',
-    label: '02 // HUB & SPOKE',
+    label: 'HUB & SPOKE',
     name: 'Hub & Spoke Network',
     tagline: 'Central orchestration hub radiating communication outward to worker nodes.',
     category: 'Architecture',
@@ -34,7 +34,7 @@ const TOPOLOGIES = [
   },
   {
     id: 'warehouse_grid',
-    label: '03 // SPATIAL GRID',
+    label: 'SPATIAL GRID',
     name: 'Warehouse Spatial Grid',
     tagline: 'Physical spatial movement across a mapped floor layout — zone to zone.',
     category: 'Logistics',
@@ -50,7 +50,7 @@ const TOPOLOGIES = [
   },
   {
     id: 'branching',
-    label: '04 // BRANCHING FLOW',
+    label: 'BRANCHING FLOW',
     name: 'Branching Decision Tree',
     tagline: 'Conditional logic splits the execution path based on evaluation criteria.',
     category: 'Logic Flow',
