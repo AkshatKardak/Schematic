@@ -11,8 +11,8 @@ import SpatialCard from '../components/SpatialCard'
 // Offline fallback mock data so user flows never break if API server is not running locally
 const MOCK_PROJECTS: Project[] = [
   {
-    id: 'mock-proj-1',
-    owner_id: '1',
+    id: 101,
+    owner_id: 1,
     name: 'Quantum Payment Flow Explainer',
     description: 'Interactive 3D visualization of multi-step cryptographic transaction processing.',
     visibility: 'private',
@@ -20,17 +20,17 @@ const MOCK_PROJECTS: Project[] = [
     updated_at: new Date(Date.now() - 3600000 * 4).toISOString(),
   },
   {
-    id: 'mock-proj-2',
-    owner_id: '1',
+    id: 102,
+    owner_id: 1,
     name: 'High-Frequency Order Matching Engine',
     description: 'Real-time telemetry and order execution pipeline animation.',
-    visibility: 'link_shared',
+    visibility: 'public',
     created_at: new Date(Date.now() - 86400000 * 7).toISOString(),
     updated_at: new Date(Date.now() - 86400000 * 1).toISOString(),
   },
   {
-    id: 'mock-proj-3',
-    owner_id: '1',
+    id: 103,
+    owner_id: 1,
     name: 'AI Agent Swarm Architecture',
     description: 'Decentralized autonomous node communication and consensus flow.',
     visibility: 'private',
@@ -78,8 +78,8 @@ export default function Dashboard() {
       } catch (e) {
         // Fallback local creation if backend offline
         const newProj: Project = {
-          id: `local-${Date.now()}`,
-          owner_id: user?.id ? String(user.id) : '1',
+          id: Date.now(),
+          owner_id: Number(user?.id || 1),
           name: name || 'Untitled Project',
           description: '3D Schematic Flow Explainer',
           visibility: 'private',
@@ -104,7 +104,7 @@ export default function Dashboard() {
       await api.delete(`/projects/${id}`)
       queryClient.invalidateQueries({ queryKey: ['projects'] })
     } catch {
-      setLocalProjects((prev) => prev.filter((p) => p.id !== id))
+      setLocalProjects((prev) => prev.filter((p) => String(p.id) !== id))
     }
   }
 
@@ -338,7 +338,7 @@ export default function Dashboard() {
               <SpatialCard
                 key={project.id}
                 onClick={() => navigate(`/projects/${project.id}/edit`)}
-                className="group rounded border border-chalk-line/15 bg-blueprint-ink/60 p-6 transition-all hover:border-brass/80"
+                className="group rounded border border-chalk-line/15 bg-blueprint-ink/60 p-6 transition-[color,background-color,border-color,opacity,transform] hover:border-brass/80"
               >
                 <div className="mb-5 flex h-28 w-full items-center justify-center rounded border border-chalk-line/10 bg-blueprint-ink/90 relative overflow-hidden">
                   {/* Subtle animated blueprint grid preview inside card */}
@@ -365,9 +365,9 @@ export default function Dashboard() {
                   </h3>
                   <button
                     type="button"
-                    onClick={(e) => handleDelete(e, project.id)}
+                    onClick={(e) => handleDelete(e, String(project.id))}
                     title="Delete schematic"
-                    className="opacity-0 group-hover:opacity-100 font-mono text-xs text-chalk-line/30 hover:text-oxide-red transition-all px-1"
+                    className="opacity-0 group-hover:opacity-100 font-mono text-xs text-chalk-line/30 hover:text-oxide-red transition-[color,background-color,border-color,opacity,transform] px-1"
                   >
                     [x]
                   </button>

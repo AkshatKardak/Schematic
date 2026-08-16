@@ -1,12 +1,23 @@
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, Line } from '@react-three/drei'
-import * as THREE from 'three'
+import { Line } from '@react-three/drei'
 import type { TemplateType } from '../lib/types'
 
-const TEMPLATE_GRAPHS: Record<TemplateType, { nodes: [number,number,number][]; edges: [number,number][] }> = {
+const TEMPLATE_GRAPHS: Partial<Record<TemplateType, { nodes: [number,number,number][]; edges: [number,number][] }>> = {
   linear_pipeline: {
     nodes: [[-1.5,0,0],[-0.5,0,0],[0.5,0,0],[1.5,0,0]],
     edges: [[0,1],[1,2],[2,3]],
+  },
+  branching_decision: {
+    nodes: [[-1.5,0,0],[0,0.8,0],[0,-0.8,0],[1.5,0.8,0],[1.5,-0.8,0]],
+    edges: [[0,1],[0,2],[1,3],[2,4]],
+  },
+  microservices_mesh: {
+    nodes: [[0,0,0],[-1.2,1,0],[1.2,1,0],[-1.2,-1,0],[1.2,-1,0]],
+    edges: [[0,1],[0,2],[0,3],[0,4]],
+  },
+  event_driven: {
+    nodes: [[-1,-1,0],[0,-1,0],[1,-1,0],[-1,0,0],[0,0,0],[1,0,0]],
+    edges: [[0,1],[1,2],[3,4],[4,5]],
   },
   hub_spoke: {
     nodes: [[0,0,0],[-1.2,1,0],[1.2,1,0],[-1.2,-1,0],[1.2,-1,0]],
@@ -23,7 +34,8 @@ const TEMPLATE_GRAPHS: Record<TemplateType, { nodes: [number,number,number][]; e
 }
 
 function PreviewScene({ type }: { type: TemplateType }) {
-  const { nodes, edges } = TEMPLATE_GRAPHS[type]
+  const graph = TEMPLATE_GRAPHS[type] || TEMPLATE_GRAPHS['linear_pipeline']!
+  const { nodes, edges } = graph
   return (
     <>
       {nodes.map((pos, i) => (
@@ -46,11 +58,15 @@ function PreviewScene({ type }: { type: TemplateType }) {
   )
 }
 
-const LABELS: Record<TemplateType, string> = {
+const LABELS: Partial<Record<TemplateType, string>> = {
   linear_pipeline: 'Linear Pipeline',
+  branching_decision: 'Branching Decision',
+  microservices_mesh: 'Microservices Mesh',
+  event_driven: 'Event-Driven Architecture',
   hub_spoke: 'Hub & Spoke',
   warehouse_grid: 'Warehouse Grid',
   branching: 'Branching Flow',
+  custom: 'Custom Architecture',
 }
 
 export default function TemplatePreview({
@@ -72,7 +88,12 @@ export default function TemplatePreview({
       }`}
     >
       <div className="h-28 bg-blueprint-ink">
-        <Canvas camera={{ position: [0, 0, 4], fov: 50 }} gl={{ alpha: true }}>
+        <Canvas
+          frameloop="demand"
+          dpr={[1, 1.5]}
+          camera={{ position: [0, 0, 4], fov: 50 }}
+          gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
+        >
           <PreviewScene type={type} />
         </Canvas>
       </div>

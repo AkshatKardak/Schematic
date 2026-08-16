@@ -1,995 +1,269 @@
-/**
- * EngineHUD.tsx  v3 — Sazabi-style story walkthrough & full-app spatial cursor
- * ─────────────────────────────────────────────────────────────
- * After the schematic hero assembles, the HUD drives a series of
- * "live UI simulation" chapters. Each chapter pins a mock product
- * interface (rendered purely in HTML/CSS, zero R3F) that shows the
- * REAL workflow of Schematic — just like Sazabi shows AR/VR cockpit
- * UI to tell its story. The 3D canvas stays running underneath;
- * the story panels sit on top as positioned overlays with liquid 3D tilt.
- *
- * CHAPTER MAP (scroll 0 → 1)
- * ──────────────────────────
- *  0.00 – 0.08   enter-engine       (blank — canvas assembles)
- *  0.08 – 0.16   atmosphere         (coord readout + ambient)
- *  0.16 – 0.28   assembles          ("A system is not a screenshot")
- *  0.28 – 0.38   story-describe     [STORY 1] Live UI: describe your flow
- *  0.38 – 0.48   story-generate     [STORY 2] Live UI: scene generating
- *  0.48 – 0.58   story-publish      [STORY 3] Live UI: publish + share
- *  0.58 – 0.68   story-viewer       [STORY 4] Live UI: viewer embed preview
- *  0.68 – 0.78   product-templates  [STORY 5] Live UI: Product Templates & Examples Showcase
- *  0.78 – 0.88   presentation       ("Your customer experiences this")
- *  0.88 – 1.00   pricing            (full-screen pricing overlay)
- */
-
-import { useEffect, useState } from 'react'
+import { useMemo, useRef, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { scrollAtom } from './SchematicEngine'
-import { useSpatialPointer } from '../lib/useSpatialPointer'
+import { STORY_STEPS, type StoryStep, type StoryVisual } from '../lib/story'
+import { engineProgress, subscribeToEngineProgress, setEngineProgress } from '../lib/engineProgress'
 
-// ── scroll hook ────────────────────────────────────────────────
-function useScrollProgress() {
-  const [p, setP] = useState(0)
+interface StoryRange {
+  start: number
+  end: number
+  step: StoryStep
+}
+
+const STORY_RANGES: readonly StoryRange[] = STORY_STEPS.map((step, index) => ({
+  start: index / STORY_STEPS.length,
+  end: (index + 1) / STORY_STEPS.length,
+  step,
+}))
+
+function getStoryRange(progress: number): StoryRange {
+  return STORY_RANGES.find(({ start, end }) => progress >= start && progress < end) ?? STORY_RANGES[STORY_RANGES.length - 1]
+}
+
+/** Keeps React in sync with scroll updates */
+function useEngineProgress(): number {
+  const [progress, setProgress] = useState(engineProgress.progress)
+  const lastPercentRef = useRef(Math.round(engineProgress.progress * 100))
+
+  useEffect(() => subscribeToEngineProgress((nextProgress) => {
+    const percent = Math.round(nextProgress * 100)
+    if (percent === lastPercentRef.current) return
+    lastPercentRef.current = percent
+    setProgress(nextProgress)
+  }), [])
+
+  return progress
+}
+
+function useLandingNarrativeVisible(): boolean {
+  const [visible, setVisible] = useState(true)
+
   useEffect(() => {
-    let raf: number
-    const loop = () => {
-      setP(scrollAtom.progress)
-      raf = requestAnimationFrame(loop)
+    const checkVisibility = () => {
+      const spacer = document.getElementById('engine-scroll-spacer')
+      if (!spacer) return
+      const rect = spacer.getBoundingClientRect()
+      // Visible as long as any part of the spacer is in viewport
+      const isVisible = rect.bottom > 0 && rect.top < window.innerHeight
+      setVisible(isVisible)
     }
-    raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+
+    window.addEventListener('scroll', checkVisibility, { passive: true })
+    window.addEventListener('resize', checkVisibility, { passive: true })
+    checkVisibility()
+    return () => {
+      window.removeEventListener('scroll', checkVisibility)
+      window.removeEventListener('resize', checkVisibility)
+    }
   }, [])
-  return p
+
+  return visible
 }
 
-// ── chapter map ────────────────────────────────────────────────
-const CHAPTERS = [
-  { start: 0.00, end: 0.08, id: 'enter-engine'      },
-  { start: 0.08, end: 0.16, id: 'atmosphere'        },
-  { start: 0.16, end: 0.28, id: 'assembles'         },
-  { start: 0.28, end: 0.38, id: 'story-describe'    },
-  { start: 0.38, end: 0.48, id: 'story-generate'    },
-  { start: 0.48, end: 0.58, id: 'story-publish'     },
-  { start: 0.58, end: 0.68, id: 'story-viewer'      },
-  { start: 0.68, end: 0.78, id: 'product-templates' },
-  { start: 0.78, end: 0.88, id: 'presentation'      },
-  { start: 0.88, end: 1.00, id: 'pricing'           },
-]
+function StoryDiagram({ visual }: { visual: StoryVisual }) {
+  const lines = {
+    problem: ['M16 54H56', 'M72 38L108 70', 'M72 70L108 38'],
+    input: ['M16 54H60L84 30H136'],
+    build: ['M18 60H48L76 32L104 60L132 32'],
+    validate: ['M16 54H52L72 34L98 60L136 30'],
+    version: ['M16 64H48L76 42L104 64L136 42'],
+    present: ['M16 58H56L84 36H136'],
+  } as const
+  const nodes = visual === 'problem' ? [[16, 54], [72, 38], [72, 70], [128, 54]] : [[16, 54], [56, 54], [84, 36], [136, 36]]
 
-function currentChapter(p: number) {
-  return CHAPTERS.find(c => p >= c.start && p < c.end) ?? CHAPTERS[CHAPTERS.length - 1]
-}
-
-// ── coordinate readout ────────────────────────────────────────
-function CoordReadout({ progress, pointer }: { progress: number; pointer: any }) {
-  const x = (-18 + progress * 36 + pointer.x * 4).toFixed(2)
-  const y = (4   - progress * 58 + pointer.y * 4).toFixed(2)
-  const z = (30  - progress * 120).toFixed(2)
   return (
-    <div style={{
-      fontFamily:    "'JetBrains Mono', monospace",
-      fontSize:      '0.65rem',
-      letterSpacing: '0.12em',
-      color:         'rgba(78,203,255,0.75)',
-      lineHeight:    1.8,
-      pointerEvents: 'none',
-      userSelect:    'none',
-    }}>
-      <div>X {x}</div>
-      <div>Y {y}</div>
-      <div>Z {z}</div>
-      <div style={{ fontSize: '0.55rem', opacity: 0.6, marginTop: 4 }}>
-        PITCH {pointer.rotateX.toFixed(1)}° · YAW {pointer.rotateY.toFixed(1)}°
-      </div>
+    <div className="grid min-h-24 place-items-center rounded border border-chalk-line/10 bg-blueprint-ink/60 p-2" aria-hidden="true">
+      <svg viewBox="0 0 152 108" className="h-auto w-full max-w-28" fill="none">
+        {lines[visual]?.map((path) => <path key={path} d={path} stroke="rgba(166,124,61,0.85)" strokeWidth="2" />)}
+        {nodes.map(([x, y], index) => <circle key={`${x}-${y}`} cx={x} cy={y} r="5" fill="#060e18" stroke={index === 2 ? '#4cb8c4' : '#c9d6e3'} strokeWidth="2" />)}
+      </svg>
     </div>
   )
 }
 
-// ── packet ticker ─────────────────────────────────────────────
-function PacketTicker({ active }: { active: boolean }) {
-  const [idx, setIdx] = useState(0)
-  const packets = [
-    'PKT-A3F7  200OK  1.2ms',
-    'PKT-B90C  200OK  0.8ms',
-    'PKT-C14D  200OK  2.1ms',
-    'PKT-D552  200OK  0.6ms',
-  ]
-  useEffect(() => {
-    if (!active) return
-    const id = setInterval(() => setIdx(i => (i + 1) % packets.length), 900)
-    return () => clearInterval(id)
-  }, [active])
-  return (
-    <div style={{
-      fontFamily:    "'JetBrains Mono', monospace",
-      fontSize:      '0.6rem',
-      letterSpacing: '0.1em',
-      color:         'rgba(78,203,255,0.6)',
-      opacity:       active ? 1 : 0,
-      transition:    'opacity 600ms',
-    }}>
-      {packets[idx]}
-    </div>
-  )
-}
+export default function EngineHUD() {
+  const navigate = useNavigate()
+  const progress = useEngineProgress()
+  const narrativeVisible = useLandingNarrativeVisible()
+  const activeRange = useMemo(() => getStoryRange(progress), [progress])
+  const activeIndex = STORY_RANGES.findIndex((range) => range.step.id === activeRange.step.id)
 
-// ── world label ───────────────────────────────────────────────
-const WORLD_LABELS = ['WAREHOUSE', 'MANUFACTURING', 'CLOUD INFRA', 'ENERGY GRID', 'CYBERSECURITY']
-function WorldLabel({ progress }: { progress: number }) {
-  const within = progress > 0.78 && progress < 0.88
-  const idx    = Math.floor(((progress - 0.78) / 0.10) * WORLD_LABELS.length)
-  const label  = WORLD_LABELS[Math.min(idx, WORLD_LABELS.length - 1)]
-  return (
-    <div style={{
-      position:      'absolute',
-      bottom:        '14vh',
-      left:          '50%',
-      transform:     'translateX(-50%)',
-      fontFamily:    "'JetBrains Mono', monospace",
-      fontSize:      '0.7rem',
-      letterSpacing: '0.38em',
-      color:         'rgba(201,214,227,0.6)',
-      textTransform: 'uppercase',
-      opacity:       within ? 1 : 0,
-      transition:    'opacity 400ms',
-      pointerEvents: 'none',
-    }}>
-      {label}
-    </div>
-  )
-}
+  const isHeroState = progress < 0.04
+  const isLast = activeIndex === STORY_RANGES.length - 1
 
-// ════════════════════════════════════════════════════════════════
-// STORY PANELS — live UI simulation (the Sazabi-style chapters)
-// ════════════════════════════════════════════════════════════════
+  const scrollToStep = (index: number) => {
+    const spacer = document.getElementById('engine-scroll-spacer')
+    if (!spacer) return
+    const spacerHeight = spacer.offsetHeight
+    const targetScroll = (index / STORY_STEPS.length) * spacerHeight + 80
+    window.scrollTo({ top: targetScroll, behavior: 'smooth' })
+  }
 
-// ── shared panel wrapper ──────────────────────────────────────
-function StoryPanel({
-  visible,
-  chapterNum,
-  label,
-  children,
-  pointer,
-}: {
-  visible:    boolean
-  chapterNum: string
-  label:      string
-  children:   React.ReactNode
-  pointer:    any
-}) {
-  return (
-    <div style={{
-      position:      'absolute',
-      inset:         0,
-      display:       'flex',
-      alignItems:    'center',
-      justifyContent:'center',
-      padding:       '2rem',
-      opacity:       visible ? 1 : 0,
-      transform:     visible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(24px)',
-      transition:    'opacity 700ms cubic-bezier(0.16,1,0.3,1), transform 700ms cubic-bezier(0.16,1,0.3,1)',
-      pointerEvents: visible ? 'auto' : 'none',
-      zIndex:        20,
-    }}>
-      <div style={{
-        width:        'min(92vw, 760px)',
-        background:   'rgba(6, 14, 24, 0.88)',
-        border:       '1px solid rgba(78, 203, 255, 0.25)',
-        borderRadius: 12,
-        boxShadow:    '0 24px 80px rgba(0,0,0,0.6), 0 0 1px rgba(78,203,255,0.4)',
-        backdropFilter:'blur(16px)',
-        overflow:     'hidden',
-        display:      'flex',
-        flexDirection:'column',
-        // Liquid spatial 3D cursor tilt across all sections
-        transform:    `perspective(1000px) rotateX(${pointer.rotateX * 0.25}deg) rotateY(${pointer.rotateY * 0.25}deg) translate3d(${pointer.px * 0.15}px, ${pointer.py * 0.15}px, 0)`,
-        transition:   'transform 140ms cubic-bezier(0.16,1,0.3,1)',
-      }}>
-        {/* Panel chrome header */}
-        <div style={{
-          display:        'flex',
-          alignItems:     'center',
-          justifyContent: 'between',
-          padding:        '0.75rem 1.25rem',
-          borderBottom:   '1px solid rgba(78, 203, 255, 0.15)',
-          background:     'rgba(14, 34, 56, 0.6)',
-        }}>
-          <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#B55239' }} />
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#A67C3D' }} />
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#6E8B5C' }} />
-          </div>
-          <div style={{
-            fontFamily:    "'JetBrains Mono', monospace",
-            fontSize:      '0.6rem',
-            letterSpacing: '0.22em',
-            color:         '#4CB8C4',
-            textTransform: 'uppercase',
-            flex:          1,
-            textAlign:     'center',
-          }}>
-            {chapterNum} // {label}
-          </div>
-          <div style={{
-            fontFamily:    "'JetBrains Mono', monospace",
-            fontSize:      '0.55rem',
-            color:         'rgba(201,214,227,0.4)',
-          }}>
-            3D LIVE SIM
-          </div>
-        </div>
+  const scrollNext = () => {
+    if (activeIndex < STORY_STEPS.length - 1) {
+      scrollToStep(activeIndex + 1)
+    } else {
+      const productSection = document.getElementById('product')
+      if (productSection) {
+        productSection.scrollIntoView({ behavior: 'smooth' })
+      }
+    }
+  }
 
-        {/* Panel body */}
-        <div style={{ padding: '1.75rem', position: 'relative' }}>
-          {children}
-        </div>
-      </div>
-    </div>
-  )
-}
+  const scrollPrev = () => {
+    if (activeIndex > 0) {
+      scrollToStep(activeIndex - 1)
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }
 
-// ── Story 1: Describe Flow ─────────────────────────────────────
-function StoryDescribe({ visible, pointer }: { visible: boolean; pointer: any }) {
-  const [text, setText] = useState('')
-  const sample = `## Order Processing Flow
-1. Customer Checkout
-   Payment authorization & inventory check
-2. Warehouse Packing
-   Zone A robotics picking & QA scan
-3. Carrier Dispatch
-   Last-mile carrier handoff & tracking update`
-
-  useEffect(() => {
-    if (!visible) { setText(''); return }
-    let i = 0
-    const id = setInterval(() => {
-      setText(sample.slice(0, i))
-      i += 3
-      if (i > sample.length) clearInterval(id)
-    }, 20)
-    return () => clearInterval(id)
-  }, [visible])
+  if (!narrativeVisible) return null
 
   return (
-    <StoryPanel visible={visible} chapterNum="CHAPTER 01" label="DESCRIBE PROCESS" pointer={pointer}>
-      <p style={{
-        fontFamily:    "'JetBrains Mono', monospace",
-        fontSize:      '0.65rem',
-        letterSpacing: '0.15em',
-        color:         '#A67C3D',
-        marginBottom:  '0.5rem',
-        textTransform: 'uppercase',
-      }}>TEXT-TO-SCHEMATIC PARSER</p>
-      <h3 style={{
-        fontFamily:    "'Space Grotesk', system-ui, sans-serif",
-        fontSize:      '1.3rem',
-        fontWeight:    700,
-        color:         '#F4F2EC',
-        marginBottom:  '1rem',
-      }}>Paste markdown. Get a 3D pipeline.</h3>
-
-      <div style={{
-        background:   'rgba(9, 21, 37, 0.9)',
-        border:       '1px solid rgba(48, 70, 92, 0.6)',
-        borderRadius: 6,
-        padding:      '1rem',
-        fontFamily:   "'JetBrains Mono', monospace",
-        fontSize:     '0.7rem',
-        color:        '#4CB8C4',
-        whiteSpace:   'pre-wrap',
-        minHeight:    130,
-        lineHeight:   1.6,
-      }}>
-        {text}
-        <span style={{ animation: 'blink 1s infinite' }}>|</span>
-      </div>
-    </StoryPanel>
-  )
-}
-
-// ── Story 2: Generate Scene ────────────────────────────────────
-function StoryGenerate({ visible, pointer }: { visible: boolean; pointer: any }) {
-  return (
-    <StoryPanel visible={visible} chapterNum="CHAPTER 02" label="3D COMPILER" pointer={pointer}>
-      <p style={{
-        fontFamily:    "'JetBrains Mono', monospace",
-        fontSize:      '0.65rem',
-        letterSpacing: '0.15em',
-        color:         '#6E8B5C',
-        marginBottom:  '0.5rem',
-        textTransform: 'uppercase',
-      }}>REALTIME TOPOLOGY SOLVER</p>
-      <h3 style={{
-        fontFamily:    "'Space Grotesk', system-ui, sans-serif",
-        fontSize:      '1.3rem',
-        fontWeight:    700,
-        color:         '#F4F2EC',
-        marginBottom:  '1rem',
-      }}>Instant 3D spatial layout & vector nodes.</h3>
-
-      <div style={{
-        display:        'grid',
-        gridTemplateColumns: 'repeat(3, 1fr)',
-        gap:            '0.75rem',
-        marginTop:      '1rem',
-      }}>
-        {[
-          { title: 'STAGE 01', name: 'Checkout', status: 'RESOLVED', col: '#4CB8C4' },
-          { title: 'STAGE 02', name: 'Packing',  status: 'SOLVED',   col: '#A67C3D' },
-          { title: 'STAGE 03', name: 'Dispatch', status: 'ROUTED',   col: '#6E8B5C' },
-        ].map(s => (
-          <div key={s.title} style={{
-            background:   'rgba(9, 21, 37, 0.8)',
-            border:       `1px solid ${s.col}`,
-            borderRadius: 6,
-            padding:      '0.75rem',
-            textAlign:    'left',
-          }}>
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.55rem', color: s.col }}>{s.title}</span>
-            <h4 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.9rem', color: '#F4F2EC', margin: '4px 0' }}>{s.name}</h4>
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.55rem', color: 'rgba(201,214,227,0.5)' }}>// {s.status}</span>
-          </div>
-        ))}
-      </div>
-    </StoryPanel>
-  )
-}
-
-// ── Story 3: Publish & Share ───────────────────────────────────
-function StoryPublish({ visible, pointer }: { visible: boolean; pointer: any }) {
-  const [copied, setCopied] = useState(false)
-  return (
-    <StoryPanel visible={visible} chapterNum="CHAPTER 03" label="ONE-CLICK PUBLISH" pointer={pointer}>
-      <p style={{
-        fontFamily:    "'JetBrains Mono', monospace",
-        fontSize:      '0.65rem',
-        letterSpacing: '0.15em',
-        color:         '#4CB8C4',
-        marginBottom:  '0.5rem',
-        textTransform: 'uppercase',
-      }}>EMBED & PUBLIC LINK GENERATOR</p>
-      <h3 style={{
-        fontFamily:    "'Space Grotesk', system-ui, sans-serif",
-        fontSize:      '1.3rem',
-        fontWeight:    700,
-        color:         '#F4F2EC',
-        marginBottom:  '1rem',
-      }}>Embed on product sites or pitch decks.</h3>
-
-      <div style={{
-        background:   'rgba(9, 21, 37, 0.9)',
-        border:       '1px solid rgba(48, 70, 92, 0.6)',
-        borderRadius: 6,
-        padding:      '0.75rem 1rem',
-        display:      'flex',
-        alignItems:   'center',
-        justifyContent:'space-between',
-      }}>
-        <code style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.7rem', color: '#C9D6E3' }}>
-          https://schematic.build/p/order-fulfillment-3d
-        </code>
-        <button
-          onClick={() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }}
-          style={{
-            background:    copied ? '#6E8B5C' : '#A67C3D',
-            border:        'none',
-            borderRadius:  4,
-            padding:       '0.35rem 0.75rem',
-            fontFamily:    "'JetBrains Mono', monospace",
-            fontSize:      '0.6rem',
-            color:         '#060E18',
-            fontWeight:    700,
-          }}
-        >
-          {copied ? 'COPIED ✓' : 'COPY LINK'}
-        </button>
-      </div>
-    </StoryPanel>
-  )
-}
-
-// ── Story 4: Viewer Embed Preview ──────────────────────────────
-function StoryViewer({ visible, pointer }: { visible: boolean; pointer: any }) {
-  return (
-    <StoryPanel visible={visible} chapterNum="CHAPTER 04" label="INTERACTIVE VIEWER" pointer={pointer}>
-      <p style={{
-        fontFamily:    "'JetBrains Mono', monospace",
-        fontSize:      '0.65rem',
-        letterSpacing: '0.15em',
-        color:         '#A67C3D',
-        marginBottom:  '0.5rem',
-        textTransform: 'uppercase',
-      }}>DETERMINISTIC SCROLL PLAYBACK</p>
-      <h3 style={{
-        fontFamily:    "'Space Grotesk', system-ui, sans-serif",
-        fontSize:      '1.3rem',
-        fontWeight:    700,
-        color:         '#F4F2EC',
-        marginBottom:  '1rem',
-      }}>Scroll-driven 3D camera & brass packet motion.</h3>
-
-      <div style={{
-        background:   'rgba(9, 21, 37, 0.9)',
-        border:       '1px dashed rgba(166, 124, 61, 0.5)',
-        borderRadius: 6,
-        padding:      '1rem',
-        textAlign:    'center',
-      }}>
-        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.65rem', color: '#4CB8C4' }}>
-          [EMBEDDED IFRAME PREVIEW: 100% RESPONSIVE]
-        </span>
-      </div>
-    </StoryPanel>
-  )
-}
-
-// ════════════════════════════════════════════════════════════════
-// STORY 5: PRODUCT TOPOLOGY TEMPLATES & EXAMPLES SHOWCASE
-// ════════════════════════════════════════════════════════════════
-function ProductTemplatesSection({ visible, pointer, navigate }: { visible: boolean; pointer: any; navigate: any }) {
-  const [selectedCat, setSelectedCat] = useState('ALL')
-  const [simulatingIndex, setSimulatingIndex] = useState<number | null>(0)
-
-  const topologies = [
-    {
-      id: 'linear_pipeline',
-      cat: 'DATA & PIPELINES',
-      name: 'Linear Pipeline',
-      desc: 'Sequential stage progression. Data payload enters, transforms, and surfaces value.',
-      stages: ['Kafka Stream', 'Flink Window', 'Snowflake Storage', 'Grafana Surface'],
-      color: '#4CB8C4',
-      badge: 'SEQUENTIAL',
-    },
-    {
-      id: 'hub_spoke',
-      cat: 'LOGISTICS & GRID',
-      name: 'Hub & Spoke Network',
-      desc: 'Central orchestration hub radiating communication outward to worker nodes.',
-      stages: ['ESP32 Fleet', 'MQTT Broker', 'Live Telemetry', 'Database Store'],
-      color: '#A67C3D',
-      badge: 'ORCHESTRATION',
-    },
-    {
-      id: 'warehouse_grid',
-      cat: 'LOGISTICS & GRID',
-      name: 'Warehouse Spatial Grid',
-      desc: 'Physical spatial movement across a mapped floor layout — zone to zone.',
-      stages: ['Zone A Access', 'AGV Pick', 'QA Inspection', 'Dispatch Bay'],
-      color: '#6E8B5C',
-      badge: 'SPATIAL GRID',
-    },
-    {
-      id: 'branching',
-      cat: 'SECURITY & BRANCHING',
-      name: 'Branching Flow',
-      desc: 'Conditional evaluation branches execution path based on risk criteria.',
-      stages: ['User Prompt', 'Moderation Gate', 'GPU Cluster', 'Sanitized Response'],
-      color: '#C9D6E3',
-      badge: 'CONDITIONAL',
-    },
-  ]
-
-  const filtered = selectedCat === 'ALL'
-    ? topologies
-    : topologies.filter(t => t.cat === selectedCat)
-
-  return (
-    <div style={{
-      position:      'absolute',
-      inset:         0,
-      display:       'flex',
-      alignItems:    'center',
-      justifyContent:'center',
-      padding:       '1.5rem',
-      opacity:       visible ? 1 : 0,
-      transform:     visible ? 'scale(1) translateY(0)' : 'scale(0.96) translateY(24px)',
-      transition:    'opacity 800ms cubic-bezier(0.16,1,0.3,1), transform 800ms cubic-bezier(0.16,1,0.3,1)',
-      pointerEvents: visible ? 'auto' : 'none',
-      zIndex:        30,
-    }}>
-      <div style={{
-        width:         'min(94vw, 980px)',
-        maxHeight:     '85vh',
-        background:    'rgba(6, 14, 24, 0.94)',
-        border:        '1px solid rgba(166, 124, 61, 0.45)',
-        borderRadius:  14,
-        boxShadow:     '0 24px 90px rgba(0,0,0,0.85), 0 0 2px rgba(166,124,61,0.4)',
-        backdropFilter:'blur(20px)',
-        overflowY:     'auto',
-        padding:       '2rem',
-        // 3D Spatial Mouse Tilt
-        transform:     `perspective(1000px) rotateX(${pointer.rotateX * 0.2}deg) rotateY(${pointer.rotateY * 0.2}deg) translate3d(${pointer.px * 0.1}px, ${pointer.py * 0.1}px, 0)`,
-        transition:    'transform 140ms cubic-bezier(0.16,1,0.3,1)',
-      }}>
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '1rem' }}>
-          <div>
-            <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.6rem', color: '#A67C3D', letterSpacing: '0.2em', textTransform: 'uppercase' }}>
-              CHAPTER 05 // PRODUCT TOPOLOGIES & EXAMPLES SHOWCASE
+    <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-6 md:p-10 select-none">
+      {/* ─── Top Header HUD Status ─── */}
+      <div className="flex items-center justify-between pointer-events-auto pt-14 md:pt-16">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/80 px-3 py-1.5 backdrop-blur-md">
+            <span className="h-2 w-2 rounded-full bg-signal-cyan animate-pulse" />
+            <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
+              3D SPATIAL STORYLINE
             </span>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(1.3rem, 2.5vw, 1.8rem)', fontWeight: 800, color: '#F4F2EC', margin: '4px 0 0 0' }}>
-              Parametric 3D Topologies & Real-World Flow Examples.
-            </h2>
+            <span className="font-mono text-[10px] text-chalk-line/40">·</span>
+            <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/70">
+              STEP {String(activeIndex + 1).padStart(2, '0')} OF {String(STORY_STEPS.length).padStart(2, '0')}
+            </span>
           </div>
-          <button
-            onClick={() => navigate('/templates')}
-            style={{
-              background:    '#A67C3D',
-              border:        'none',
-              borderRadius:  4,
-              padding:       '0.5rem 1.25rem',
-              fontFamily:    "'JetBrains Mono', monospace",
-              fontSize:      '0.62rem',
-              color:         '#060E18',
-              fontWeight:    700,
-              letterSpacing: '0.15em',
-              textTransform: 'uppercase',
-              cursor:        'pointer',
-            }}
-          >
-            Full Gallery →
-          </button>
         </div>
 
-        {/* Category Filter Tabs */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
-          {['ALL', 'DATA & PIPELINES', 'LOGISTICS & GRID', 'SECURITY & BRANCHING'].map(cat => (
+        {/* Story Stepper Tabs */}
+        <div className="hidden lg:flex items-center gap-1.5 rounded border border-chalk-line/15 bg-blueprint-ink/80 p-1 backdrop-blur-md">
+          {STORY_STEPS.map((s, idx) => (
             <button
-              key={cat}
-              onClick={() => setSelectedCat(cat)}
-              style={{
-                background:    selectedCat === cat ? '#A67C3D' : 'rgba(14,34,56,0.6)',
-                border:        `1px solid ${selectedCat === cat ? '#A67C3D' : 'rgba(48,70,92,0.6)'}`,
-                color:         selectedCat === cat ? '#060E18' : '#C9D6E3',
-                fontFamily:    "'JetBrains Mono', monospace",
-                fontSize:      '0.58rem',
-                padding:       '0.35rem 0.85rem',
-                borderRadius:  4,
-                fontWeight:    selectedCat === cat ? 700 : 500,
-                cursor:        'pointer',
-                letterSpacing: '0.12em',
-                transition:    'all 200ms',
-              }}
+              key={s.id}
+              onClick={() => scrollToStep(idx)}
+              className={`rounded px-3 py-1 font-mono text-[10px] uppercase tracking-widest transition-all ${
+                activeIndex === idx
+                  ? 'bg-brass text-blueprint-ink font-bold shadow-md'
+                  : 'text-chalk-line/60 hover:text-chalk-line hover:bg-chalk-line/5'
+              }`}
             >
-              {cat}
+              0{idx + 1} {s.id}
             </button>
           ))}
         </div>
+      </div>
 
-        {/* Grid of Topologies */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
-          {filtered.map((t, idx) => {
-            const isSimulating = simulatingIndex === idx
-            return (
-              <div
-                key={t.id}
-                style={{
-                  background:   'rgba(9, 21, 37, 0.85)',
-                  border:       `1px solid ${isSimulating ? t.color : 'rgba(48,70,92,0.6)'}`,
-                  borderRadius: 8,
-                  padding:      '1.25rem',
-                  display:      'flex',
-                  flexDirection:'column',
-                  justifyContent:'space-between',
-                  transition:   'all 300ms',
-                }}
+      {/* ─── Center Display: Hero Headline (at start) OR Story Card (during scroll) ─── */}
+      <div className="my-auto flex items-center justify-center pointer-events-auto">
+        {isHeroState ? (
+          /* Hero Intro State */
+          <div className="max-w-3xl text-center space-y-6 animate-fade-in">
+            <div className="inline-flex items-center gap-2 rounded border border-brass/30 bg-brass/10 px-3 py-1 font-mono text-[11px] uppercase tracking-widest text-brass font-semibold backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-brass animate-ping" />
+              <span>INTERACTIVE SYSTEM NARRATIVES</span>
+            </div>
+
+            <h1 className="font-heading text-4xl sm:text-6xl md:text-7xl font-bold uppercase tracking-tight text-chalk-line leading-[1.04]">
+              Turn complex systems into <span className="text-brass">3D stories</span> people scroll through.
+            </h1>
+
+            <p className="font-body text-base sm:text-lg text-chalk-line/80 max-w-2xl mx-auto leading-relaxed">
+              Explain product architecture, data pipelines, and workflow topologies through deterministic, scroll-driven 3D scenes.
+            </p>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+              <button
+                type="button"
+                onClick={() => navigate('/register')}
+                className="w-full sm:w-auto btn-brass text-xs py-3.5 px-8 shadow-xl"
               >
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                    <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '0.55rem', color: t.color, fontWeight: 700 }}>{t.badge}</span>
-                    <button
-                      onClick={() => setSimulatingIndex(isSimulating ? null : idx)}
-                      style={{
-                        background:   'transparent',
-                        border:       'none',
-                        fontFamily:   "'JetBrains Mono', monospace",
-                        fontSize:     '0.55rem',
-                        color:        t.color,
-                        cursor:       'pointer',
-                        textDecoration:'underline',
-                      }}
-                    >
-                      {isSimulating ? '[STOP]' : '[RUN FLOW]'}
-                    </button>
-                  </div>
+                Start Building Free →
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToStep(0)}
+                className="w-full sm:w-auto rounded border border-chalk-line/25 bg-blueprint-ink/80 px-6 py-3.5 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-brass hover:text-brass transition-all backdrop-blur-md"
+              >
+                Explore Storyline ↓
+              </button>
+            </div>
+          </div>
+        ) : (
+          /* Active Story Step Card */
+          <article className="w-full max-w-2xl rounded border border-chalk-line/20 bg-blueprint-ink/90 p-6 md:p-8 backdrop-blur-xl shadow-2xl animate-fade-in transition-all duration-300">
+            <div className="flex items-center justify-between border-b border-chalk-line/15 pb-3 mb-5">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-brass" />
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-brass font-bold">
+                  {activeRange.step.eyebrow}
+                </p>
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-widest text-signal-cyan rounded border border-signal-cyan/20 bg-signal-cyan/5 px-2.5 py-0.5 font-semibold">
+                {activeRange.step.metric ?? 'SYSTEM FLOW'}
+              </span>
+            </div>
 
-                  <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.1rem', fontWeight: 700, color: '#F4F2EC', marginBottom: '0.35rem' }}>
-                    {t.name}
-                  </h3>
-                  <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', color: 'rgba(201,214,227,0.7)', lineHeight: 1.5, marginBottom: '1rem' }}>
-                    {t.desc}
-                  </p>
+            <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-6 items-center">
+              <div>
+                <h2 className="font-heading text-2xl md:text-3xl font-bold uppercase tracking-tight text-chalk-line leading-tight">
+                  {activeRange.step.title}
+                </h2>
+                <p className="mt-3 font-body text-sm leading-relaxed text-chalk-line/75">
+                  {activeRange.step.description}
+                </p>
+              </div>
+              <StoryDiagram visual={activeRange.step.visual} />
+            </div>
 
-                  {/* Stage Sequence Inspector */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', marginBottom: '1.25rem' }}>
-                    {t.stages.map((st, i) => (
-                      <div
-                        key={st}
-                        style={{
-                          display:       'flex',
-                          alignItems:    'center',
-                          justifyContent:'space-between',
-                          background:    isSimulating ? `${t.color}15` : 'rgba(14,34,56,0.6)',
-                          border:        `1px solid ${isSimulating ? t.color : 'rgba(48,70,92,0.4)'}`,
-                          borderRadius:  4,
-                          padding:       '0.3rem 0.6rem',
-                          fontFamily:    "'JetBrains Mono', monospace",
-                          fontSize:      '0.6rem',
-                          color:         isSimulating ? t.color : '#C9D6E3',
-                        }}
-                      >
-                        <span>0{i + 1} // {st}</span>
-                        <span style={{ fontSize: '0.55rem', opacity: 0.6 }}>OK</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
+            <div className="mt-6 flex items-center justify-between border-t border-chalk-line/15 pt-4">
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={() => navigate(`/register?template=${t.id}`)}
-                  style={{
-                    width:        '100%',
-                    background:   'transparent',
-                    border:       `1px solid ${t.color}`,
-                    borderRadius: 4,
-                    padding:      '0.5rem',
-                    fontFamily:   "'JetBrains Mono', monospace",
-                    fontSize:     '0.6rem',
-                    color:        '#F4F2EC',
-                    fontWeight:   700,
-                    letterSpacing:'0.12em',
-                    textTransform:'uppercase',
-                    cursor:       'pointer',
-                    transition:   'all 200ms',
-                  }}
-                  onMouseEnter={e => { e.currentTarget.style.background = t.color; e.currentTarget.style.color = '#060E18' }}
-                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#F4F2EC' }}
+                  type="button"
+                  onClick={scrollPrev}
+                  className="rounded border border-chalk-line/20 bg-blueprint-ink px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-chalk-line hover:border-chalk-line/40 transition-colors"
                 >
-                  Instantiate Template →
+                  ← Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={scrollNext}
+                  className="rounded border border-brass/40 bg-brass/10 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-bold transition-all"
+                >
+                  {isLast ? 'View Product Specs ↓' : 'Next Step →'}
                 </button>
               </div>
-            )
-          })}
-        </div>
+
+              {isLast && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/register')}
+                  className="btn-brass text-xs py-2 px-4 shadow-md"
+                >
+                  Start Building Free →
+                </button>
+              )}
+            </div>
+          </article>
+        )}
       </div>
-    </div>
-  )
-}
 
-// ── PRICING OVERLAY ───────────────────────────────────────────
-function PricingOverlay({ progress, navigate, pointer }: { progress: number; navigate: any; pointer: any }) {
-  const visible = progress > 0.88
-  const plans = [
-    { name: 'BUILDER', price: '₹0', sub: 'FREE FOREVER', cta: 'GET STARTED', featured: false },
-    { name: 'PRO ARCHITECT', price: '₹1,999', sub: 'PER MONTH', cta: 'START 14-DAY TRIAL', featured: true },
-    { name: 'ENTERPRISE', price: 'CUSTOM', sub: 'CUSTOM SLA & DEPLOYMENT', cta: 'CONTACT ARCHITECTS', featured: false },
-  ]
+      {/* ─── Bottom Scroll Guidance Bar ─── */}
+      <div className="flex flex-col items-center gap-2 pointer-events-auto pb-2">
+        <div className="flex items-center gap-3 font-mono text-[10px] uppercase tracking-widest text-chalk-line/60">
+          <span className="inline-block animate-bounce text-brass">↓</span>
+          <span>{isHeroState ? 'SCROLL DOWN TO DIG INTO SYSTEM NARRATIVE' : 'SCROLL TO NAVIGATE 3D TOPOLOGY'}</span>
+          <span className="inline-block animate-bounce text-brass">↓</span>
+        </div>
 
-  return (
-    <div
-      style={{
-        position:      'absolute',
-        inset:         0,
-        display:       'flex',
-        flexDirection: 'column',
-        alignItems:    'center',
-        justifyContent:'center',
-        opacity:       visible ? 1 : 0,
-        transition:    'opacity 800ms',
-        pointerEvents: visible ? 'auto' : 'none',
-        zIndex:        30,
-        background:    visible
-          ? 'radial-gradient(ellipse at center, rgba(6,14,24,0.94) 0%, rgba(6,14,24,0.99) 100%)'
-          : 'transparent',
-      }}
-    >
-      <p style={{
-        fontFamily:    "'JetBrains Mono', monospace",
-        fontSize:      '0.6rem',
-        letterSpacing: '0.32em',
-        color:         '#A67C3D',
-        marginBottom:  '0.5rem',
-        textTransform: 'uppercase',
-      }}>SCHEMATIC // PRICING</p>
-
-      <h2 style={{
-        fontFamily:    "'Space Grotesk', system-ui, sans-serif",
-        fontWeight:    800,
-        fontSize:      'clamp(1.6rem, 3vw, 2.4rem)',
-        letterSpacing: '-0.03em',
-        color:         '#F4F2EC',
-        marginBottom:  '0.5rem',
-        textAlign:     'center',
-      }}>Start building your explainer.</h2>
-
-      <p style={{
-        fontFamily:    "'JetBrains Mono', monospace",
-        fontSize:      '0.58rem',
-        letterSpacing: '0.1em',
-        color:         'rgba(201,214,227,0.35)',
-        marginBottom:  '2.5rem',
-        textAlign:     'center',
-      }}>All prices in Indian Rupees · Cancel any time</p>
-
-      {/* Plan cards */}
-      <div style={{
-        display:        'flex',
-        gap:            '1.25rem',
-        flexWrap:       'wrap',
-        justifyContent: 'center',
-        maxWidth:       860,
-        width:          '92vw',
-        // 3D Spatial Mouse Tilt
-        transform:      `perspective(1000px) rotateX(${pointer.rotateX * 0.25}deg) rotateY(${pointer.rotateY * 0.25}deg) translate3d(${pointer.px * 0.15}px, ${pointer.py * 0.15}px, 0)`,
-        transition:     'transform 140ms cubic-bezier(0.16,1,0.3,1)',
-      }}>
-        {plans.map((plan, i) => (
+        {/* Global Progress Bar */}
+        <div className="h-1 w-48 md:w-72 rounded-full bg-chalk-line/15 overflow-hidden">
           <div
-            key={plan.name}
-            style={{
-              flex:          `0 0 ${plan.featured ? 220 : 200}px`,
-              border:        plan.featured
-                ? '1px solid rgba(166,124,61,0.55)'
-                : '1px solid rgba(30,107,140,0.3)',
-              padding:       '1.75rem 1.5rem',
-              textAlign:     'left',
-              opacity:       visible ? 1 : 0,
-              transform:     visible ? 'translateY(0)' : 'translateY(22px)',
-              transition:    `opacity 700ms ${i * 110}ms, transform 700ms ${i * 110}ms cubic-bezier(0.16,1,0.3,1)`,
-              background:    plan.featured
-                ? 'rgba(166,124,61,0.06)'
-                : 'rgba(13,38,64,0.35)',
-              position:      'relative',
-              borderRadius:  8,
-            }}
-          >
-            {plan.featured && (
-              <div style={{
-                position:      'absolute',
-                top:           -10,
-                left:          '50%',
-                transform:     'translateX(-50%)',
-                background:    '#A67C3D',
-                padding:       '2px 12px',
-                fontFamily:    "'JetBrains Mono', monospace",
-                fontSize:      '0.45rem',
-                letterSpacing: '0.2em',
-                color:         '#060E18',
-                fontWeight:    700,
-                whiteSpace:    'nowrap',
-              }}>MOST POPULAR</div>
-            )}
-
-            <p style={{
-              fontFamily:    "'JetBrains Mono', monospace",
-              fontSize:      '0.55rem',
-              letterSpacing: '0.28em',
-              color:         'rgba(201,214,227,0.45)',
-              marginBottom:  '0.75rem',
-              textTransform: 'uppercase',
-            }}>{plan.name}</p>
-
-            <h3 style={{
-              fontFamily:    "'Space Grotesk', system-ui, sans-serif",
-              fontSize:      '2.2rem',
-              fontWeight:    800,
-              color:         '#F4F2EC',
-              lineHeight:    1,
-              marginBottom:  '0.25rem',
-            }}>{plan.price}</h3>
-
-            <p style={{
-              fontFamily:    "'JetBrains Mono', monospace",
-              fontSize:      '0.5rem',
-              color:         'rgba(201,214,227,0.4)',
-              marginBottom:  '1.5rem',
-              letterSpacing: '0.12em',
-            }}>{plan.sub}</p>
-
-            <button
-              onClick={() => navigate('/register')}
-              style={{
-                width:         '100%',
-                padding:       '0.6rem',
-                background:    plan.featured ? '#A67C3D' : 'transparent',
-                border:        `1px solid ${plan.featured ? '#A67C3D' : 'rgba(30,107,140,0.4)'}`,
-                color:         plan.featured ? '#060E18' : '#C9D6E3',
-                fontFamily:    "'JetBrains Mono', monospace",
-                fontSize:      '0.6rem',
-                letterSpacing: '0.15em',
-                textTransform: 'uppercase',
-                fontWeight:    700,
-                cursor:        'pointer',
-                transition:    'filter 200ms',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.filter = 'brightness(1.2)')}
-              onMouseLeave={e => (e.currentTarget.style.filter = 'brightness(1)')}
-            >{plan.cta}</button>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ════════════════════════════════════════════════════════════════
-// MAIN HUD
-// ════════════════════════════════════════════════════════════════
-export default function EngineHUD() {
-  const progress = useScrollProgress()
-  const navigate = useNavigate()
-  const pointer = useSpatialPointer(1.0)
-  const ch = currentChapter(progress)
-
-  const SIMPLE_CONTENT: Record<string, {
-    headline?: string
-    sub?:      string
-    cta?:      { label: string; path: string }
-    coords?:   boolean
-  }> = {
-    'enter-engine': {},
-    'atmosphere':   { coords: true },
-    'assembles': {
-      headline: 'A SYSTEM\nIS NOT\nA SCREENSHOT.',
-      cta:      { label: 'BEGIN BUILDING', path: '/register' },
-      coords:   true,
-    },
-    'worlds': {
-      sub:    'TRAVERSING DOMAINS',
-      coords: true,
-    },
-    'presentation': {
-      headline: 'YOUR CUSTOMER\nEXPERIENCES THIS.',
-    },
-  }
-
-  const data       = SIMPLE_CONTENT[ch.id] ?? {}
-  const isSimple   = ch.id in SIMPLE_CONTENT
-  const showCoords = Boolean(data.coords)
-
-  return (
-    <div style={{
-      position: 'fixed',
-      inset:    0,
-      zIndex:   10,
-      pointerEvents: 'none',
-    }}>
-      {/* ── coord readout (top left) */}
-      <div style={{
-        position:   'absolute',
-        top:        '5rem',
-        left:       '2rem',
-        opacity:    showCoords ? 1 : 0,
-        transition: 'opacity 600ms',
-      }}>
-        <CoordReadout progress={progress} pointer={pointer} />
-      </div>
-
-      {/* ── system label (top right) */}
-      <div style={{
-        position:      'absolute',
-        top:           '5rem',
-        right:         '2rem',
-        fontFamily:    "'JetBrains Mono', monospace",
-        fontSize:      '0.6rem',
-        letterSpacing: '0.2em',
-        color:         'rgba(166,124,61,0.6)',
-        textAlign:     'right',
-        opacity:       progress > 0.05 && progress < 0.88 ? 1 : 0,
-        transition:    'opacity 600ms',
-      }}>
-        SCHEMATIC ENGINE v1.0<br />
-        <span style={{ color: 'rgba(78,203,255,0.45)' }}>SYS OK</span>
-      </div>
-
-      {/* ── chapter progress bar (left edge) */}
-      <div style={{
-        position:   'absolute',
-        left:       '1.2rem',
-        top:        '50%',
-        transform:  'translateY(-50%)',
-        height:     '30vh',
-        width:      1,
-        background: 'rgba(30,107,140,0.2)',
-        opacity:    progress > 0.05 && progress < 0.88 ? 1 : 0,
-        transition: 'opacity 600ms',
-      }}>
-        <div style={{
-          position:   'absolute',
-          top:        0, left: 0,
-          width:      '100%',
-          height:     `${progress * 100}%`,
-          background: '#1E6B8C',
-          transition: 'height 200ms',
-        }}/>
-      </div>
-
-      {/* ── world label */}
-      <WorldLabel progress={progress} />
-
-      {/* ── packet ticker (bottom right) */}
-      <div style={{ position: 'absolute', bottom: '4rem', right: '2rem', pointerEvents: 'none' }}>
-        <PacketTicker active={ch.id === 'story-generate'} />
-      </div>
-
-      {/* ── simple chapters: headline + sub + CTA */}
-      {isSimple && (
-        <div style={{
-          position:      'absolute',
-          inset:         0,
-          display:       'flex',
-          flexDirection: 'column',
-          alignItems:    'center',
-          justifyContent:'flex-start',
-          paddingTop:    '20vh',
-          gap:           '1.5rem',
-          pointerEvents: 'none',
-          // 3D Mouse Tilt
-          transform:     `perspective(1000px) rotateX(${pointer.rotateX * 0.3}deg) rotateY(${pointer.rotateY * 0.3}deg) translate3d(${pointer.px * 0.2}px, ${pointer.py * 0.2}px, 0)`,
-          transition:    'transform 140ms cubic-bezier(0.16,1,0.3,1)',
-        }}>
-          {data.headline && (
-            <h2 style={{
-              fontFamily:    "'Space Grotesk', system-ui, sans-serif",
-              fontWeight:    800,
-              fontSize:      'clamp(2.8rem, 7vw, 6rem)',
-              lineHeight:    0.94,
-              letterSpacing: '-0.04em',
-              color:         '#F4F2EC',
-              textTransform: 'uppercase',
-              textAlign:     'center',
-              maxWidth:      820,
-              textShadow:    '0 2px 40px rgba(6,14,24,0.98)',
-              whiteSpace:    'pre-line',
-              pointerEvents: 'none',
-            }}>{data.headline}</h2>
-          )}
-          {data.sub && (
-            <p style={{
-              fontFamily:    "'JetBrains Mono', monospace",
-              fontSize:      '0.7rem',
-              letterSpacing: '0.22em',
-              color:         'rgba(201,214,227,0.5)',
-              textTransform: 'uppercase',
-              pointerEvents: 'none',
-            }}>{data.sub}</p>
-          )}
-          {data.cta && (
-            <button
-              onClick={() => navigate(data.cta!.path)}
-              style={{
-                marginTop:     '0.5rem',
-                padding:       '0.75rem 2.5rem',
-                background:    '#A67C3D',
-                border:        'none',
-                color:         '#060E18',
-                fontFamily:    "'JetBrains Mono', monospace",
-                fontSize:      '0.72rem',
-                letterSpacing: '0.18em',
-                textTransform: 'uppercase',
-                fontWeight:    700,
-                cursor:        'pointer',
-                transition:    'filter 200ms',
-                pointerEvents: 'auto',
-              }}
-              onMouseEnter={e => (e.currentTarget.style.filter = 'brightness(1.18)')}
-              onMouseLeave={e => (e.currentTarget.style.filter = 'brightness(1)')}
-            >{data.cta.label}</button>
-          )}
+            className="h-full bg-gradient-to-r from-brass to-signal-cyan transition-all duration-150"
+            style={{ width: `${Math.max(5, progress * 100)}%` }}
+          />
         </div>
-      )}
-
-      {/* ── STORY PANELS — the Sazabi-style product walkthrough with 3D Spatial Tilt */}
-      <StoryDescribe visible={ch.id === 'story-describe'} pointer={pointer} />
-      <StoryGenerate visible={ch.id === 'story-generate'} pointer={pointer} />
-      <StoryPublish  visible={ch.id === 'story-publish'}  pointer={pointer} />
-      <StoryViewer   visible={ch.id === 'story-viewer'}   pointer={pointer} />
-
-      {/* ── DETAILED PRODUCT TOPOLOGY TEMPLATES & EXAMPLES SHOWCASE */}
-      <ProductTemplatesSection visible={ch.id === 'product-templates'} pointer={pointer} navigate={navigate} />
-
-      {/* ── PRICING OVERLAY */}
-      <PricingOverlay progress={progress} navigate={navigate} pointer={pointer} />
+      </div>
     </div>
   )
 }

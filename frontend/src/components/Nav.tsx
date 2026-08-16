@@ -32,7 +32,7 @@ export default function Nav() {
         aria-label="Main navigation"
         className={[
           'fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-6 md:px-10',
-          'transition-all duration-300',
+          'transition-[color,background-color,border-color,opacity,transform] duration-300',
           scrolled
             ? 'bg-blueprint-ink/80 backdrop-blur-sm border-b border-chalk-line/20'
             : 'bg-transparent border-b border-transparent',
@@ -71,16 +71,16 @@ export default function Nav() {
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen}
         >
-          <span className={`block w-5 h-px bg-current transition-all duration-200 ${menuOpen ? 'rotate-45 translate-y-2' : ''}`} />
-          <span className={`block w-5 h-px bg-current transition-all duration-200 ${menuOpen ? 'opacity-0' : ''}`} />
-          <span className={`block w-5 h-px bg-current transition-all duration-200 ${menuOpen ? '-rotate-45 -translate-y-2' : ''}`} />
+          <span className={`block w-5 h-px bg-current transition-[color,background-color,border-color,opacity,transform] duration-200 ${menuOpen ? 'rotate-45 translate-y-2' : ''}`} />
+          <span className={`block w-5 h-px bg-current transition-[color,background-color,border-color,opacity,transform] duration-200 ${menuOpen ? 'opacity-0' : ''}`} />
+          <span className={`block w-5 h-px bg-current transition-[color,background-color,border-color,opacity,transform] duration-200 ${menuOpen ? '-rotate-45 -translate-y-2' : ''}`} />
         </button>
       </nav>
 
       {/* Mobile drawer */}
       <div
         className={[
-          'fixed inset-0 z-40 lg:hidden transition-all duration-300',
+          'fixed inset-0 z-40 lg:hidden transition-[color,background-color,border-color,opacity,transform] duration-300',
           menuOpen ? 'pointer-events-auto' : 'pointer-events-none',
         ].join(' ')}
       >
@@ -135,7 +135,7 @@ function NavLink({ href, label }: { href: string; label: string }) {
     >
       {label}
       {/* Brass underline */}
-      <span className="absolute -bottom-0.5 left-0 h-px w-0 bg-brass group-hover:w-full transition-all duration-300 origin-left" />
+      <span className="absolute -bottom-0.5 left-0 h-px w-0 bg-brass group-hover:w-full transition-[color,background-color,border-color,opacity,transform] duration-300 origin-left" />
     </Tag>
   )
 }

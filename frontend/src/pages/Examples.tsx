@@ -193,7 +193,7 @@ export default function Examples() {
                         {ex.stages.map((stage, idx) => (
                           <div
                             key={stage}
-                            className={`flex items-center justify-between p-2 rounded border font-mono text-xs transition-all ${
+                            className={`flex items-center justify-between p-2 rounded border font-mono text-xs transition-[color,background-color,border-color,opacity,transform] ${
                               isSimulating
                                 ? 'border-brass bg-brass/10 text-brass animate-pulse'
                                 : 'border-chalk-line/10 bg-blueprint-ink/80 text-chalk-line/80'

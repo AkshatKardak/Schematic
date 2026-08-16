@@ -1,0 +1,58 @@
+:root {
+  --motion-instant: 0ms;
+  --motion-fast: 140ms;
+  --motion-normal: 240ms;
+  --motion-slow: 440ms;
+  --motion-page: 500ms;
+  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+.motion-reveal {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+  transition: opacity var(--motion-slow) var(--ease-entrance), transform var(--motion-slow) var(--ease-entrance);
+}
+
+.motion-reveal.is-revealed {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.motion-pressable {
+  transition: transform var(--motion-fast) var(--ease-standard), opacity var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+
+.motion-pressable:hover {
+  transform: translate3d(0, -2px, 0);
+}
+
+.motion-pressable:active {
+  transform: translate3d(0, 0, 0) scale(0.98);
+}
+
+.content-visibility-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 48rem;
+}
+
+@keyframes signal-once {
+  from { opacity: 0; transform: scale(0.5); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.motion-signal-once {
+  animation: signal-once var(--motion-normal) var(--ease-entrance) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

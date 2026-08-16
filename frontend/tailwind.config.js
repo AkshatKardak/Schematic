@@ -23,7 +23,7 @@ export default {
       fontFamily: {
         heading: ['Syne', 'sans-serif'],
         display: ['Space Grotesk', 'system-ui', 'sans-serif'],
-        body:    ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+        body:    ['Inter', 'system-ui', 'sans-serif'],
         mono:    ['JetBrains Mono', 'ui-monospace', 'monospace'],
       },
       spacing: {
@@ -35,10 +35,12 @@ export default {
         DEFAULT: '2px',
         sm: '2px',
         md: '4px',
+        lg: '12px',
       },
       transitionTimingFunction: {
-        'expo-out':   'cubic-bezier(0.16, 1, 0.3, 1)',
-        'power2-out': 'cubic-bezier(0.25, 0.46, 0.45, 0.94)',
+        entrance: 'cubic-bezier(0.16, 1, 0.3, 1)',
+        exit: 'cubic-bezier(0.7, 0, 0.84, 0)',
+        standard: 'cubic-bezier(0.2, 0, 0, 1)',
       },
       backdropBlur: {
         sm: '4px',

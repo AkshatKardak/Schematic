@@ -47,12 +47,12 @@ export default function HealthScoreBadge({ health, isLoading }: Props) {
           </p>
 
           <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-            {health.findings.length === 0 ? (
+            {!health.findings || health.findings.length === 0 ? (
               <div className="p-2 bg-olive-success/10 text-olive-success rounded font-body text-xs flex items-center gap-2">
                 ✓ All quality checks passed cleanly!
               </div>
             ) : (
-              health.findings.map((f, i) => (
+              health.findings.map((f: any, i: number) => (
                 <div
                   key={i}
                   className={`p-2 rounded font-body text-xs ${

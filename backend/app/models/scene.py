@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import String, DateTime, ForeignKey, JSON
+from sqlalchemy import String, Integer, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
@@ -8,7 +8,8 @@ class Scene(Base):
     __tablename__ = "scenes"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    project_id: Mapped[str] = mapped_column(String, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    title: Mapped[str | None] = mapped_column(String, nullable=True)
     template_type: Mapped[str] = mapped_column(String, nullable=False, default="linear_pipeline")
     # template_type values: linear_pipeline | hub_spoke | warehouse_grid | branching
     config_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)

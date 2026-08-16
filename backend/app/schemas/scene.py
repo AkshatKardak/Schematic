@@ -5,11 +5,13 @@ from app.schemas.stage import StageOut, PublicStageOut
 
 
 class SceneCreate(BaseModel):
+    title: Optional[str] = None
     template_type: str = "linear_pipeline"
     config_json: dict[str, Any] = {}
 
 
 class SceneUpdate(BaseModel):
+    title: Optional[str] = None
     template_type: Optional[str] = None
     config_json: Optional[dict[str, Any]] = None
     status: Optional[str] = None
@@ -29,7 +31,8 @@ class PublishSceneRequest(BaseModel):
 class SceneOut(BaseModel):
     model_config = {"from_attributes": True}
     id: str
-    project_id: str
+    project_id: int | str
+    title: Optional[str] = None
     template_type: str
     config_json: dict[str, Any]
     status: str
@@ -44,7 +47,8 @@ class PublicSceneOut(BaseModel):
     """Public viewer response schema — guarantees presenter_notes are omitted."""
     model_config = {"from_attributes": True}
     id: str
-    project_id: str
+    project_id: int | str
+    title: Optional[str] = None
     template_type: str
     config_json: dict[str, Any]
     status: str

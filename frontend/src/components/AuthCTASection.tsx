@@ -7,7 +7,7 @@ export default function AuthCTASection() {
       <div className="max-w-5xl mx-auto">
         <SpatialCard className="rounded-lg border border-brass/40 bg-blueprint-ink/90 p-10 md:p-16 text-center shadow-2xl relative overflow-hidden">
           <span className="font-mono text-xs uppercase tracking-widest text-brass block mb-3">
-            // READY TO ANIMATE YOUR PRODUCT FLOW?
+            READY TO ANIMATE YOUR PRODUCT FLOW?
           </span>
 
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line mb-6 max-w-2xl mx-auto">
@@ -21,14 +21,14 @@ export default function AuthCTASection() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             <Link
               to="/register"
-              className="w-full sm:w-auto px-8 py-3.5 rounded bg-brass font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-all shadow-lg"
+              className="w-full sm:w-auto px-8 py-3.5 rounded bg-brass font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-[color,background-color,border-color,opacity,transform] shadow-lg"
             >
               Create Account →
             </Link>
 
             <Link
               to="/login"
-              className="w-full sm:w-auto px-8 py-3.5 rounded border border-chalk-line/30 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-brass hover:text-brass transition-all"
+              className="w-full sm:w-auto px-8 py-3.5 rounded border border-chalk-line/30 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-brass hover:text-brass transition-[color,background-color,border-color,opacity,transform]"
             >
               Sign In to Workstation
             </Link>

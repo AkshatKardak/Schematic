@@ -162,7 +162,7 @@ export default function Pricing() {
           <div className="inline-flex items-center gap-2 border border-chalk-line/20 rounded p-1 bg-blueprint-ink/80 backdrop-blur-sm">
             <button
               onClick={() => setAnnual(false)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-all ${
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-[color,background-color,border-color,opacity,transform] ${
                 !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
@@ -170,7 +170,7 @@ export default function Pricing() {
             </button>
             <button
               onClick={() => setAnnual(true)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-all flex items-center gap-2 ${
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-[color,background-color,border-color,opacity,transform] flex items-center gap-2 ${
                 annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
@@ -246,7 +246,7 @@ export default function Pricing() {
 
               <Link
                 to={plan.ctaHref}
-                className={`w-full py-3 text-center font-mono text-xs uppercase tracking-widest rounded font-bold transition-all ${
+                className={`w-full py-3 text-center font-mono text-xs uppercase tracking-widest rounded font-bold transition-[color,background-color,border-color,opacity,transform] ${
                   plan.featured
                     ? 'bg-brass text-blueprint-ink hover:bg-polished-brass'
                     : 'border border-chalk-line/20 text-chalk-line hover:border-brass hover:text-brass'

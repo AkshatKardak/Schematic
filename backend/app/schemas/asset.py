@@ -17,7 +17,7 @@ class AssetUploadResponse(BaseModel):
 class AssetOut(BaseModel):
     model_config = {"from_attributes": True}
     id: str
-    project_id: str
+    project_id: int | str
     type: str
     s3_key: Optional[str]
     confirmed: bool

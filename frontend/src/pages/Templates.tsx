@@ -112,7 +112,12 @@ const TEMPLATES: TemplateItem[] = [
 // ─── 3D WebGL Scene Component for Templates ──────────────────────────────────
 function Scene3DPreview({ template, active }: { template: TemplateItem; active: boolean }) {
   return (
-    <Canvas camera={{ position: [0, 0, 4.5], fov: 45 }} gl={{ alpha: true, antialias: true }}>
+    <Canvas
+      frameloop={active ? 'always' : 'demand'}
+      dpr={[1, 1.5]}
+      camera={{ position: [0, 0, 4.5], fov: 45 }}
+      gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
+    >
       <ambientLight intensity={0.8} />
       <directionalLight position={[4, 6, 4]} intensity={1} color="#C9D6E3" />
       <OrbitControls enableZoom={false} autoRotate={active} autoRotateSpeed={2.5} />
@@ -166,7 +171,7 @@ function SchematicSVG({ nodes, edges, active, color }: { nodes: { x: number; y: 
           stroke={active ? '#A67C3D' : color}
           strokeWidth={active ? '2.5' : '1.2'}
           opacity={active ? 0.9 : 0.4}
-          className="transition-all duration-300"
+          className="transition-[color,background-color,border-color,opacity,transform] duration-300"
         />
       ))}
 
@@ -179,7 +184,7 @@ function SchematicSVG({ nodes, edges, active, color }: { nodes: { x: number; y: 
             fill="#0E2238"
             stroke={active ? '#A67C3D' : color}
             strokeWidth="2"
-            className="transition-all duration-300"
+            className="transition-[color,background-color,border-color,opacity,transform] duration-300"
           />
           {active && (
             <circle
@@ -273,7 +278,7 @@ export default function Templates() {
             <button
               key={cat}
               onClick={() => setSelectedCat(cat)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-all transform active:scale-95 ${
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-[color,background-color,border-color,opacity,transform] transform active:scale-95 ${
                 selectedCat === cat
                   ? 'bg-brass text-blueprint-ink font-bold shadow-lg'
                   : 'border border-chalk-line/20 bg-blueprint-ink/40 text-chalk-line/70 hover:border-chalk-line/50 hover:text-chalk-line'
@@ -293,7 +298,7 @@ export default function Templates() {
             return (
               <SpatialCard
                 key={t.id}
-                className="rounded border border-chalk-line/20 bg-blueprint-ink/80 overflow-hidden group hover:border-brass/80 shadow-2xl transition-all"
+                className="rounded border border-chalk-line/20 bg-blueprint-ink/80 overflow-hidden group hover:border-brass/80 shadow-2xl transition-[color,background-color,border-color,opacity,transform]"
                 onMouseEnter={() => setActiveIdx(i)}
               >
                 {/* Header Badge Bar */}
@@ -357,7 +362,7 @@ export default function Templates() {
 
                   <Link
                     to={`/register?template=${t.id}`}
-                    className="w-full inline-flex items-center justify-center gap-2 rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-all transform active:scale-[0.99] shadow-lg"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-[color,background-color,border-color,opacity,transform] transform active:scale-[0.99] shadow-lg"
                   >
                     Instantiate Template →
                   </Link>
@@ -377,7 +382,7 @@ export default function Templates() {
           <p className="font-body text-xs text-chalk-line/70 max-w-md mx-auto mb-6 leading-relaxed">
             Paste your raw technical document into our Markdown compiler to extract custom stage candidates automatically.
           </p>
-          <Link to="/register" className="inline-block rounded bg-brass px-8 py-3.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-all transform active:scale-[0.99] shadow-lg">
+          <Link to="/register" className="inline-block rounded bg-brass px-8 py-3.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-[color,background-color,border-color,opacity,transform] transform active:scale-[0.99] shadow-lg">
             Try Markdown Compiler →
           </Link>
         </div>

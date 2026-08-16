@@ -1,23 +1,18 @@
 /**
  * hooks.ts — React Query hooks for every API resource.
- *
- * Naming convention:
- *   useProjects()        → list
- *   useProject(id)       → single
- *   useCreateProject()   → mutation
- *   useUpdateProject()   → mutation
- *   useDeleteProject()   → mutation
  */
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  auth, projects, scenes, stages, assets, analytics, publicApi,
+  auth, projects, scenes, stages, assets, ai, versions, simulations, analytics, publicApi,
   ApiError,
 } from './api'
 import type {
   ProjectCreate, ProjectUpdate,
   SceneCreate, SceneUpdate,
   StageCreate, StageUpdate,
+  AiGenerationCreate, AiGenerationApplyRequest,
+  SimulationCreate, ViewerFeedbackCreate,
 } from './types'
 
 // ─── Auth ─────────────────────────────────────────────────────
@@ -33,7 +28,7 @@ export function useProjects(limit = 20, offset = 0) {
   })
 }
 
-export function useProject(id: string) {
+export function useProject(id: string | number) {
   return useQuery({
     queryKey: ['project', id],
     queryFn: () => projects.get(id),
@@ -49,7 +44,7 @@ export function useCreateProject() {
   })
 }
 
-export function useUpdateProject(id: string) {
+export function useUpdateProject(id: string | number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: ProjectUpdate) => projects.update(id, payload),
@@ -63,13 +58,13 @@ export function useUpdateProject(id: string) {
 export function useDeleteProject() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => projects.delete(id),
+    mutationFn: (id: string | number) => projects.delete(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['projects'] }),
   })
 }
 
 // ─── Scenes ───────────────────────────────────────────────────
-export function useScenesForProject(projectId: string) {
+export function useScenesForProject(projectId: string | number) {
   return useQuery({
     queryKey: ['scenes', projectId],
     queryFn: () => scenes.listForProject(projectId),
@@ -85,7 +80,7 @@ export function useScene(id: string) {
   })
 }
 
-export function useCreateScene(projectId: string) {
+export function useCreateScene(projectId: string | number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (payload: SceneCreate) => scenes.create(projectId, payload),
@@ -109,7 +104,7 @@ export function usePublishScene() {
   })
 }
 
-export function useDeleteScene(projectId: string) {
+export function useDeleteScene(projectId: string | number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (id: string) => scenes.delete(id),
@@ -167,8 +162,140 @@ export function useReorderStages(sceneId: string) {
   })
 }
 
+// ─── AI Generation ────────────────────────────────────────────
+export function useAiGeneration(generationId: string) {
+  return useQuery({
+    queryKey: ['ai-generation', generationId],
+    queryFn: () => ai.getGeneration(generationId),
+    enabled: Boolean(generationId),
+    refetchInterval: (query) => (query.state.data?.status === 'running' || query.state.data?.status === 'pending' ? 1000 : false),
+  })
+}
+
+export function useCreateAiGeneration() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (payload: AiGenerationCreate) => ai.createGeneration(payload),
+    onSuccess: (data) => qc.invalidateQueries({ queryKey: ['ai-generation', data.id] }),
+  })
+}
+
+export function useApplyAiGeneration() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: AiGenerationApplyRequest }) => ai.applyGeneration(id, payload),
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ['scenes'] })
+      qc.invalidateQueries({ queryKey: ['scene', data.id] })
+    },
+  })
+}
+
+// ─── Versions & Time-Travel ──────────────────────────────────
+export function useSceneVersions(sceneId: string) {
+  return useQuery({
+    queryKey: ['scene-versions', sceneId],
+    queryFn: () => versions.list(sceneId),
+    enabled: Boolean(sceneId),
+  })
+}
+
+export function useVersionCompare(fromId: string, toId: string) {
+  return useQuery({
+    queryKey: ['version-compare', fromId, toId],
+    queryFn: () => versions.compare(fromId, toId),
+    enabled: Boolean(fromId && toId),
+  })
+}
+
+export function useRestoreVersion(sceneId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (versionId: string) => versions.restore(versionId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['scene-versions', sceneId] })
+      qc.invalidateQueries({ queryKey: ['scene', sceneId] })
+    },
+  })
+}
+
+// ─── Simulations ──────────────────────────────────────────────
+export function useSimulation(sceneId: string) {
+  return useQuery({
+    queryKey: ['simulation', sceneId],
+    queryFn: () => simulations.createOrUpdate(sceneId, { name: 'Default Flow' }),
+    enabled: Boolean(sceneId),
+  })
+}
+
+export function useRunSimulation(simulationId: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => simulations.run(simulationId),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['simulation-events', simulationId] })
+      qc.invalidateQueries({ queryKey: ['simulation-results', simulationId] })
+    },
+  })
+}
+
+export function useSimulationEvents(simulationId: string) {
+  return useQuery({
+    queryKey: ['simulation-events', simulationId],
+    queryFn: () => simulations.getEvents(simulationId),
+    enabled: Boolean(simulationId),
+  })
+}
+
+export function useSimulationResults(simulationId: string) {
+  return useQuery({
+    queryKey: ['simulation-results', simulationId],
+    queryFn: () => simulations.getResults(simulationId),
+    enabled: Boolean(simulationId),
+  })
+}
+
+// ─── Analytics & Presentation Intelligence ───────────────────
+export function useProjectAnalyticsOverview(projectId: string | number) {
+  return useQuery({
+    queryKey: ['project-analytics-overview', projectId],
+    queryFn: () => analytics.getProjectOverview(projectId),
+    enabled: Boolean(projectId),
+  })
+}
+
+export function useProjectAnalyticsFunnel(projectId: string | number) {
+  return useQuery({
+    queryKey: ['project-analytics-funnel', projectId],
+    queryFn: () => analytics.getProjectFunnel(projectId),
+    enabled: Boolean(projectId),
+  })
+}
+
+export function useProjectAnalyticsInsights(projectId: string | number) {
+  return useQuery({
+    queryKey: ['project-analytics-insights', projectId],
+    queryFn: () => analytics.getProjectInsights(projectId),
+    enabled: Boolean(projectId),
+  })
+}
+
+export function useProjectAnalyticsFeedback(projectId: string | number) {
+  return useQuery({
+    queryKey: ['project-analytics-feedback', projectId],
+    queryFn: () => analytics.getProjectFeedback(projectId),
+    enabled: Boolean(projectId),
+  })
+}
+
+export function useSubmitPublicFeedback(slug: string) {
+  return useMutation({
+    mutationFn: (payload: ViewerFeedbackCreate) => publicApi.submitFeedback(slug, payload),
+  })
+}
+
 // ─── Assets ───────────────────────────────────────────────────
-export function useUploadAsset(projectId: string) {
+export function useUploadAsset(projectId: string | number) {
   return useMutation({
     mutationFn: async ({
       file,
@@ -179,8 +306,8 @@ export function useUploadAsset(projectId: string) {
     }) => {
       const { upload_url, s3_key, asset_id } = await assets.getUploadUrl(
         projectId,
+        file.name,
         assetType,
-        file.type,
       )
       await fetch(upload_url, { method: 'PUT', body: file })
       await assets.confirm(asset_id)
@@ -189,13 +316,12 @@ export function useUploadAsset(projectId: string) {
   })
 }
 
-// ─── Analytics ────────────────────────────────────────────────
 export function useSceneAnalytics(sceneId: string) {
   return useQuery({
     queryKey: ['analytics', sceneId],
     queryFn: () => analytics.get(sceneId),
     enabled: Boolean(sceneId),
-    refetchInterval: 30_000, // poll every 30 s for live-ish dashboard
+    refetchInterval: 30_000,
   })
 }
 
@@ -205,9 +331,8 @@ export function usePublicScene(slug: string) {
     queryKey: ['public-scene', slug],
     queryFn: () => publicApi.getScene(slug),
     enabled: Boolean(slug),
-    staleTime: Infinity, // published scenes are immutable until re-published
+    staleTime: Infinity,
   })
 }
 
-// Re-export ApiError so callers don't need a second import
 export { ApiError }

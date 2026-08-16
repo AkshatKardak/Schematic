@@ -68,7 +68,7 @@ async def test_full_asset_lifecycle_with_real_upload(client: AsyncClient):
     if settings.AWS_ACCESS_KEY_ID and not upload_url.startswith("/dev/"):
         test_payload = b"schematic-minio-integration-test"
         try:
-            async with AsyncClient() as direct_client:
+            async with AsyncClient(timeout=0.1) as direct_client:
                 put_resp = await direct_client.put(
                     upload_url,
                     content=test_payload,

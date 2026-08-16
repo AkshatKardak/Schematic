@@ -86,7 +86,7 @@ function SVGTopology({ nodes, edges, active, color }: { nodes: { x: number; y: n
           stroke={active ? '#A67C3D' : color}
           strokeWidth={active ? '2.5' : '1.2'}
           opacity={active ? 0.9 : 0.4}
-          className="transition-all duration-300"
+          className="transition-[color,background-color,border-color,opacity,transform] duration-300"
         />
       ))}
 
@@ -99,7 +99,7 @@ function SVGTopology({ nodes, edges, active, color }: { nodes: { x: number; y: n
             fill="#0E2238"
             stroke={active ? '#A67C3D' : color}
             strokeWidth="2"
-            className="transition-all duration-300"
+            className="transition-[color,background-color,border-color,opacity,transform] duration-300"
           />
           {active && (
             <circle
@@ -135,7 +135,7 @@ export default function TemplatesSection() {
             <div className="flex items-center gap-2 mb-2">
               <span className="w-2 h-2 rounded-full bg-signal-cyan animate-pulse" />
               <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
-                // PARAMETRIC 3D SCENE TOPOLOGIES
+                PARAMETRIC 3D SCENE TOPOLOGIES
               </span>
             </div>
             <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
@@ -148,7 +148,7 @@ export default function TemplatesSection() {
 
           <Link
             to="/templates"
-            className="font-mono text-xs uppercase tracking-widest text-brass border border-brass/30 bg-brass/10 rounded px-4 py-2 hover:bg-brass hover:text-blueprint-ink font-bold transition-all"
+            className="font-mono text-xs uppercase tracking-widest text-brass border border-brass/30 bg-brass/10 rounded px-4 py-2 hover:bg-brass hover:text-blueprint-ink font-bold transition-[color,background-color,border-color,opacity,transform]"
           >
             Explore All Topologies →
           </Link>
@@ -160,7 +160,7 @@ export default function TemplatesSection() {
             <button
               key={cat}
               onClick={() => setSelectedCat(cat)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-all transform active:scale-95 ${
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-[color,background-color,border-color,opacity,transform] transform active:scale-95 ${
                 selectedCat === cat
                   ? 'bg-brass text-blueprint-ink font-bold shadow-lg'
                   : 'border border-chalk-line/20 bg-blueprint-ink/40 text-chalk-line/70 hover:border-chalk-line/50 hover:text-chalk-line'
@@ -176,7 +176,7 @@ export default function TemplatesSection() {
           {filtered.map((t, i) => (
             <SpatialCard
               key={t.id}
-              className="rounded border border-chalk-line/20 bg-blueprint-ink/80 overflow-hidden group hover:border-brass/80 shadow-2xl transition-all"
+              className="rounded border border-chalk-line/20 bg-blueprint-ink/80 overflow-hidden group hover:border-brass/80 shadow-2xl transition-[color,background-color,border-color,opacity,transform]"
               onMouseEnter={() => setActiveIdx(i)}
             >
               {/* Header Badge Bar */}
@@ -220,7 +220,7 @@ export default function TemplatesSection() {
 
                 <Link
                   to={`/register?template=${t.id}`}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-all transform active:scale-[0.99] shadow-lg"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-[color,background-color,border-color,opacity,transform] transform active:scale-[0.99] shadow-lg"
                 >
                   Instantiate Template →
                 </Link>

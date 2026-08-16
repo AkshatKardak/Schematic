@@ -1,303 +1,255 @@
-// HeroCanvas — Sazabi-inspired spatial experience
-//
-// AR/VR feel achieved through two input channels:
-//   1. Desktop  : mouse position drives camera X/Y tilt (parallax)
-//   2. Mobile   : DeviceOrientation API (gyroscope) drives camera tilt
-//
-// The effect makes the 3D node graph feel like a real object in space
-// that you\'re looking at from slightly different angles as you move.
-import { useRef, useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Line } from '@react-three/drei'
-import * as THREE from 'three'
 import gsap from 'gsap'
+import * as THREE from 'three'
+import useReducedMotion from '../hooks/useReducedMotion'
+import { clampFrameDelta, getPreferredDevicePixelRatio } from '../lib/motion'
 
-// ─── Node positions ───────────────────────────────────────────────────────────
-const SCATTERED: [number, number, number][] = [
-  [-5.5,  2.8, -3.0],
-  [-3.2, -2.4, -1.5],
-  [-6.0, -0.5,  1.0],
-  [ 0.0,  3.2, -2.0],
-  [ 2.5,  1.0,  1.5],
-  [ 5.8,  2.2, -1.0],
-  [ 4.0, -2.8,  0.5],
-  [ 0.5, -3.0,  2.0],
-  [-1.5,  0.0,  2.5],
-  [ 6.5, -0.5, -2.0],
-]
+type VectorTuple = [number, number, number]
 
-const ASSEMBLED: [number, number, number][] = [
-  [-6.0,  0.0,  0.0],
-  [-4.0,  1.2,  0.5],
-  [-2.0,  0.0,  0.0],
-  [ 0.0,  1.2, -0.5],
-  [ 0.0, -1.2,  0.5],
-  [ 2.0,  0.0,  0.0],
-  [ 4.0,  1.2, -0.5],
-  [ 4.0, -1.2,  0.5],
-  [ 6.0,  0.0,  0.0],
-  [ 3.0,  0.0,  0.0],
-]
-
-const EDGES: [number, number][] = [
-  [0,1],[1,2],[2,3],[2,4],[3,5],[4,5],[5,6],[5,7],[6,8],[7,8],[9,5],[9,6],
-]
-
-const BRASS = '#A67C3D'
-const CYAN  = '#22D3EE'
-const CHALK = '#C9D6E3'
-
-type EdgeState = 'hidden' | 'drawing' | 'visible' | 'flash'
-
-// ─── Shared mouse / gyro state (module-level so Scene can read it) ────────────
-const pointer = { x: 0, y: 0 }   // normalised -1..1
-
-// ─── WireNode ─────────────────────────────────────────────────────────────────
-function WireNode({ pos, color }: { pos: [number,number,number]; color: string }) {
-  const ref   = useRef<THREE.Mesh>(null)
-  const speed = useRef(0.3 + Math.random() * 0.3)
-  const axis  = useRef(
-    new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).normalize()
-  )
-  useFrame((_,dt) => {
-    if (ref.current) ref.current.rotateOnAxis(axis.current, dt * speed.current)
-  })
-  return (
-    <mesh ref={ref} position={pos}>
-      <icosahedronGeometry args={[0.18, 0]} />
-      <meshBasicMaterial color={color} wireframe />
-    </mesh>
-  )
+interface HeroCanvasProps {
+  assembled: boolean
+  reducedMotion: boolean
 }
 
-// ─── AnimatedEdge ─────────────────────────────────────────────────────────────
-function AnimatedEdge({ start, end, state }: {
-  start: [number,number,number]
-  end:   [number,number,number]
-  state: EdgeState
-}) {
-  const progress = useRef(state === 'hidden' ? 0 : 1)
-  const [pts, setPts] = useState<[[number,number,number],[number,number,number]]>(
-    [start, start]
-  )
+const SCATTERED: readonly VectorTuple[] = [
+  [-5.5, 2.8, -3], [-3.2, -2.4, -1.5], [-6, -0.5, 1], [0, 3.2, -2], [2.5, 1, 1.5],
+  [5.8, 2.2, -1], [4, -2.8, 0.5], [0.5, -3, 2], [-1.5, 0, 2.5], [6.5, -0.5, -2],
+]
+
+const ASSEMBLED: readonly VectorTuple[] = [
+  [-6, 0, 0], [-4, 1.2, 0.5], [-2, 0, 0], [0, 1.2, -0.5], [0, -1.2, 0.5],
+  [2, 0, 0], [4, 1.2, -0.5], [4, -1.2, 0.5], [6, 0, 0], [3, 0, 0],
+]
+
+const EDGES: readonly (readonly [number, number])[] = [
+  [0, 1], [1, 2], [2, 3], [2, 4], [3, 5], [4, 5], [5, 6], [5, 7], [6, 8], [7, 8], [9, 5], [9, 6],
+]
+
+const NODE_AXES = [
+  new THREE.Vector3(1, 0.4, 0.2).normalize(), new THREE.Vector3(0.2, 1, 0.5).normalize(),
+  new THREE.Vector3(0.6, 0.3, 1).normalize(), new THREE.Vector3(1, 0.2, 0.6).normalize(),
+  new THREE.Vector3(0.3, 1, 0.7).normalize(), new THREE.Vector3(0.8, 0.5, 0.1).normalize(),
+  new THREE.Vector3(0.1, 0.7, 1).normalize(), new THREE.Vector3(0.7, 0.1, 0.9).normalize(),
+  new THREE.Vector3(0.5, 1, 0.3).normalize(), new THREE.Vector3(1, 0.6, 0.3).normalize(),
+] as const
+const NODE_SPEEDS = [0.34, 0.38, 0.3, 0.36, 0.32, 0.4, 0.31, 0.35, 0.33, 0.37] as const
+
+function useNarrowScreen(maxWidth = 767): boolean {
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= maxWidth)
 
   useEffect(() => {
-    if (state === 'hidden') { progress.current = 0; setPts([start, start]); return }
-    if (state === 'visible' || state === 'flash') { setPts([start, end]); return }
-    if (state === 'drawing') {
-      gsap.to(progress, {
-        current: 1, duration: 0.5, ease: 'none',
-        onUpdate: () => {
-          const t = progress.current
-          setPts([start, [
-            start[0] + (end[0]-start[0]) * t,
-            start[1] + (end[1]-start[1]) * t,
-            start[2] + (end[2]-start[2]) * t,
-          ]])
-        },
-      })
-    }
-  }, [state])
+    const media = window.matchMedia(`(max-width: ${maxWidth}px)`)
+    const update = () => setNarrow(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [maxWidth])
 
-  if (state === 'hidden') return null
-  return (
-    <Line
-      points={pts}
-      color={state === 'flash' ? CYAN : BRASS}
-      lineWidth={1.4}
-      transparent
-      opacity={0.85}
-    />
-  )
+  return narrow
 }
 
-// ─── ParallaxCamera — the AR/VR-feel core ────────────────────────────────────
-// Reads pointer.x / pointer.y (updated by mouse or gyro) and smoothly
-// tilts the camera group, simulating spatial depth.
-function ParallaxCamera({ assembled }: { assembled: boolean }) {
-  const { camera } = useThree()
-  // Lazy lerp targets
-  const current = useRef({ x: 0, y: 0 })
+function useViewportActivity(containerRef: RefObject<HTMLDivElement | null>, disabled: boolean): boolean {
+  const [active, setActive] = useState(!disabled)
 
-  useFrame(() => {
-    // Lerp factor: faster when not yet assembled (more floaty),
-    // slower after (calmer idle)
-    const lerpF = assembled ? 0.028 : 0.018
+  useEffect(() => {
+    if (disabled) {
+      setActive(false)
+      return
+    }
 
-    current.current.x += (pointer.x - current.current.x) * lerpF
-    current.current.y += (pointer.y - current.current.y) * lerpF
+    const element = containerRef.current
+    if (!element) return
+    let inViewport = true
+    const update = () => setActive(inViewport && document.visibilityState === 'visible')
+    const observer = new IntersectionObserver((entries) => {
+      inViewport = entries[0]?.isIntersecting ?? false
+      update()
+    }, { threshold: 0.12, rootMargin: '0px 0px -10% 0px' })
+    const onVisibilityChange = () => update()
 
-    // Max tilt angle: ~12° horizontal, ~8° vertical
-    const maxX = THREE.MathUtils.degToRad(12)
-    const maxY = THREE.MathUtils.degToRad(8)
+    observer.observe(element)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    update()
+    return () => {
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [containerRef, disabled])
 
-    camera.rotation.y = current.current.x * maxX
-    camera.rotation.x = current.current.y * maxY
+  return active
+}
+
+function AdaptiveQuality({ active }: { active: boolean }) {
+  const { gl } = useThree()
+  const slowFrameCount = useRef(0)
+  const stableFrameCount = useRef(0)
+  const reducedQuality = useRef(false)
+
+  useFrame((_, delta) => {
+    if (!active) return
+    const frameTime = clampFrameDelta(delta)
+    slowFrameCount.current = frameTime > 0.02 ? slowFrameCount.current + 1 : 0
+    stableFrameCount.current = frameTime < 0.016 ? stableFrameCount.current + 1 : 0
+
+    if (!reducedQuality.current && slowFrameCount.current >= 90) {
+      reducedQuality.current = true
+      gl.setPixelRatio(1)
+      slowFrameCount.current = 0
+      stableFrameCount.current = 0
+    } else if (reducedQuality.current && stableFrameCount.current >= 240) {
+      reducedQuality.current = false
+      gl.setPixelRatio(getPreferredDevicePixelRatio())
+      stableFrameCount.current = 0
+    }
   })
 
   return null
 }
 
-// ─── IdleRotation (slow Y spin after assembly) ────────────────────────────────
-function IdleGroup({ children }: { children: React.ReactNode }) {
-  const ref = useRef<THREE.Group>(null)
-  useFrame((_,dt) => {
-    if (ref.current) ref.current.rotation.y += dt * 0.04
-  })
-  return <group ref={ref}>{children}</group>
-}
+function HeroScene({ assembled, active, reducedMotion }: { assembled: boolean; active: boolean; reducedMotion: boolean }) {
+  const groupRef = useRef<THREE.Group>(null)
+  const nodeRefs = useRef<(THREE.Mesh | null)[]>([])
+  const pointerRef = useRef({ x: 0, y: 0 })
+  const currentPointer = useRef({ x: 0, y: 0 })
+  const { camera } = useThree()
 
-// ─── Scene ────────────────────────────────────────────────────────────────────
-function Scene({ assembled, reducedMotion }: { assembled: boolean; reducedMotion: boolean }) {
-  const [nodePositions, setNodePositions] = useState<[number,number,number][]>(
-    reducedMotion ? ASSEMBLED : SCATTERED
-  )
-  const [edgeStates,   setEdgeStates]   = useState<EdgeState[]>(
-    () => EDGES.map(() => reducedMotion ? 'visible' : 'hidden')
-  )
-  const [nodeColors,   setNodeColors]   = useState<string[]>(
-    () => Array(ASSEMBLED.length).fill(CHALK)
-  )
-  const didAssemble = useRef(false)
+  const geometry = useMemo(() => new THREE.IcosahedronGeometry(0.18, 0), [])
+  const nodeMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: '#c9d6e3', wireframe: true }), [])
+  const edgeGeometry = useMemo(() => {
+    const coordinates = new Float32Array(EDGES.length * 6)
+    EDGES.forEach(([from, to], index) => {
+      coordinates.set(SCATTERED[from], index * 6)
+      coordinates.set(SCATTERED[to], index * 6 + 3)
+    })
+    const nextGeometry = new THREE.BufferGeometry()
+    nextGeometry.setAttribute('position', new THREE.BufferAttribute(coordinates, 3))
+    return nextGeometry
+  }, [])
+  const edgeMaterial = useMemo(() => new THREE.LineBasicMaterial({ color: '#a67c3d', transparent: true, opacity: reducedMotion ? 0.85 : 0 }), [reducedMotion])
+
+  useEffect(() => () => {
+    geometry.dispose()
+    nodeMaterial.dispose()
+    edgeGeometry.dispose()
+    edgeMaterial.dispose()
+  }, [edgeGeometry, edgeMaterial, geometry, nodeMaterial])
 
   useEffect(() => {
-    if (!assembled || didAssemble.current) return
-    didAssemble.current = true
+    if (reducedMotion) return
+    const onPointerMove = (event: PointerEvent) => {
+      pointerRef.current.x = (event.clientX / window.innerWidth - 0.5) * 2
+      pointerRef.current.y = -(event.clientY / window.innerHeight - 0.5) * 2
+    }
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    return () => window.removeEventListener('pointermove', onPointerMove)
+  }, [reducedMotion])
 
-    const proxies = SCATTERED.map(s => ({ x: s[0], y: s[1], z: s[2] }))
-    ASSEMBLED.forEach((target, i) => {
-      gsap.to(proxies[i], {
-        x: target[0], y: target[1], z: target[2],
-        duration: 1.0, delay: i * 0.06, ease: 'power2.out',
-        onUpdate: () => {
-          setNodePositions(prev => {
-            const next = [...prev] as [number,number,number][]
-            next[i] = [proxies[i].x, proxies[i].y, proxies[i].z]
-            return next
-          })
-        },
-        onComplete: () => {
-          setNodeColors(prev => {
-            const next = [...prev]; next[i] = BRASS; return next
-          })
-        },
+  useEffect(() => {
+    const nodes = nodeRefs.current.filter((node): node is THREE.Mesh => node !== null)
+    const edgePositions = edgeGeometry.getAttribute('position') as THREE.BufferAttribute
+    const updateEdges = (positions: readonly VectorTuple[]) => {
+      EDGES.forEach(([from, to], index) => {
+        edgePositions.setXYZ(index * 2, ...positions[from])
+        edgePositions.setXYZ(index * 2 + 1, ...positions[to])
       })
-    })
+      edgePositions.needsUpdate = true
+    }
 
-    EDGES.forEach((_, idx) => {
-      const delay   = 0.7 + idx * 0.18
-      const isLast  = idx === EDGES.length - 1
-      setTimeout(() => {
-        setEdgeStates(prev => { const n=[...prev] as EdgeState[]; n[idx]='drawing'; return n })
-        setTimeout(() => {
-          setEdgeStates(prev => { const n=[...prev] as EdgeState[]; n[idx]=isLast?'flash':'visible'; return n })
-          if (isLast) {
-            setTimeout(() => {
-              setEdgeStates(prev => { const n=[...prev] as EdgeState[]; n[idx]='visible'; return n })
-            }, 220)
-          }
-        }, 520)
-      }, delay * 1000)
-    })
-  }, [assembled])
+    if (reducedMotion) {
+      nodes.forEach((node, index) => node.position.fromArray(ASSEMBLED[index]))
+      updateEdges(ASSEMBLED)
+      edgeMaterial.opacity = 0.85
+      return
+    }
 
-  const nodes = nodePositions.map((pos, i) => (
-    <WireNode key={i} pos={pos} color={nodeColors[i]} />
-  ))
-  const edges = EDGES.map(([a,b], i) => (
-    <AnimatedEdge key={i} start={nodePositions[a]} end={nodePositions[b]} state={edgeStates[i]} />
-  ))
+    nodes.forEach((node, index) => node.position.fromArray(SCATTERED[index]))
+    updateEdges(SCATTERED)
+    edgeMaterial.opacity = 0
+    if (!assembled || nodes.length !== ASSEMBLED.length) return
+
+    const context = gsap.context(() => {
+      const timeline = gsap.timeline()
+      nodes.forEach((node, index) => {
+        const [x, y, z] = ASSEMBLED[index]
+        timeline.to(node.position, { x, y, z, duration: 0.48, ease: 'power2.out' }, index * 0.045)
+      })
+      timeline.call(() => updateEdges(ASSEMBLED), [], 0.9).to(edgeMaterial, { opacity: 0.85, duration: 0.32, ease: 'power1.out' }, 0.9)
+    })
+    return () => context.revert()
+  }, [assembled, edgeGeometry, edgeMaterial, reducedMotion])
+
+  useFrame((_, rawDelta) => {
+    if (!active) return
+    const delta = clampFrameDelta(rawDelta)
+    currentPointer.current.x += (pointerRef.current.x - currentPointer.current.x) * Math.min(1, delta * 5)
+    currentPointer.current.y += (pointerRef.current.y - currentPointer.current.y) * Math.min(1, delta * 5)
+    camera.rotation.y = currentPointer.current.x * THREE.MathUtils.degToRad(7)
+    camera.rotation.x = currentPointer.current.y * THREE.MathUtils.degToRad(5)
+
+    if (groupRef.current && assembled) groupRef.current.rotation.y += delta * 0.035
+    nodeRefs.current.forEach((node, index) => {
+      if (node) node.rotateOnAxis(NODE_AXES[index], delta * NODE_SPEEDS[index])
+    })
+  })
 
   return (
     <>
-      <ParallaxCamera assembled={assembled} />
-      <ambientLight intensity={0.4} />
-      {assembled || reducedMotion
-        ? <IdleGroup>{nodes}{edges}</IdleGroup>
-        : <>{nodes}{edges}</>
-      }
+      <ambientLight intensity={0.45} />
+      <group ref={groupRef} frustumCulled>
+        {SCATTERED.map((position, index) => (
+          <mesh
+            key={index}
+            ref={(node) => { nodeRefs.current[index] = node }}
+            position={reducedMotion ? ASSEMBLED[index] : position}
+            geometry={geometry}
+            material={nodeMaterial}
+            frustumCulled
+          />
+        ))}
+        <lineSegments geometry={edgeGeometry} material={edgeMaterial} frustumCulled />
+      </group>
+      <AdaptiveQuality active={active} />
     </>
   )
 }
 
-// ─── HeroCanvas — attaches input listeners ────────────────────────────────────
-export default function HeroCanvas({
-  assembled,
-  reducedMotion,
-}: {
-  assembled: boolean
-  reducedMotion: boolean
-}) {
-  // ── Mouse parallax
-  useEffect(() => {
-    if (reducedMotion) return
-    const onMove = (e: MouseEvent) => {
-      // Map window coords to -1..1
-      pointer.x =  (e.clientX / window.innerWidth  - 0.5) * 2
-      pointer.y = -(e.clientY / window.innerHeight - 0.5) * 2
-    }
-    window.addEventListener('mousemove', onMove, { passive: true })
-    return () => window.removeEventListener('mousemove', onMove)
-  }, [reducedMotion])
+function StaticHeroFallback() {
+  return (
+    <svg viewBox="0 0 320 180" role="img" aria-label="Schematic system topology" className="h-full w-full">
+      <g fill="none" stroke="rgba(166,124,61,0.72)" strokeWidth="1.5">
+        <path d="M48 90H104L144 54H200L240 90H288" />
+        <path d="M104 90L144 126H200" />
+      </g>
+      {[48, 104, 144, 200, 240, 288].map((x, index) => <circle key={x} cx={x} cy={index === 2 ? 54 : 90} r="7" fill="#060e18" stroke={index === 2 ? '#a67c3d' : '#c9d6e3'} />)}
+      <circle cx="144" cy="126" r="7" fill="#060e18" stroke="#c9d6e3" />
+    </svg>
+  )
+}
 
-  // ── Gyroscope parallax (mobile AR/VR feel)
-  useEffect(() => {
-    if (reducedMotion) return
+export default function HeroCanvas({ assembled, reducedMotion: reducedMotionProp }: HeroCanvasProps) {
+  const userPrefersReducedMotion = useReducedMotion()
+  const reducedMotion = reducedMotionProp || userPrefersReducedMotion
+  const narrowScreen = useNarrowScreen()
+  const containerRef = useRef<HTMLDivElement>(null)
+  const active = useViewportActivity(containerRef, reducedMotion || narrowScreen)
 
-    let granted = false
-
-    const handleOrientation = (e: DeviceOrientationEvent) => {
-      // gamma = left/right tilt (-90..90)
-      // beta  = front/back tilt (-180..180), we clamp to -45..45
-      const gamma = e.gamma ?? 0   // left/right
-      const beta  = e.beta  ?? 0   // front/back
-
-      // Normalise to -1..1 with gentle range
-      pointer.x =  Math.max(-1, Math.min(1, gamma / 30))
-      pointer.y = -Math.max(-1, Math.min(1, (beta - 45) / 30))
-    }
-
-    // iOS 13+ requires explicit permission
-    const requestPermission = async () => {
-      const DO = DeviceOrientationEvent as unknown as {
-        requestPermission?: () => Promise<string>
-      }
-      if (typeof DO.requestPermission === 'function') {
-        try {
-          const result = await DO.requestPermission()
-          if (result === 'granted') {
-            granted = true
-            window.addEventListener('deviceorientation', handleOrientation, { passive: true })
-          }
-        } catch (_) {}
-      } else {
-        // Android / non-restricted iOS
-        granted = true
-        window.addEventListener('deviceorientation', handleOrientation, { passive: true })
-      }
-    }
-
-    // Trigger on first touch (iOS requires user gesture)
-    const onFirstTouch = () => {
-      if (!granted) requestPermission()
-      window.removeEventListener('touchstart', onFirstTouch)
-    }
-    window.addEventListener('touchstart', onFirstTouch, { passive: true })
-
-    return () => {
-      window.removeEventListener('touchstart', onFirstTouch)
-      window.removeEventListener('deviceorientation', handleOrientation)
-    }
-  }, [reducedMotion])
+  if (reducedMotion || narrowScreen) {
+    return <div ref={containerRef} className="h-full w-full" aria-hidden="true"><StaticHeroFallback /></div>
+  }
 
   return (
-    <Canvas
-      camera={{ position: [0, 0, 10], fov: 60 }}
-      style={{ background: 'transparent' }}
-      gl={{ alpha: true, antialias: true }}
-      dpr={[1, 1.5]}
-    >
-      <Scene assembled={assembled} reducedMotion={reducedMotion} />
-    </Canvas>
+    <div ref={containerRef} className="h-full w-full" aria-hidden="true">
+      <Canvas
+        camera={{ position: [0, 0, 10], fov: 60 }}
+        dpr={[1, getPreferredDevicePixelRatio()]}
+        frameloop={active ? 'always' : 'demand'}
+        resize={{ scroll: false, debounce: { resize: 150, scroll: 50 } }}
+        gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
+        style={{ background: 'transparent' }}
+      >
+        <HeroScene assembled={assembled} active={active} reducedMotion={reducedMotion} />
+      </Canvas>
+    </div>
   )
 }

@@ -18,13 +18,13 @@ export default function FooterSection() {
 
             <div className="inline-flex items-center gap-2 rounded border border-olive-success/30 bg-olive-success/5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-olive-success">
               <span className="w-2 h-2 rounded-full bg-olive-success animate-pulse" />
-              <span>SYS 100% OPERATIONAL // ALL SYSTEMS OK</span>
+              <span>SYS 100% OPERATIONAL · ALL SYSTEMS OK</span>
             </div>
           </div>
 
           {/* Navigation Links Column */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-brass mb-4">// PLATFORM</h4>
+            <h4 className="font-mono text-xs uppercase tracking-widest text-brass mb-4">PLATFORM</h4>
             <ul className="space-y-2.5 font-mono text-xs">
               <li><a href="#product" className="hover:text-chalk-line transition-colors">Product Specs</a></li>
               <li><a href="#templates" className="hover:text-chalk-line transition-colors">3D Topologies</a></li>
@@ -35,7 +35,7 @@ export default function FooterSection() {
 
           {/* Account & Resources Column */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-brass mb-4">// WORKSTATION</h4>
+            <h4 className="font-mono text-xs uppercase tracking-widest text-brass mb-4">WORKSTATION</h4>
             <ul className="space-y-2.5 font-mono text-xs">
               <li><Link to="/login" className="hover:text-chalk-line transition-colors">Sign In</Link></li>
               <li><Link to="/register" className="hover:text-chalk-line transition-colors">Create Account</Link></li>
@@ -45,7 +45,7 @@ export default function FooterSection() {
 
           {/* Github & Legal Column */}
           <div>
-            <h4 className="font-mono text-xs uppercase tracking-widest text-brass mb-4">// REPOSITORY</h4>
+            <h4 className="font-mono text-xs uppercase tracking-widest text-brass mb-4">REPOSITORY</h4>
             <ul className="space-y-2.5 font-mono text-xs">
               <li>
                 <a

@@ -172,7 +172,7 @@ theme:
 
     if settings.AWS_ACCESS_KEY_ID and not upload_url.startswith("/dev/"):
         try:
-            async with AsyncClient() as upload_client:
+            async with AsyncClient(timeout=0.1) as upload_client:
                 await upload_client.put(upload_url, content=b"test-bytes", headers={"Content-Type": "image/png"})
         except Exception:
             pass

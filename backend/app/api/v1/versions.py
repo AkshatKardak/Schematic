@@ -1,16 +1,17 @@
 import logging
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from app.core.deps import get_db, get_current_user
-from app.models.user import User
-from app.models.project import Project
-from app.models.scene import Scene
-from app.models.scene_version import SceneVersion
-from app.services.version_diff import compute_version_diff
 from pydantic import BaseModel
 from typing import Any, Optional
+
+from app.core.deps import get_db, get_current_user
+from app.core.auth_deps import get_scene_for_user, get_version_for_user
+from app.models.user import User
+from app.models.scene import Scene
+from app.models.scene_version import SceneVersion
+from app.services.version_diff import compute_version_diff, restore_version_as_new_draft
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -27,28 +28,102 @@ class VersionOut(BaseModel):
     created_at: datetime
 
 
-async def _get_scene_for_user(scene_id: str, user: User, db: AsyncSession) -> Scene:
-    result = await db.execute(
-        select(Scene).join(Project, Scene.project_id == Project.id)
-        .where(Scene.id == scene_id, Project.owner_id == user.id)
-    )
-    scene = result.scalar_one_or_none()
-    if not scene:
-        raise HTTPException(status_code=404, detail="Scene not found")
-    return scene
-
-
 @router.get("/scenes/{scene_id}/versions", response_model=list[VersionOut])
 async def list_versions(
     scene_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    await _get_scene_for_user(scene_id, current_user, db)
+    scene, _ = await get_scene_for_user(db, scene_id, current_user.id)
     result = await db.execute(
-        select(SceneVersion).where(SceneVersion.scene_id == scene_id).order_by(SceneVersion.version_number.desc())
+        select(SceneVersion).where(SceneVersion.scene_id == scene.id).order_by(SceneVersion.version_number.desc())
     )
     return result.scalars().all()
+
+
+@router.get("/versions/compare")
+async def compare_versions(
+    from_id: str = Query(...),
+    to_id: str = Query(...),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    v_from, scene1, _ = await get_version_for_user(db, from_id, current_user.id)
+    v_to, scene2, _ = await get_version_for_user(db, to_id, current_user.id)
+
+    if scene1.id != scene2.id:
+        raise HTTPException(status_code=400, detail="Cannot compare versions across different scenes.")
+
+    diff = compute_version_diff(v_from.config_json_snapshot, v_to.config_json_snapshot)
+    return {
+        "from_version": v_from,
+        "to_version": v_to,
+        "diff": diff,
+    }
+
+
+@router.get("/versions/{version_id}", response_model=VersionOut)
+async def get_version(
+    version_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    version, _, _ = await get_version_for_user(db, version_id, current_user.id)
+    return version
+
+
+@router.get("/versions/{version_id}/preview")
+async def preview_version(
+    version_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    version, scene, _ = await get_version_for_user(db, version_id, current_user.id)
+    diff = compute_version_diff(version.config_json_snapshot, scene.config_json)
+    return {
+        "version": version,
+        "config_json_snapshot": version.config_json_snapshot,
+        "diff_from_current_draft": diff,
+    }
+
+
+@router.post("/versions/{version_id}/restore", response_model=VersionOut)
+async def restore_version(
+    version_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    version, scene, _ = await get_version_for_user(db, version_id, current_user.id)
+    scene, new_version = await restore_version_as_new_draft(
+        db, scene, version, user_email=current_user.email
+    )
+    return new_version
+
+
+@router.post("/versions/{version_id}/publish", response_model=VersionOut)
+async def publish_version(
+    version_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    version, scene, _ = await get_version_for_user(db, version_id, current_user.id)
+    scene.status = "published"
+    scene.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+    return version
+
+
+@router.post("/versions/{version_id}/archive", response_model=VersionOut)
+async def archive_version(
+    version_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    version, scene, _ = await get_version_for_user(db, version_id, current_user.id)
+    scene.status = "archived"
+    scene.updated_at = datetime.now(timezone.utc)
+    await db.flush()
+    return version
 
 
 @router.get("/scenes/{scene_id}/versions/{version_id}")
@@ -58,14 +133,8 @@ async def get_version_details(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    scene = await _get_scene_for_user(scene_id, current_user, db)
-    result = await db.execute(
-        select(SceneVersion).where(SceneVersion.id == version_id, SceneVersion.scene_id == scene_id)
-    )
-    version = result.scalar_one_or_none()
-    if not version:
-        raise HTTPException(status_code=404, detail="Version not found")
-
+    scene, _ = await get_scene_for_user(db, scene_id, current_user.id)
+    version, _, _ = await get_version_for_user(db, version_id, current_user.id)
     diff = compute_version_diff(version.config_json_snapshot, scene.config_json)
     return {
         "version": version,
@@ -80,35 +149,8 @@ async def rollback_to_version(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    scene = await _get_scene_for_user(scene_id, current_user, db)
-    result = await db.execute(
-        select(SceneVersion).where(SceneVersion.id == version_id, SceneVersion.scene_id == scene_id)
+    version, scene, _ = await get_version_for_user(db, version_id, current_user.id)
+    scene, new_version = await restore_version_as_new_draft(
+        db, scene, version, user_email=current_user.email
     )
-    target_version = result.scalar_one_or_none()
-    if not target_version:
-        raise HTTPException(status_code=404, detail="Version not found")
-
-    # Get max version number to append new rollback version
-    max_ver_q = await db.execute(
-        select(func.max(SceneVersion.version_number)).where(SceneVersion.scene_id == scene_id)
-    )
-    max_ver = max_ver_q.scalar() or 0
-    new_version_num = max_ver + 1
-
-    # Restore config to scene
-    scene.config_json = target_version.config_json_snapshot
-    scene.updated_at = datetime.now(timezone.utc)
-
-    # Create new snapshot documenting rollback action (never overwrite history!)
-    new_version = SceneVersion(
-        scene_id=scene_id,
-        version_number=new_version_num,
-        config_json_snapshot=target_version.config_json_snapshot,
-        change_summary=f"Rollback to version v{target_version.version_number}",
-        created_by=current_user.id,
-    )
-    db.add(new_version)
-    await db.flush()
-
-    logger.info("rolled back scene=%s to version v%d, created version v%d", scene.id, target_version.version_number, new_version_num)
     return new_version

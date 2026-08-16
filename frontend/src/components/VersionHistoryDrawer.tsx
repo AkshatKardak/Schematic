@@ -81,26 +81,18 @@ export default function VersionHistoryDrawer({ isOpen, sceneId, onClose }: Props
                 Diff: v{diffData.version.version_number} vs Current Draft
               </h4>
 
-              <div className="space-y-2 text-xs font-mono bg-blueprint-paper/30 p-3 rounded border border-steel-border">
-                {diffData.diff_from_current.added_stages.length > 0 && (
-                  <p className="text-olive-success">+ Added stages: {diffData.diff_from_current.added_stages.join(', ')}</p>
-                )}
-                {diffData.diff_from_current.removed_stages.length > 0 && (
-                  <p className="text-oxide-red">- Removed stages: {diffData.diff_from_current.removed_stages.join(', ')}</p>
-                )}
-                {diffData.diff_from_current.modified_stages.map((m, idx) => (
-                  <div key={idx} className="text-graphite-text">
-                    <span className="font-bold">~ Stage '{m.title}':</span>
-                    <ul className="pl-3 list-disc text-[11px] text-graphite-muted">
-                      {m.changes.map((c, ci) => <li key={ci}>{c}</li>)}
-                    </ul>
+              <div className="space-y-2 text-xs font-mono bg-[#050E18] p-3 rounded border border-slate-800 text-slate-200">
+                {diffData.diff_from_current.stage_changes?.map((ch: any, idx: number) => (
+                  <div key={idx} className="flex items-center justify-between py-1 border-b border-slate-800/60 text-[11px]">
+                    <span className="font-semibold">{ch.title}</span>
+                    <span className={`px-1.5 py-0.2 uppercase font-bold rounded text-[9px] ${
+                      ch.change_type === 'added' ? 'bg-emerald-500/20 text-emerald-300' : ch.change_type === 'removed' ? 'bg-rose-500/20 text-rose-300' : 'bg-cyan-500/20 text-cyan-300'
+                    }`}>{ch.change_type}</span>
                   </div>
                 ))}
-                {!diffData.diff_from_current.added_stages.length &&
-                  !diffData.diff_from_current.removed_stages.length &&
-                  !diffData.diff_from_current.modified_stages.length && (
-                    <p className="text-graphite-muted">Identical configuration</p>
-                  )}
+                {(!diffData.diff_from_current.stage_changes || diffData.diff_from_current.stage_changes.length === 0) && (
+                  <p className="text-slate-400">Identical configuration</p>
+                )}
               </div>
 
               <button

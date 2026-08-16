@@ -5,7 +5,7 @@ import SpatialCard from './SpatialCard'
 const EXAMPLES = [
   {
     id: 'data-pipeline',
-    label: '01 // DATA',
+    label: 'DATA PIPELINE',
     industry: 'Data Engineering',
     name: 'Real-Time Streaming ETL Pipeline',
     description:
@@ -16,7 +16,7 @@ const EXAMPLES = [
   },
   {
     id: 'order-fulfillment',
-    label: '02 // LOGISTICS',
+    label: 'LOGISTICS FLOW',
     industry: 'E-Commerce Logistics',
     name: 'Automated Order Fulfillment Flow',
     description:
@@ -27,7 +27,7 @@ const EXAMPLES = [
   },
   {
     id: 'iot-gateway',
-    label: '03 // HARDWARE',
+    label: 'HARDWARE MESH',
     industry: 'IoT & Telemetry',
     name: 'IoT Industrial Mesh Gateway',
     description:
@@ -38,7 +38,7 @@ const EXAMPLES = [
   },
   {
     id: 'approval-pipeline',
-    label: '04 // SAAS',
+    label: 'SAAS PIPELINE',
     industry: 'Enterprise Governance',
     name: 'Multi-Stage Document Approval Tree',
     description:
@@ -49,7 +49,7 @@ const EXAMPLES = [
   },
   {
     id: 'warehouse-pick',
-    label: '05 // ROBOTICS',
+    label: 'ROBOTICS GRID',
     industry: 'Supply Chain',
     name: 'Robotic Pick-Path Spatial Grid',
     description:
@@ -60,7 +60,7 @@ const EXAMPLES = [
   },
   {
     id: 'ml-inference',
-    label: '06 // AI SYSTEM',
+    label: 'AI SYSTEM',
     industry: 'Artificial Intelligence',
     name: 'LLM Inference & Guardrail Pipeline',
     description:
@@ -100,7 +100,7 @@ export default function ExamplesSection() {
         {/* Header */}
         <div className="mb-12">
           <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            // INTERACTIVE SHOWCASE EXAMPLES
+            INTERACTIVE SHOWCASE EXAMPLES
           </p>
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
             Real-World Product Flow Explainer Scenes.
@@ -173,7 +173,7 @@ export default function ExamplesSection() {
                         {ex.stages.map((stage, idx) => (
                           <div
                             key={stage}
-                            className={`flex items-center justify-between p-2 rounded border font-mono text-xs transition-all ${
+                            className={`flex items-center justify-between p-2 rounded border font-mono text-xs transition-[color,background-color,border-color,opacity,transform] ${
                               isSimulating
                                 ? 'border-brass bg-brass/10 text-brass animate-pulse'
                                 : 'border-chalk-line/10 bg-blueprint-ink/80 text-chalk-line/80'
@@ -181,7 +181,7 @@ export default function ExamplesSection() {
                           >
                             <span className="text-[10px] opacity-40">0{idx + 1}</span>
                             <span className="font-semibold">{stage}</span>
-                            <span className="text-[9px] text-brass">// OK</span>
+                            <span className="text-[9px] text-brass">OK</span>
                           </div>
                         ))}
                       </div>

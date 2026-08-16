@@ -68,7 +68,7 @@ export default function Register() {
               SCHEMATIC
             </Link>
             <p className="font-mono text-[10px] text-chalk-line/50 uppercase tracking-widest mt-1">
-              3D Spatial Flow Engine // v2.4
+              3D Spatial Flow Engine · v2.4
             </p>
           </div>
 
@@ -77,7 +77,7 @@ export default function Register() {
               <div className="flex items-center gap-2 mb-1">
                 <span className="w-2 h-2 rounded-full bg-signal-cyan animate-pulse" />
                 <span className="font-mono text-[10px] uppercase tracking-widest text-signal-cyan font-bold">
-                  // ARCHITECT INITIALIZATION
+                  ARCHITECT INITIALIZATION
                 </span>
               </div>
               <h1 className="font-heading text-2xl sm:text-3xl font-bold uppercase tracking-tight text-chalk-line">
@@ -98,7 +98,7 @@ export default function Register() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ada Lovelace"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-all"
+                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>
@@ -112,7 +112,7 @@ export default function Register() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ada@domain.com"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-all"
+                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>
@@ -126,7 +126,7 @@ export default function Register() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-all"
+                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                   minLength={6}
                 />
@@ -141,7 +141,7 @@ export default function Register() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-all"
+                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>
@@ -155,7 +155,7 @@ export default function Register() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-all transform active:scale-[0.99] shadow-lg disabled:opacity-50 mt-2"
+                className="w-full rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-[color,background-color,border-color,opacity,transform] transform active:scale-[0.99] shadow-lg disabled:opacity-50 mt-2"
               >
                 {isLoading ? 'Creating Workspace...' : 'Initialize Account →'}
               </button>

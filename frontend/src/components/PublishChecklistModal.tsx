@@ -50,9 +50,9 @@ export default function PublishChecklistModal({
               </div>
 
               <div className="space-y-2">
-                {checklist?.checks.map((chk) => (
+                {checklist?.checks.map((chk: any, idx: number) => (
                   <div
-                    key={chk.key}
+                    key={chk.key || chk.id || idx}
                     className={`p-3 rounded border flex items-start gap-3 ${
                       chk.passed ? 'border-olive-success/30 bg-olive-success/5' : 'border-oxide-red/30 bg-oxide-red/5'
                     }`}

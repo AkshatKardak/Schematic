@@ -1,3 +1,6 @@
+@import './styles/tokens.css';
+@import './styles/motion.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -34,16 +37,6 @@ p, li { text-wrap: pretty; }
   outline: 2px solid #A67C3D;
   outline-offset: 2px;
   border-radius: 2px;
-}
-
-/* ─── Reduced motion ─────────────────────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
 }
 
 button { cursor: pointer; }
@@ -86,7 +79,7 @@ button { cursor: pointer; }
            bg-brass text-blueprint-ink
            font-display font-semibold text-sm tracking-wide uppercase
            rounded-sm border border-brass
-           transition-all duration-200;
+           transition-colors duration-150;
   }
   .btn-brass:hover {
     filter: brightness(1.08);
@@ -102,7 +95,7 @@ button { cursor: pointer; }
            bg-transparent text-chalk-line
            font-display font-medium text-sm tracking-wide uppercase
            rounded-sm border border-chalk-line/30
-           transition-all duration-200;
+           transition-colors duration-150;
   }
   .btn-ghost:hover {
     @apply border-chalk-line/70 text-blueprint-paper;
@@ -158,7 +151,7 @@ button { cursor: pointer; }
   /* Schematic card (dark) */
   .card-dark {
     @apply bg-blueprint-ink border border-chalk-line/20 rounded-sm
-           transition-all duration-200;
+           transition-colors duration-150;
   }
   .card-dark:hover {
     @apply border-brass/60;
@@ -167,7 +160,7 @@ button { cursor: pointer; }
   /* Schematic card (light) */
   .card-light {
     @apply bg-blueprint-paper border border-graphite-text/10 rounded-sm
-           transition-all duration-200;
+           transition-colors duration-150;
   }
 
   /* Input — bottom-border only style */
@@ -196,7 +189,7 @@ button { cursor: pointer; }
   .sidebar-item {
     @apply flex items-center gap-3 px-4 py-2.5
            text-chalk-line/60 font-body text-sm
-           rounded-sm transition-all duration-200
+           rounded-sm transition-colors duration-150
            border-l-2 border-transparent;
   }
   .sidebar-item:hover {
@@ -241,7 +234,7 @@ button { cursor: pointer; }
   .pricing-card {
     @apply flex flex-col gap-6 p-8
            bg-transparent border border-chalk-line/30 rounded-sm
-           transition-all duration-200;
+           transition-[color,background-color,border-color,opacity,transform] duration-200;
   }
   .pricing-card:hover {
     @apply border-chalk-line/70;
@@ -260,7 +253,7 @@ button { cursor: pointer; }
   /* Dot nav (template gallery) */
   .dot-nav-item {
     @apply w-2 h-2 rounded-full bg-chalk-line/30
-           transition-all duration-300 cursor-pointer;
+           transition-colors transition-transform duration-150 cursor-pointer;
   }
   .dot-nav-item.active {
     @apply bg-brass scale-125;

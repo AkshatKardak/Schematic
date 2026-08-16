@@ -47,9 +47,9 @@ def upgrade() -> None:
     # scenes — template_type and status as plain VARCHAR (matches enum names)
     op.create_table(
         'scenes',
-        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.String(length=64), nullable=False),
         sa.Column('project_id', sa.Integer(), nullable=False),
-        sa.Column('title', sa.String(length=255), nullable=False),
+        sa.Column('title', sa.String(length=255), nullable=True),
         sa.Column('template_type', sa.String(length=50), nullable=False, server_default='linear_pipeline'),
         sa.Column('status', sa.String(length=20), nullable=False, server_default='draft'),
         sa.Column('share_slug', sa.String(length=64), nullable=True),
@@ -68,8 +68,8 @@ def upgrade() -> None:
     # stages
     op.create_table(
         'stages',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('scene_id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.String(length=64), nullable=False),
+        sa.Column('scene_id', sa.String(length=64), nullable=False),
         sa.Column('title', sa.String(length=255), nullable=False),
         sa.Column('body', sa.Text(), nullable=True),
         sa.Column('order_index', sa.Integer(), nullable=False, server_default='0'),
@@ -85,7 +85,7 @@ def upgrade() -> None:
     # assets
     op.create_table(
         'assets',
-        sa.Column('id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.String(length=64), nullable=False),
         sa.Column('project_id', sa.Integer(), nullable=False),
         sa.Column('uploader_id', sa.Integer(), nullable=False),
         sa.Column('asset_type', sa.String(length=20), nullable=False),
@@ -103,14 +103,14 @@ def upgrade() -> None:
     # analytics_events
     op.create_table(
         'analytics_events',
-        sa.Column('id', sa.Integer(), nullable=False),
-        sa.Column('scene_id', sa.Integer(), nullable=False),
+        sa.Column('id', sa.String(length=64), nullable=False),
+        sa.Column('scene_id', sa.String(length=64), nullable=False),
         sa.Column('event_type', sa.String(length=30), nullable=False),
         sa.Column('stage_index', sa.Integer(), nullable=True),
         sa.Column('session_id', sa.String(length=64), nullable=True),
         sa.Column('ip_hash', sa.String(length=64), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
-        sa.CheckConstraint("event_type IN ('view','stage_reached','scroll_complete')", name='ck_analytics_event_type'),
+        sa.CheckConstraint("event_type IN ('view','stage_reached','scroll_complete','presentation_started','presentation_completed','stage_viewed','stage_skipped','stage_replayed','node_clicked','asset_opened','simulation_started','simulation_completed','simulation_failed','viewer_paused','viewer_changed_speed')", name='ck_analytics_event_type'),
         sa.ForeignKeyConstraint(['scene_id'], ['scenes.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id'),
     )

@@ -6,7 +6,7 @@ export default function ProductSection() {
 
   const features = [
     {
-      label: '01 // PARAMETRIC CURVE COMPILER',
+      label: 'PARAMETRIC CURVE COMPILER',
       title: 'Scroll-Driven 3D Interpolation',
       description:
         'Camera trajectories and packet movement are calculated deterministically along Catmull-Rom splines as the visitor scrolls — yielding agency-level 3D storytelling with zero video rendering required.',
@@ -14,7 +14,7 @@ export default function ProductSection() {
       color: '#4CB8C4',
     },
     {
-      label: '02 // VECTOR NODE TOPOLOGIES',
+      label: 'VECTOR NODE TOPOLOGIES',
       title: 'Preset & Custom 3D Topologies',
       description:
         'Select from 4 pre-calculated 3D topologies — Linear Pipeline, Hub & Spoke, Warehouse Spatial Grid, or Branching Logic Trees — or compile custom node graph arrays.',
@@ -22,7 +22,7 @@ export default function ProductSection() {
       color: '#A67C3D',
     },
     {
-      label: '03 // MARKDOWN TO SCENE COMPILER',
+      label: 'MARKDOWN TO SCENE COMPILER',
       title: 'Documentation-Driven Generation',
       description:
         'Version control your 3D explainer directly alongside product docs. Schematic parses structured Markdown and YAML specs into validated 3D stage scenes automatically.',
@@ -30,7 +30,7 @@ export default function ProductSection() {
       color: '#6E8B5C',
     },
     {
-      label: '04 // REAL-TIME TELEMETRY ANALYTICS',
+      label: 'REAL-TIME TELEMETRY ANALYTICS',
       title: 'Stage Drop-Off & Scroll Funnels',
       description:
         'Track genuine visitor engagement signal. Measure exact view counts, average scroll-completion rates, and per-stage drop-off heatmaps to refine your product message.',
@@ -45,7 +45,7 @@ export default function ProductSection() {
         {/* Header */}
         <div className="mb-16">
           <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            // PLATFORM CAPABILITIES & ARCHITECTURE
+            PLATFORM CAPABILITIES & ARCHITECTURE
           </p>
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
             A system is not a static screenshot.
@@ -65,7 +65,7 @@ export default function ProductSection() {
                 <button
                   key={feat.label}
                   onClick={() => setActiveFeature(i)}
-                  className={`w-full text-left p-6 rounded border transition-all duration-300 ${
+                  className={`w-full text-left p-6 rounded border transition-[color,background-color,border-color,opacity,transform] duration-300 ${
                     isActive
                       ? 'border-brass bg-brass/10 shadow-lg'
                       : 'border-chalk-line/10 bg-blueprint-ink/40 hover:border-chalk-line/30'

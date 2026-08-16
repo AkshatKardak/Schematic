@@ -62,7 +62,7 @@ export default function FeatureTrio() {
               >{title}</h3>
               <p className="body-dark max-w-lg">{body}</p>
             </div>
-            <div className="hidden md:flex items-center self-center text-chalk-line/20 group-hover:text-brass transition-all duration-300 group-hover:translate-x-1">
+            <div className="hidden md:flex items-center self-center text-chalk-line/20 group-hover:text-brass transition-[color,background-color,border-color,opacity,transform] duration-300 group-hover:translate-x-1">
               <span className="font-mono text-sm">→</span>
             </div>
           </div>

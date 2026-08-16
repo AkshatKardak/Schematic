@@ -59,7 +59,7 @@ export default function Login() {
               SCHEMATIC
             </Link>
             <p className="font-mono text-[10px] text-chalk-line/50 uppercase tracking-widest mt-1">
-              3D Spatial Flow Engine // v2.4
+              3D Spatial Flow Engine · v2.4
             </p>
           </div>
 
@@ -68,7 +68,7 @@ export default function Login() {
               <div className="flex items-center gap-2 mb-1">
                 <span className="w-2 h-2 rounded-full bg-brass animate-pulse" />
                 <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
-                  // ARCHITECT AUTHENTICATION
+                  ARCHITECT AUTHENTICATION
                 </span>
               </div>
               <h1 className="font-heading text-2xl sm:text-3xl font-bold uppercase tracking-tight text-chalk-line">
@@ -89,7 +89,7 @@ export default function Login() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="architect@domain.com"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-all"
+                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>
@@ -105,7 +105,7 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-all"
+                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                   minLength={6}
                 />
@@ -120,7 +120,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full rounded bg-brass py-3.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-all transform active:scale-[0.99] shadow-lg disabled:opacity-50"
+                className="w-full rounded bg-brass py-3.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-[color,background-color,border-color,opacity,transform] transform active:scale-[0.99] shadow-lg disabled:opacity-50"
               >
                 {isLoading ? 'Authenticating...' : 'Sign In →'}
               </button>

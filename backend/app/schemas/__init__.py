@@ -50,7 +50,29 @@ from app.schemas.asset import (
 # Analytics
 from app.schemas.analytics import (
     AnalyticsEventCreate,
+    BatchEventsCreate,
     AnalyticsSummaryResponse,
+    AnalyticsFunnelResponse,
+    ViewerFeedbackCreate,
+    ViewerFeedbackResponse,
+)  # noqa: F401
+
+# AI Generation
+from app.schemas.ai_generation import (
+    AiGenerationCreate,
+    AiGenerationResponse,
+    AiGenerationOptions,
+    AiGenerationApplyRequest,
+    AiSourceReferenceSchema,
+)  # noqa: F401
+
+# Simulation
+from app.schemas.simulation import (
+    SimulationCreate,
+    SimulationResponse,
+    SimulationRunResponse,
+    SimulationStepConfig,
+    SimulationEventResponse,
 )  # noqa: F401
 
 __all__ = [
@@ -67,5 +89,12 @@ __all__ = [
     # asset
     "AssetResponse", "UploadUrlRequest", "UploadUrlResponse",
     # analytics
-    "AnalyticsEventCreate", "AnalyticsSummaryResponse",
+    "AnalyticsEventCreate", "BatchEventsCreate", "AnalyticsSummaryResponse",
+    "AnalyticsFunnelResponse", "ViewerFeedbackCreate", "ViewerFeedbackResponse",
+    # ai
+    "AiGenerationCreate", "AiGenerationResponse", "AiGenerationOptions",
+    "AiGenerationApplyRequest", "AiSourceReferenceSchema",
+    # simulation
+    "SimulationCreate", "SimulationResponse", "SimulationRunResponse",
+    "SimulationStepConfig", "SimulationEventResponse",
 ]

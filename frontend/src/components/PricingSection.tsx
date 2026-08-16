@@ -67,7 +67,7 @@ export default function PricingSection() {
         {/* Header */}
         <div className="text-center max-w-3xl mx-auto mb-12">
           <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            // TRANSPARENT PRICING TIERS
+            TRANSPARENT PRICING TIERS
           </p>
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line mb-4">
             Start Building Your 3D Explainer Today.
@@ -80,7 +80,7 @@ export default function PricingSection() {
           <div className="mt-8 inline-flex items-center gap-4 rounded-full border border-chalk-line/20 bg-blueprint-ink/80 p-1.5 backdrop-blur-md">
             <button
               onClick={() => setAnnual(false)}
-              className={`px-5 py-2 rounded-full font-mono text-xs uppercase tracking-widest transition-all ${
+              className={`px-5 py-2 rounded-full font-mono text-xs uppercase tracking-widest transition-[color,background-color,border-color,opacity,transform] ${
                 !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
@@ -88,7 +88,7 @@ export default function PricingSection() {
             </button>
             <button
               onClick={() => setAnnual(true)}
-              className={`px-5 py-2 rounded-full font-mono text-xs uppercase tracking-widest transition-all ${
+              className={`px-5 py-2 rounded-full font-mono text-xs uppercase tracking-widest transition-[color,background-color,border-color,opacity,transform] ${
                 annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
@@ -139,7 +139,7 @@ export default function PricingSection() {
 
               <Link
                 to={plan.path}
-                className={`w-full text-center py-3 rounded font-mono text-xs uppercase tracking-widest font-bold transition-all ${
+                className={`w-full text-center py-3 rounded font-mono text-xs uppercase tracking-widest font-bold transition-[color,background-color,border-color,opacity,transform] ${
                   plan.featured
                     ? 'bg-brass text-blueprint-ink hover:bg-polished-brass'
                     : 'border border-chalk-line/30 text-chalk-line hover:border-brass hover:text-brass'

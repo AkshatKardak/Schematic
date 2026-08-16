@@ -1,20 +1,30 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import { api } from '../lib/api'
-import type { Scene } from '../lib/types'
+import type { Scene, Stage, StageConfig } from '../lib/types'
 import InlinePulse from '../components/Spinner'
+import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 
-function PresentScene({ stages, activeIdx }: { stages: any; activeIdx: number }) {
-  const count = Array.isArray(stages) ? stages.length : 0
-  const spacing = 2.2
-  const positions: [number,number,number][] = Array.from({ length: count }, (_, i) => [
-    i * spacing - ((count - 1) * spacing) / 2, 0, 0,
-  ])
+type PresentableStage = Pick<Stage, 'title' | 'description'> | StageConfig
+
+function PresentScene({ stageCount, activeIdx }: { stageCount: number; activeIdx: number }) {
+  const positions = useMemo(() => {
+    const spacing = 2.2
+    return Array.from({ length: stageCount }, (_, index): [number, number, number] => [
+      index * spacing - ((stageCount - 1) * spacing) / 2, 0, 0,
+    ])
+  }, [stageCount])
+
   return (
-    <Canvas camera={{ position: [0, 0, count * 1.8 + 3], fov: 50 }} gl={{ alpha: true }}>
+    <Canvas
+      frameloop="demand"
+      dpr={[1, 1.5]}
+      camera={{ position: [0, 0, stageCount * 1.8 + 3], fov: 50 }}
+      gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
+    >
       {positions.map((pos, i) => (
         <mesh key={i} position={pos}>
           <boxGeometry args={[0.5, 0.5, 0.5]} />
@@ -52,19 +62,19 @@ export default function PresentationMode() {
     enabled: !!shareSlug,
   })
 
-  const stageList = scene?.stages || (scene?.config_json?.stages as any[]) || []
+  const stageList: PresentableStage[] = scene?.stages ?? scene?.config_json.stages ?? []
+  const maxStageIndex = Math.max(0, stageList.length - 1)
 
   const handleKey = useCallback((e: KeyboardEvent) => {
     if (!scene) return
-    const list = scene?.stages || (scene?.config_json?.stages as any[]) || []
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
-      setActiveIdx(i => Math.min(i + 1, list.length - 1))
+      setActiveIdx((index) => Math.min(index + 1, maxStageIndex))
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
       setActiveIdx(i => Math.max(i - 1, 0))
     }
     if (e.key === 'Escape') navigate(`/p/${shareSlug}`)
-  }, [scene, shareSlug, navigate])
+  }, [maxStageIndex, navigate, scene, shareSlug])
 
   useEffect(() => {
     document.addEventListener('keydown', handleKey)
@@ -88,11 +98,13 @@ export default function PresentationMode() {
   return (
     <div
       className="min-h-screen bg-blueprint-ink text-blueprint-paper flex flex-col"
-      onClick={() => setActiveIdx(i => Math.min(i + 1, stageList.length - 1))}
+      onClick={() => setActiveIdx((index) => Math.min(index + 1, maxStageIndex))}
     >
       {/* 3D scene fills the screen */}
       <div className="flex-1">
-        <PresentScene stages={stageList} activeIdx={activeIdx} />
+        <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Presentation preview unavailable</div>}>
+          <PresentScene stageCount={stageList.length} activeIdx={activeIdx} />
+        </CanvasErrorBoundary>
       </div>
 
       {/* Stage info overlay */}
@@ -102,7 +114,7 @@ export default function PresentationMode() {
             {String(activeIdx + 1).padStart(2,'0')} / {String(stageList.length).padStart(2,'0')}
           </p>
           <h1 className="font-display text-4xl font-bold mb-4">{stage?.title}</h1>
-          <p className="font-body text-chalk-line text-base leading-relaxed">{stage?.description}</p>
+          <p className="font-body text-chalk-line text-base leading-relaxed">{stage?.description ?? ''}</p>
         </div>
       </div>
 

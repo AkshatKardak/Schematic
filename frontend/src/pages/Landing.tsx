@@ -1,5 +1,5 @@
 /**
- * Landing.tsx — Sazabi-style storytelling experience + full landing sections + 3D spatial cursor movement
+ * Landing.tsx — Sazabi-style storytelling experience + full landing sections
  */
 
 import { useRef, useState } from 'react'
@@ -7,25 +7,19 @@ import Nav from '../components/Nav'
 import Loader from '../components/Loader'
 import SchematicEngine, { type SchematicEngineHandle } from '../components/SchematicEngine'
 import EngineHUD from '../components/EngineHUD'
+import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 import ProductSection from '../components/ProductSection'
 import TemplatesSection from '../components/TemplatesSection'
 import ExamplesSection from '../components/ExamplesSection'
 import PricingSection from '../components/PricingSection'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
-import { useSpatialPointer } from '../lib/useSpatialPointer'
 
-const TOTAL_SCREENS = 10  // 10 chapters × ~100vh each
+const TOTAL_SCREENS = 7  // 6 story chapters + hero buffer
 
 export default function Landing() {
   const engineRef = useRef<SchematicEngineHandle>(null)
   const [loaded, setLoaded] = useState(false)
-  const { rotateX, rotateY } = useSpatialPointer(0.35)
-
-  const reducedMotion =
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
 
   return (
     <div
@@ -33,34 +27,37 @@ export default function Landing() {
         background: '#060E18',
         overflowX: 'hidden',
         perspective: '1200px',
+        minHeight: '100vh',
       }}
     >
-      {/* ─── cinematic loader */}
-      {!reducedMotion && !loaded && (
+      {/* ─── Cinematic Loader ─── */}
+      {!loaded && (
         <Loader onDone={() => setLoaded(true)} />
       )}
 
-      {/* ─── minimal top nav */}
+      {/* ─── Top Navigation Bar ─── */}
       <Nav />
 
-      {/* ─── persistent 3D canvas (fixed, behind everything) */}
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 0,
-          opacity: loaded || reducedMotion ? 1 : 0,
-          transition: 'opacity 1200ms cubic-bezier(0.16,1,0.3,1)',
-          pointerEvents: 'none',
-        }}
-      >
-        <SchematicEngine ref={engineRef} />
-      </div>
+      {/* ─── Persistent 3D Canvas ─── */}
+      <CanvasErrorBoundary>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 0,
+            opacity: loaded ? 1 : 0,
+            transition: 'opacity 700ms cubic-bezier(0.16, 1, 0.3, 1)',
+            pointerEvents: 'none',
+          }}
+        >
+          <SchematicEngine ref={engineRef} />
+        </div>
+      </CanvasErrorBoundary>
 
-      {/* ─── HTML HUD overlay */}
-      <EngineHUD />
+      {/* ─── Interactive HUD & Storyline Overlay ─── */}
+      {loaded && <EngineHUD />}
 
-      {/* ─── scroll spacer for 3D camera track */}
+      {/* ─── Scroll Spacer for 3D Camera Track ─── */}
       <div
         id="engine-scroll-spacer"
         style={{
@@ -71,14 +68,8 @@ export default function Landing() {
         }}
       />
 
-      {/* ─── FULL LANDING PAGE SECTIONS (Scrollable DOM Content with Sazabi 3D Spatial Tilt) */}
-      <div
-        className="relative z-20 transition-transform duration-150 ease-out"
-        style={{
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`,
-          transformStyle: 'preserve-3d',
-        }}
-      >
+      {/* ─── Full Product Sections Following Narrative ─── */}
+      <div className="relative z-20">
         <ProductSection />
         <TemplatesSection />
         <ExamplesSection />

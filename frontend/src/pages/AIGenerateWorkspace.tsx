@@ -1,0 +1,300 @@
+import React, { useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import {
+  Sparkles,
+  FileCode,
+  GitBranch,
+  Terminal,
+  Database,
+  Layers,
+  CheckCircle2,
+  AlertTriangle,
+  RotateCcw,
+  PlusCircle,
+  FileText,
+  Copy,
+  ExternalLink,
+  ShieldCheck,
+  Zap,
+} from 'lucide-react'
+import ProjectWorkspaceLayout from '../components/ProjectWorkspaceLayout'
+import { useCreateAiGeneration, useAiGeneration, useApplyAiGeneration, useScenesForProject } from '../lib/hooks'
+
+const FORMAT_OPTIONS = [
+  { id: 'natural_language', label: 'Natural Language Prompt', icon: Sparkles, placeholder: 'Describe your cloud infrastructure or microservice architecture in plain English...' },
+  { id: 'openapi', label: 'OpenAPI / Swagger', icon: FileCode, placeholder: 'paste swagger: "2.0" or openapi: 3.0.0 JSON / YAML spec here...' },
+  { id: 'mermaid', label: 'Mermaid Diagram', icon: GitBranch, placeholder: 'graph TD\n  A[Client Request] --> B[API Gateway]\n  B --> C[Auth Service]\n  C --> D[(PostgreSQL)]' },
+  { id: 'docker_compose', label: 'Docker Compose', icon: Terminal, placeholder: 'version: "3.8"\nservices:\n  web:\n    image: nginx\n  db:\n    image: postgres' },
+  { id: 'sql_ddl', label: 'SQL DDL Schema', icon: Database, placeholder: 'CREATE TABLE users (id SERIAL PRIMARY KEY, name VARCHAR(255));\nCREATE TABLE orders (...);' },
+  { id: 'github_repo', label: 'GitHub Repository URL', icon: ExternalLink, placeholder: 'https://github.com/org/repo-name' },
+  { id: 'markdown', label: 'Markdown Spec', icon: FileText, placeholder: '# Architecture Spec\n## Stage 1: API Gateway\n## Stage 2: Microservice' },
+]
+
+export default function AIGenerateWorkspace() {
+  const { id } = useParams<{ id: string }>()
+  const projectId = id || '1'
+  const navigate = useNavigate()
+
+  const [inputFormat, setInputFormat] = useState('natural_language')
+  const [inputText, setInputText] = useState('')
+  const [visualStyle, setVisualStyle] = useState('modern_dark')
+  const [detailLevel, setDetailLevel] = useState('detailed')
+  const [activeJobId, setActiveJobId] = useState<string | null>(null)
+
+  const { data: scenes = [] } = useScenesForProject(projectId)
+  const currentScene = scenes[0]
+
+  const createAiMutation = useCreateAiGeneration()
+  const applyAiMutation = useApplyAiGeneration()
+  const { data: jobData, isLoading: jobLoading } = useAiGeneration(activeJobId || '')
+
+  const currentFormatMeta = FORMAT_OPTIONS.find((f) => f.id === inputFormat) || FORMAT_OPTIONS[0]
+
+  const handleGenerate = () => {
+    if (!inputText.trim()) return
+
+    createAiMutation.mutate(
+      {
+        project_id: projectId,
+        scene_id: currentScene?.id || null,
+        input_format: inputFormat,
+        input_content: inputText,
+        options: {
+          visual_style: visualStyle,
+          detail_level: detailLevel,
+        },
+      },
+      {
+        onSuccess: (data) => {
+          setActiveJobId(data.id)
+        },
+      }
+    )
+  }
+
+  const handleApply = (mode: 'replace_scene' | 'create_new_scene' | 'append_stages') => {
+    if (!activeJobId) return
+
+    applyAiMutation.mutate(
+      {
+        id: activeJobId,
+        payload: { mode, scene_id: mode === 'replace_scene' ? currentScene?.id : null },
+      },
+      {
+        onSuccess: () => {
+          navigate(`/projects/${projectId}/builder`)
+        },
+      }
+    )
+  }
+
+  return (
+    <ProjectWorkspaceLayout activeTab="generate">
+      <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
+        {/* Header Title Banner */}
+        <div className="flex items-center justify-between bg-gradient-to-r from-purple-900/30 via-indigo-900/20 to-slate-900/40 p-5 rounded-2xl border border-purple-500/20 shadow-xl">
+          <div className="space-y-1">
+            <div className="flex items-center space-x-2">
+              <Sparkles className="w-5 h-5 text-purple-400" />
+              <h1 className="text-xl font-bold text-white">AI Schematic Generator</h1>
+              <span className="px-2 py-0.5 text-[10px] uppercase font-bold rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                Source-Backed AI
+              </span>
+            </div>
+            <p className="text-xs text-slate-300">
+              Transform natural language prompts, OpenAPI specs, Mermaid charts, Docker Compose, or SQL DDL into interactive, versioned system schematics with 100% source traceability.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Column: Input Form & Options */}
+          <div className="lg:col-span-6 space-y-4">
+            <div className="bg-[#091B2E] border border-slate-800 rounded-xl p-4 space-y-4">
+              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                Select Input Source Type
+              </label>
+
+              {/* Source Format Selector Pills */}
+              <div className="flex flex-wrap gap-2">
+                {FORMAT_OPTIONS.map((fmt) => {
+                  const Icon = fmt.icon
+                  const selected = inputFormat === fmt.id
+                  return (
+                    <button
+                      key={fmt.id}
+                      onClick={() => setInputFormat(fmt.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 ${
+                        selected
+                          ? 'bg-purple-600 text-white shadow-md'
+                          : 'bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{fmt.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {/* Source Input Text Area */}
+              <div className="space-y-1">
+                <textarea
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                  placeholder={currentFormatMeta.placeholder}
+                  rows={8}
+                  className="w-full bg-[#050E18] text-slate-100 placeholder-slate-500 text-xs font-mono p-3 rounded-lg border border-slate-800 focus:outline-none focus:border-purple-500/60 transition resize-none"
+                />
+              </div>
+
+              {/* Style & Detail Level Selectors */}
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Visual Theme</label>
+                  <select
+                    value={visualStyle}
+                    onChange={(e) => setVisualStyle(e.target.value)}
+                    className="w-full bg-[#050E18] text-slate-200 text-xs p-2 rounded-lg border border-slate-800 focus:outline-none focus:border-purple-500/60"
+                  >
+                    <option value="modern_dark">Modern Dark (Glassmorphism)</option>
+                    <option value="blueprint">Cyber Blueprint</option>
+                    <option value="minimal_light">Minimal Light</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-400 mb-1">Detail Level</label>
+                  <select
+                    value={detailLevel}
+                    onChange={(e) => setDetailLevel(e.target.value)}
+                    className="w-full bg-[#050E18] text-slate-200 text-xs p-2 rounded-lg border border-slate-800 focus:outline-none focus:border-purple-500/60"
+                  >
+                    <option value="high_level">High Level System Overview</option>
+                    <option value="detailed">Detailed Component Pipeline</option>
+                    <option value="exhaustive">Exhaustive Microservice Flow</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Action Button */}
+              <button
+                onClick={handleGenerate}
+                disabled={createAiMutation.isPending || !inputText.trim()}
+                className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-lg shadow-lg transition flex items-center justify-center space-x-2 disabled:opacity-50"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{createAiMutation.isPending ? 'Submitting AI Request...' : 'Generate System Schematic'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Column: AI Job Status & Generated Schematic Preview */}
+          <div className="lg:col-span-6 space-y-4">
+            <div className="bg-[#091B2E] border border-slate-800 rounded-xl p-4 min-h-[440px] flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                  <h2 className="text-sm font-semibold text-white flex items-center space-x-2">
+                    <Zap className="w-4 h-4 text-amber-400" />
+                    <span>Generated Schematic Preview</span>
+                  </h2>
+                  {jobData?.status && (
+                    <span
+                      className={`px-2.5 py-0.5 text-xs rounded-full font-medium ${
+                        jobData.status === 'completed'
+                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                          : jobData.status === 'failed'
+                          ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20'
+                          : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 animate-pulse'
+                      }`}
+                    >
+                      {jobData.status.toUpperCase()}
+                    </span>
+                  )}
+                </div>
+
+                {/* Loading / Job Running State */}
+                {jobData?.status === 'running' || jobData?.status === 'pending' ? (
+                  <div className="py-16 text-center space-y-4">
+                    <div className="w-12 h-12 border-4 border-purple-500/30 border-t-purple-500 rounded-full animate-spin mx-auto" />
+                    <div className="space-y-1">
+                      <div className="text-sm font-medium text-purple-300">Parsing & Synthesizing Schematic...</div>
+                      <div className="text-xs text-slate-400">Extracting component boundaries, data paths & source references</div>
+                    </div>
+                  </div>
+                ) : jobData?.status === 'completed' ? (
+                  <div className="mt-4 space-y-4">
+                    {/* Summary Info */}
+                    <div className="bg-[#050E18] p-3 rounded-lg border border-slate-800 space-y-2">
+                      <div className="text-xs text-slate-300 font-semibold">
+                        {jobData.generated_schema?.stages?.length || 0} System Stages Identified
+                      </div>
+                      <div className="flex flex-wrap gap-2 text-[11px] text-slate-400">
+                        <span className="flex items-center space-x-1 bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded border border-emerald-500/20">
+                          <ShieldCheck className="w-3 h-3" />
+                          <span>{jobData.source_references?.length || 0} Source References Verified</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Stage Preview List */}
+                    <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                      {jobData.generated_schema?.stages?.map((stg: any, idx: number) => (
+                        <div key={idx} className="bg-[#050E18] p-2.5 rounded-lg border border-slate-800/80 flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            <span className="w-5 h-5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold flex items-center justify-center">
+                              {idx + 1}
+                            </span>
+                            <div>
+                              <div className="text-xs font-semibold text-slate-200">{stg.title}</div>
+                              <div className="text-[10px] text-slate-400">{stg.description}</div>
+                            </div>
+                          </div>
+                          <span className="text-[10px] text-slate-400 px-2 py-0.5 rounded bg-slate-800">
+                            {stg.layout_type || 'default'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : jobData?.status === 'failed' ? (
+                  <div className="py-12 text-center space-y-3">
+                    <AlertTriangle className="w-10 h-10 text-rose-400 mx-auto" />
+                    <div className="text-sm font-semibold text-rose-300">Generation Failed</div>
+                    <div className="text-xs text-slate-400">{jobData.error_message || 'Could not parse input format.'}</div>
+                  </div>
+                ) : (
+                  <div className="py-20 text-center text-slate-500 text-xs">
+                    Paste or enter source spec on the left and click "Generate System Schematic"
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom Apply Action Buttons */}
+              {jobData?.status === 'completed' && (
+                <div className="pt-4 border-t border-slate-800 grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => handleApply('replace_scene')}
+                    disabled={applyAiMutation.isPending}
+                    className="py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Apply to Scene Draft</span>
+                  </button>
+                  <button
+                    onClick={() => handleApply('create_new_scene')}
+                    disabled={applyAiMutation.isPending}
+                    className="py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>Save as New Scene</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </ProjectWorkspaceLayout>
+  )
+}

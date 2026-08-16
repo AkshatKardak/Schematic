@@ -1,20 +1,20 @@
-import { useState, useCallback } from 'react'
+import { useMemo, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Canvas } from '@react-three/fiber'
-import { Line, OrthographicCamera } from '@react-three/drei'
+import { Line } from '@react-three/drei'
 import api from '../lib/api'
 import type { Scene, TemplateType, HealthScore } from '../lib/types'
-import TemplatePreview from '../components/TemplatePreview'
 import StatusBadge from '../components/StatusBadge'
 import InlinePulse from '../components/Spinner'
 import HealthScoreBadge from '../components/HealthScoreBadge'
 import DraftFromDocsModal from '../components/DraftFromDocsModal'
 import PublishChecklistModal from '../components/PublishChecklistModal'
 import VersionHistoryDrawer from '../components/VersionHistoryDrawer'
+import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 
 const TEMPLATES: TemplateType[] = ['linear_pipeline','hub_spoke','warehouse_grid','branching']
 
@@ -30,15 +30,22 @@ const sceneSchema = z.object({
 })
 type FormData = z.infer<typeof sceneSchema>
 
-function LivePreview({ stages, activeIdx, template }: { stages: { title: string }[]; activeIdx: number; template: TemplateType }) {
-  const count = Math.max(stages.length, 1)
-  const spacing = 2.2
-  const positions: [number,number,number][] = Array.from({ length: count }, (_, i) => [
-    i * spacing - ((count - 1) * spacing) / 2, 0, 0,
-  ])
+function LivePreview({ stageCount, activeIdx }: { stageCount: number; activeIdx: number }) {
+  const positions = useMemo(() => {
+    const count = Math.max(stageCount, 1)
+    const spacing = 2.2
+    return Array.from({ length: count }, (_, index): [number, number, number] => [
+      index * spacing - ((count - 1) * spacing) / 2, 0, 0,
+    ])
+  }, [stageCount])
 
   return (
-    <Canvas gl={{ alpha: true }} camera={{ position: [0, 0, 8], fov: 50 }}>
+    <Canvas
+      frameloop="demand"
+      dpr={[1, 1.5]}
+      gl={{ alpha: true, antialias: false, powerPreference: 'high-performance' }}
+      camera={{ position: [0, 0, 8], fov: 50 }}
+    >
       {positions.map((pos, i) => (
         <mesh key={i} position={pos}>
           <boxGeometry args={[0.45, 0.45, 0.45]} />
@@ -86,12 +93,12 @@ export default function SceneBuilder() {
     enabled: !!scene?.id,
   })
 
-  const { register, control, handleSubmit, formState: { errors, isDirty }, setValue } = useForm<FormData>({
+  const { register, control, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(sceneSchema),
     defaultValues: { stages: [{ title: '', description: '', color: '#A67C3D', presenter_notes: '' }] },
   })
 
-  const { fields, append, remove, move } = useFieldArray({ control, name: 'stages' })
+  const { fields, append, remove } = useFieldArray({ control, name: 'stages' })
 
   const publish = useMutation({
     mutationFn: (sceneId: string) => api.post(`/scenes/${sceneId}/publish`, {}),
@@ -252,11 +259,9 @@ export default function SceneBuilder() {
                 backgroundSize: '40px 40px',
               }}
             />
-            <LivePreview
-              stages={fields}
-              activeIdx={activeIdx}
-              template={selectedTemplate}
-            />
+            <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Preview unavailable</div>}>
+              <LivePreview stageCount={fields.length} activeIdx={activeIdx} />
+            </CanvasErrorBoundary>
           </div>
           <div className="px-4 pb-3 flex items-center gap-4">
             <span className="font-mono text-xs text-graphite-muted uppercase tracking-widest">

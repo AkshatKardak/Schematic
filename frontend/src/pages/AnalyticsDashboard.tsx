@@ -1,152 +1,222 @@
-import { useParams, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { api } from '../lib/api'
-import type { AnalyticsSummary } from '../lib/types'
-import InlinePulse from '../components/Spinner'
+import React from 'react'
+import { useParams } from 'react-router-dom'
+import {
+  BarChart3,
+  TrendingDown,
+  Users,
+  Eye,
+  CheckCircle2,
+  AlertTriangle,
+  Lightbulb,
+  MessageSquare,
+  Star,
+  Award,
+  Sparkles,
+} from 'lucide-react'
+import ProjectWorkspaceLayout from '../components/ProjectWorkspaceLayout'
+import {
+  useProjectAnalyticsOverview,
+  useProjectAnalyticsFunnel,
+  useProjectAnalyticsInsights,
+  useProjectAnalyticsFeedback,
+} from '../lib/hooks'
 
 export default function AnalyticsDashboard() {
   const { id } = useParams<{ id: string }>()
-  const navigate = useNavigate()
+  const projectId = id || '1'
 
-  const { data, isLoading } = useQuery<AnalyticsSummary>({
-    queryKey: ['analytics', id],
-    queryFn: async () => {
-      const res = await api.get(`/scenes/${id}/analytics`)
-      return res.data
-    },
-    enabled: !!id,
-  })
-
-  const views = data?.view_count ?? data?.total_views ?? 0
-  const completionRate = data?.scroll_completion_rate ?? 0
-  const dropoffList = data?.per_stage_dropoff ?? data?.stage_dropoff ?? []
+  const { data: overview } = useProjectAnalyticsOverview(projectId)
+  const { data: funnel = [] } = useProjectAnalyticsFunnel(projectId)
+  const { data: insights = [] } = useProjectAnalyticsInsights(projectId)
+  const { data: feedback = [] } = useProjectAnalyticsFeedback(projectId)
 
   return (
-    <div className="min-h-screen bg-blueprint-paper">
-      <header className="sticky top-0 z-30 flex items-center justify-between px-8 py-4 border-b border-steel-border bg-blueprint-paper">
-        <button onClick={() => navigate('/dashboard')} className="font-display text-base font-semibold">
-          <span className="text-brass">SCH</span><span className="text-graphite-text">EMATIC</span>
-        </button>
-        <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted">Analytics</p>
-      </header>
-
-      <main className="max-w-4xl mx-auto px-8 py-12">
-        <h1 className="font-display text-2xl font-bold text-graphite-text uppercase tracking-tight mb-8">Scene Analytics</h1>
-
-        {isLoading ? (
-          <InlinePulse rows={6} />
-        ) : !data ? (
-          <p className="font-body text-sm text-graphite-muted">No analytics data yet. Share your scene to start collecting data.</p>
-        ) : (
-          <>
-            {/* KPI row */}
-            <div className="grid sm:grid-cols-3 gap-4 mb-12">
-              <div className="border border-steel-border rounded-lg p-5 bg-white">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted mb-2">Total Views</p>
-                <p className="font-display text-3xl font-bold text-graphite-text">{views.toLocaleString()}</p>
-              </div>
-              <div className="border border-steel-border rounded-lg p-5 bg-white">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted mb-2">Scroll Completion</p>
-                <p className="font-display text-3xl font-bold"
-                  style={{ color: completionRate > 0.5 ? '#6E8B5C' : '#B55239' }}
-                >
-                  {(completionRate * 100).toFixed(1)}%
-                </p>
-              </div>
-              <div className="border border-steel-border rounded-lg p-5 bg-white">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted mb-2">Stages</p>
-                <p className="font-display text-3xl font-bold text-graphite-text">{dropoffList.length}</p>
-              </div>
+    <ProjectWorkspaceLayout activeTab="analytics">
+      <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
+        {/* Top Header Banner */}
+        <div className="flex items-center justify-between bg-gradient-to-r from-indigo-900/30 via-slate-900/40 to-purple-900/20 p-5 rounded-2xl border border-indigo-500/20 shadow-xl">
+          <div className="space-y-1">
+            <div className="flex items-center space-x-2">
+              <BarChart3 className="w-5 h-5 text-indigo-400" />
+              <h1 className="text-xl font-bold text-white">Presentation Intelligence & Actionable Analytics</h1>
+              <span className="px-2 py-0.5 text-[10px] uppercase font-bold rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                Viewer Funnels & Recommendations
+              </span>
             </div>
+            <p className="text-xs text-slate-300">
+              Track viewer engagement drop-off funnels, gain AI-driven stage structure recommendations, and analyze viewer feedback ratings.
+            </p>
+          </div>
+        </div>
 
-            {/* Drop-off funnel */}
-            <div className="border border-steel-border rounded-lg p-6 bg-white mb-8">
-              <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted mb-6">Stage Drop-off Funnel</p>
-              <div className="space-y-3">
-                {dropoffList.map((s: any, i: number) => {
-                  const maxReached = (dropoffList[0]?.reached ?? dropoffList[0]?.reach_count ?? 1)
-                  const reachedVal = s.reached ?? s.reach_count ?? 0
-                  const pct = maxReached > 0 ? (reachedVal / maxReached) * 100 : 0
-                  const isLow = pct < 40
-                  return (
-                    <div key={i}>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="font-mono text-[10px] uppercase tracking-widest text-graphite-muted">
-                          Stage {String(i + 1).padStart(2, '0')}
-                        </span>
-                        <span
-                          className="font-mono text-[10px] uppercase tracking-widest"
-                          style={{ color: isLow ? '#B55239' : '#6E8B5C' }}
-                        >
-                          {reachedVal.toLocaleString()} ({pct.toFixed(0)}%)
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-steel-border/20 rounded-full overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all"
-                          style={{
-                            width: `${pct}%`,
-                            backgroundColor: isLow ? '#B55239' : '#6E8B5C',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
+        {/* Overview KPI Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="bg-[#091B2E] border border-slate-800 p-4 rounded-xl space-y-2">
+            <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+              <span>Total Views</span>
+              <Eye className="w-4 h-4 text-cyan-400" />
             </div>
+            <div className="text-2xl font-bold text-white">{overview?.total_views || 0}</div>
+            <div className="text-[10px] text-slate-500">{overview?.unique_viewers || 0} Unique Viewers</div>
+          </div>
 
-            {/* Spatial Scroll Heatmap */}
-            <div className="border border-steel-border rounded-lg p-6 bg-blueprint-paper/40">
-              <div className="flex items-center justify-between mb-4">
-                <p className="font-mono text-xs uppercase tracking-widest text-graphite-muted">Interactive Spatial Scroll Heatmap</p>
-                <div className="flex items-center gap-3 font-mono text-[10px]">
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-olive-success inline-block"></span> High (&gt;75%)</span>
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-brass inline-block"></span> Medium (40-75%)</span>
-                  <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-oxide-red inline-block"></span> Drop-off (&lt;40%)</span>
+          <div className="bg-[#091B2E] border border-slate-800 p-4 rounded-xl space-y-2">
+            <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+              <span>Completion Rate</span>
+              <Award className="w-4 h-4 text-emerald-400" />
+            </div>
+            <div className="text-2xl font-bold text-emerald-400">{overview?.completion_rate || 0}%</div>
+            <div className="text-[10px] text-slate-500">Avg Time: {overview?.avg_time_spent_seconds || 0} seconds</div>
+          </div>
+
+          <div className="bg-[#091B2E] border border-slate-800 p-4 rounded-xl space-y-2">
+            <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+              <span>Clarity Score</span>
+              <Star className="w-4 h-4 text-amber-400 fill-amber-400/20" />
+            </div>
+            <div className="text-2xl font-bold text-amber-400">{overview?.feedback_score || 0} / 5.0</div>
+            <div className="text-[10px] text-slate-500">Based on viewer responses</div>
+          </div>
+
+          <div className="bg-[#091B2E] border border-slate-800 p-4 rounded-xl space-y-2">
+            <div className="flex items-center justify-between text-xs text-slate-400 font-medium">
+              <span>Active Scenes</span>
+              <Sparkles className="w-4 h-4 text-purple-400" />
+            </div>
+            <div className="text-2xl font-bold text-white">{overview?.active_scenes_count || 1}</div>
+            <div className="text-[10px] text-slate-500">Tracked across all revisions</div>
+          </div>
+        </div>
+
+        {/* Funnel & AI Recommendations */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left: Presentation Drop-Off Funnel */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="bg-[#091B2E] border border-slate-800 rounded-xl p-4 space-y-4">
+              <h2 className="text-sm font-semibold text-white flex items-center space-x-2">
+                <TrendingDown className="w-4 h-4 text-cyan-400" />
+                <span>Presentation Drop-Off Funnel</span>
+              </h2>
+
+              {funnel.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-500">
+                  No viewer funnel data recorded yet. Publish and share your schematic link!
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-3">
+                  {funnel.map((item: any, idx: number) => {
+                    const isHighDrop = item.dropoff_percentage > 30
+                    return (
+                      <div key={idx} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs font-medium">
+                          <span className="text-slate-200">
+                            Stage #{idx + 1}: {item.stage_title}
+                          </span>
+                          <span className={isHighDrop ? 'text-rose-400 font-bold' : 'text-slate-300'}>
+                            {item.viewers_reached} viewers ({item.retention_rate}%)
+                          </span>
+                        </div>
+                        <div className="h-3 w-full bg-[#050E18] rounded-full overflow-hidden p-0.5 border border-slate-800">
+                          <div
+                            style={{ width: `${item.retention_rate}%` }}
+                            className={`h-full rounded-full transition-[color,background-color,border-color,opacity,transform] ${
+                              isHighDrop ? 'bg-rose-500' : 'bg-gradient-to-r from-cyan-500 to-emerald-400'
+                            }`}
+                          />
+                        </div>
+                        {isHighDrop && (
+                          <div className="text-[10px] text-rose-400 flex items-center space-x-1 pl-1">
+                            <AlertTriangle className="w-3 h-3" />
+                            <span>High viewer drop-off: {item.dropoff_percentage}% lost at this stage</span>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {dropoffList.map((s: any, i: number) => {
-                  const maxReached = (dropoffList[0]?.reached ?? dropoffList[0]?.reach_count ?? 1)
-                  const reachedVal = s.reached ?? s.reach_count ?? 0
-                  const pct = maxReached > 0 ? (reachedVal / maxReached) * 100 : 0
-                  let heatBg = 'bg-olive-success/15 border-olive-success text-olive-success'
-                  if (pct < 40) heatBg = 'bg-oxide-red/15 border-oxide-red text-oxide-red'
-                  else if (pct < 75) heatBg = 'bg-brass/15 border-brass text-brass'
+          {/* Right: AI-Driven Stage Recommendations */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="bg-[#091B2E] border border-slate-800 rounded-xl p-4 space-y-4">
+              <h2 className="text-sm font-semibold text-white flex items-center space-x-2">
+                <Lightbulb className="w-4 h-4 text-amber-400" />
+                <span>Stage Recommendations</span>
+              </h2>
 
-                  return (
+              <div className="space-y-3">
+                {insights.length === 0 ? (
+                  <div className="p-3 bg-[#050E18] rounded-lg border border-slate-800 text-xs text-slate-400 space-y-1">
+                    <div className="font-semibold text-amber-300">Default Structure Recommendation</div>
+                    <div>Consider adding step-by-step code snippets to your Database stage to improve retention.</div>
+                  </div>
+                ) : (
+                  insights.map((rec: any, idx: number) => (
                     <div
-                      key={i}
-                      className={`p-4 rounded-lg border flex flex-col justify-between h-28 relative overflow-hidden ${heatBg}`}
+                      key={idx}
+                      className={`p-3 rounded-lg border text-xs space-y-1 ${
+                        rec.type === 'warning'
+                          ? 'bg-rose-500/10 border-rose-500/20 text-rose-300'
+                          : rec.type === 'tip'
+                          ? 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                          : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-300'
+                      }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-[10px] uppercase font-bold tracking-widest">
-                          Stage {String(i + 1).padStart(2, '0')}
+                      <div className="font-semibold flex items-center justify-between">
+                        <span>{rec.title}</span>
+                        <span className="text-[9px] uppercase font-bold px-1.5 py-0.2 rounded bg-slate-900/60">
+                          {rec.type}
                         </span>
-                        <span className="font-mono text-xs font-extrabold">{pct.toFixed(0)}%</span>
                       </div>
-                      <div className="mt-2">
-                        <p className="font-body text-xs text-graphite-text font-semibold">Stage Flow {i + 1}</p>
-                        <p className="font-mono text-[10px] text-graphite-muted">{reachedVal} viewers</p>
-                      </div>
-                      <div
-                        className="absolute bottom-0 left-0 right-0 h-1.5"
-                        style={{
-                          backgroundColor: pct < 40 ? '#B55239' : pct < 75 ? '#A67C3D' : '#6E8B5C',
-                          opacity: 0.8
-                        }}
-                      />
+                      <div className="opacity-90">{rec.description}</div>
                     </div>
-                  )
-                })}
+                  ))
+                )}
               </div>
             </div>
+          </div>
+        </div>
 
-          </>
-        )}
-      </main>
-    </div>
+        {/* Viewer Feedback Section */}
+        <div className="bg-[#091B2E] border border-slate-800 rounded-xl p-4 space-y-4">
+          <h2 className="text-sm font-semibold text-white flex items-center space-x-2">
+            <MessageSquare className="w-4 h-4 text-emerald-400" />
+            <span>Viewer Feedback Responses ({feedback.length})</span>
+          </h2>
+
+          {feedback.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">
+              No feedback submissions received yet from public viewers.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {feedback.map((fb: any) => (
+                <div key={fb.id} className="bg-[#050E18] p-3 rounded-lg border border-slate-800 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-1">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-3.5 h-3.5 ${
+                            s <= fb.rating ? 'text-amber-400 fill-amber-400' : 'text-slate-700'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="px-2 py-0.5 text-[10px] rounded font-semibold bg-slate-800 text-slate-300 uppercase">
+                      {fb.category}
+                    </span>
+                  </div>
+                  {fb.comment && <div className="text-xs text-slate-200">{fb.comment}</div>}
+                  <div className="text-[10px] text-slate-500">{new Date(fb.created_at).toLocaleString()}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </ProjectWorkspaceLayout>
   )
 }

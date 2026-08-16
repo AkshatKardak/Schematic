@@ -94,15 +94,19 @@ from app.api.v1.public import router as public_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.markdown_import import router as markdown_router
 from app.api.v1.versions import router as versions_router
+from app.api.v1.ai import router as ai_router
+from app.api.v1.simulations import router as simulations_router
 
-app.include_router(auth_router,      prefix="/api/v1/auth",      tags=["auth"])
-app.include_router(projects_router,  prefix="/api/v1/projects",  tags=["projects"])
-app.include_router(scenes_router,    prefix="/api/v1",         tags=["scenes"])
-app.include_router(stages_router,    prefix="/api/v1",         tags=["stages"])
-app.include_router(assets_router,    prefix="/api/v1",         tags=["assets"])
-app.include_router(public_router,    prefix="/api/v1",         tags=["public"])
-app.include_router(analytics_router, prefix="/api/v1",         tags=["analytics"])
-app.include_router(markdown_router,  prefix="/api/v1",         tags=["markdown"])
-app.include_router(versions_router,  prefix="/api/v1",         tags=["versions"])
+app.include_router(auth_router,        prefix="/api/v1/auth",      tags=["auth"])
+app.include_router(projects_router,    prefix="/api/v1/projects",  tags=["projects"])
+app.include_router(scenes_router,      prefix="/api/v1",           tags=["scenes"])
+app.include_router(stages_router,      prefix="/api/v1",           tags=["stages"])
+app.include_router(assets_router,      prefix="/api/v1",           tags=["assets"])
+app.include_router(public_router,      prefix="/api/v1",           tags=["public"])
+app.include_router(analytics_router,   prefix="/api/v1",           tags=["analytics"])
+app.include_router(markdown_router,    prefix="/api/v1",           tags=["markdown"])
+app.include_router(versions_router,    prefix="/api/v1",           tags=["versions"])
+app.include_router(ai_router,          prefix="/api/v1/ai",        tags=["ai"])
+app.include_router(simulations_router,  prefix="/api/v1",           tags=["simulations"])
 
 logger.info("Schematic API started")
