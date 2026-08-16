@@ -21,4 +21,6 @@ class Settings(BaseSettings):
     AWS_REGION: str = "auto"
     AWS_EC2_METADATA_DISABLED: str = "true"
 
+    GEMINI_API_KEY: str = ""
+
 settings = Settings()

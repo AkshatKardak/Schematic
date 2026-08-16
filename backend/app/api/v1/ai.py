@@ -20,8 +20,21 @@ from app.services.ai_service import (
     apply_ai_generation_to_project,
 )
 
+from app.services.ai_scene_generation import (
+    GenerateSceneRequest,
+    GenerateSceneResponse,
+    generate_scene_from_prompt_gemini,
+)
+
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+@router.post("/generate-scene", response_model=GenerateSceneResponse)
+async def generate_scene(body: GenerateSceneRequest):
+    """Generate a 3D spatial scene graph configuration from a natural language prompt via Gemini."""
+    scene_config = await generate_scene_from_prompt_gemini(body.prompt)
+    return GenerateSceneResponse(scene_config=scene_config)
 
 
 @router.post("/generations", response_model=AiGenerationResponse, status_code=status.HTTP_201_CREATED)

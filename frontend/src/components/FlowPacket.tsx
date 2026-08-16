@@ -1,45 +1,37 @@
 /**
  * FlowPacket — a small brass-coloured faceted solid that travels
  * along a CatmullRom path defined by an array of Vector3 waypoints.
- *
- * Used everywhere:
- *   - Landing SchematicEngine hero assembly
- *   - Scene Builder live preview
- *   - Viewer scroll-driven playback
- *   - Presentation Mode click-through
- *
- * Props
- *   path        — ordered waypoints the packet follows
- *   progress    — 0..1  (scroll-driven or clock-driven)
- *   visible     — show / hide without unmounting
- *   pulse       — if true, emits a faint amber halo when stationary
  */
 
 import { useRef, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import useReducedMotion from '../hooks/useReducedMotion'
 
 export interface FlowPacketProps {
   path: THREE.Vector3[]
-  progress: number          // 0 = start, 1 = end
+  progress: number // 0 = start, 1 = end
   visible?: boolean
   pulse?: boolean
   scale?: number
 }
 
 // Brass material — shared across all instances via module-level constant
-const BRASS_COLOR  = new THREE.Color('#B08D57')
-const AMBER_GLOW   = new THREE.Color('#E8A855')
+const BRASS_COLOR = new THREE.Color('#B08D57')
+const AMBER_GLOW = new THREE.Color('#E8A855')
+const VEC_POS = new THREE.Vector3()
+const VEC_AHEAD = new THREE.Vector3()
 
 export default function FlowPacket({
   path,
   progress,
   visible = true,
-  pulse   = false,
-  scale   = 1,
+  pulse = false,
+  scale = 1,
 }: FlowPacketProps) {
-  const meshRef  = useRef<THREE.Mesh>(null!)
+  const meshRef = useRef<THREE.Mesh>(null!)
   const lightRef = useRef<THREE.PointLight>(null!)
+  const reducedMotion = useReducedMotion()
 
   // Build a CatmullRom spline from the waypoints
   const curve = useMemo(() => {
@@ -52,22 +44,24 @@ export default function FlowPacket({
 
     // Position along the curve
     const t = Math.max(0, Math.min(1, progress))
-    const pos = curve.getPointAt(t)
-    meshRef.current.position.copy(pos)
+    curve.getPointAt(t, VEC_POS)
+    meshRef.current.position.copy(VEC_POS)
 
     // Align rotation to travel direction
     if (t < 0.9999) {
-      const ahead = curve.getPointAt(Math.min(t + 0.01, 1))
-      meshRef.current.lookAt(ahead)
+      curve.getPointAt(Math.min(t + 0.01, 1), VEC_AHEAD)
+      meshRef.current.lookAt(VEC_AHEAD)
     }
 
-    // Gentle spin around travel axis — gives the faceted geometry life
-    meshRef.current.rotation.z += 0.018
+    if (!reducedMotion) {
+      // Gentle spin around travel axis
+      meshRef.current.rotation.z += 0.018
 
-    // Pulse glow
-    if (pulse && lightRef.current) {
-      const breathe = 0.6 + 0.4 * Math.sin(clock.elapsedTime * 2.4)
-      lightRef.current.intensity = breathe * 1.2
+      // Pulse glow
+      if (pulse && lightRef.current) {
+        const breathe = 0.6 + 0.4 * Math.sin(clock.elapsedTime * 2.4)
+        lightRef.current.intensity = breathe * 1.2
+      }
     }
   })
 
@@ -75,7 +69,7 @@ export default function FlowPacket({
 
   return (
     <group visible={visible}>
-      {/* Faceted brass solid — octahedron approximates a 'cut gem' look */}
+      {/* Faceted brass solid */}
       <mesh ref={meshRef} scale={scale}>
         <octahedronGeometry args={[0.18, 1]} />
         <meshStandardMaterial
@@ -87,7 +81,7 @@ export default function FlowPacket({
         />
       </mesh>
 
-      {/* Subtle ambient halo — only rendered when pulse=true */}
+      {/* Subtle ambient halo */}
       {pulse && (
         <pointLight
           ref={lightRef}

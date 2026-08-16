@@ -96,6 +96,9 @@ from app.api.v1.markdown_import import router as markdown_router
 from app.api.v1.versions import router as versions_router
 from app.api.v1.ai import router as ai_router
 from app.api.v1.simulations import router as simulations_router
+from app.api.v1.collaboration import router as collaboration_router
+from app.api.v1.export import router as export_router
+from app.api.v1.plugins import router as plugins_router
 
 app.include_router(auth_router,        prefix="/api/v1/auth",      tags=["auth"])
 app.include_router(projects_router,    prefix="/api/v1/projects",  tags=["projects"])
@@ -108,5 +111,8 @@ app.include_router(markdown_router,    prefix="/api/v1",           tags=["markdo
 app.include_router(versions_router,    prefix="/api/v1",           tags=["versions"])
 app.include_router(ai_router,          prefix="/api/v1/ai",        tags=["ai"])
 app.include_router(simulations_router,  prefix="/api/v1",           tags=["simulations"])
+app.include_router(collaboration_router, prefix="/api/v1",          tags=["collaboration"])
+app.include_router(export_router,       prefix="/api/v1",          tags=["export"])
+app.include_router(plugins_router,      prefix="/api/v1",          tags=["plugins"])
 
 logger.info("Schematic API started")

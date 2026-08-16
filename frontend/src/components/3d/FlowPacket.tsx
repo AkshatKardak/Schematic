@@ -1,6 +1,7 @@
 import React, { useRef, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import useReducedMotion from '../../hooks/useReducedMotion'
 
 interface FlowPacketProps {
   path: THREE.Vector3[]
@@ -10,8 +11,11 @@ interface FlowPacketProps {
   className?: string
 }
 
+const UP_VECTOR = new THREE.Vector3(0, 1, 0)
+
 export const FlowPacket: React.FC<FlowPacketProps> = React.memo(({ path, progress, color = '#A67C3D', size = 0.18 }) => {
   const meshRef = useRef<THREE.Mesh>(null)
+  const reducedMotion = useReducedMotion()
 
   const curve = useMemo(() => {
     if (!path || path.length < 2) return null
@@ -24,10 +28,12 @@ export const FlowPacket: React.FC<FlowPacketProps> = React.memo(({ path, progres
     const point = curve.getPoint(t)
     const tangent = curve.getTangent(t)
     meshRef.current.position.copy(point)
-    meshRef.current.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent)
+    meshRef.current.quaternion.setFromUnitVectors(UP_VECTOR, tangent)
 
-    const pulse = Math.sin(state.clock.getElapsedTime() * 4) * 0.15 + 1
-    meshRef.current.scale.set(pulse, pulse, pulse)
+    if (!reducedMotion) {
+      const pulse = Math.sin(state.clock.getElapsedTime() * 4) * 0.15 + 1
+      meshRef.current.scale.set(pulse, pulse, pulse)
+    }
   })
 
   if (!curve) return null

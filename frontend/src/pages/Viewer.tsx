@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import gsap from 'gsap'
@@ -10,6 +10,10 @@ import InlinePulse from '../components/Spinner'
 import ViewerFeedbackModal from '../components/ViewerFeedbackModal'
 import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 import useReducedMotion from '../hooks/useReducedMotion'
+import ExportModal from '../components/ExportModal'
+import XRScene from '../components/XRScene'
+import { useSceneCollaboration } from '../hooks/useSceneCollaboration'
+import { CursorLayer } from '../components/CursorLayer'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -54,6 +58,8 @@ export default function Viewer() {
   const hasLoggedComplete = useRef(false)
   const [activeIdx, setActiveIdx] = useState(0)
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [showXRMode, setShowXRMode] = useState(false)
   const reducedMotion = useReducedMotion()
 
   const { data: scene, isLoading } = useQuery<Scene>({
@@ -63,6 +69,13 @@ export default function Viewer() {
   })
 
   const stageList: PresentableStage[] = scene?.stages ?? scene?.config_json.stages ?? []
+
+  // Real-time multi-user collaboration
+  const { collaborators, collaboratorCount, sendCursor } = useSceneCollaboration(shareSlug || 'public-viewer')
+
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    sendCursor(e.clientX, e.clientY, 0)
+  }, [sendCursor])
 
   useEffect(() => {
     if (!shareSlug) return
@@ -121,13 +134,32 @@ export default function Viewer() {
   }
 
   return (
-    <div ref={containerRef} className="bg-blueprint-ink text-blueprint-paper">
+    <div
+      ref={containerRef}
+      onPointerMove={handlePointerMove}
+      className="relative bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink animate-fade-in"
+    >
+      {/* Collaboration Live Cursor Layer */}
+      <CursorLayer collaborators={collaborators} />
+
       <div className="fixed left-0 top-0 z-50 h-0.5 w-full origin-left bg-signal-cyan" ref={progressRef} style={{ transform: 'scaleX(0)' }} />
+
+      {/* Top Presence & Quick Actions Bar */}
+      <div className="fixed left-6 top-6 z-50 flex items-center gap-3">
+        {collaboratorCount > 1 && (
+          <div className="flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-signal-cyan shadow-lg backdrop-blur-md">
+            <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
+            <span>{collaboratorCount} Architects Live</span>
+          </div>
+        )}
+      </div>
+
       <div className="sticky top-0 z-10 h-screen pointer-events-none">
         <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Viewer preview unavailable</div>}>
           <StageScene stageCount={stageList.length} activeIdx={activeIdx} />
         </CanvasErrorBoundary>
       </div>
+
       <div className="relative z-20 -mt-screen">
         {stageList.map((stage, index) => (
           <section key={getStageId(stage) ?? `${stage.title}-${index}`} id={`stage-${index}`} className="content-visibility-auto flex min-h-screen items-center justify-end pr-8 md:pr-24">
@@ -139,11 +171,70 @@ export default function Viewer() {
           </section>
         ))}
       </div>
+
+      {/* Bottom Floating Control Dock */}
       <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-3">
-        <button type="button" onClick={() => setShowFeedbackModal(true)} className="motion-pressable rounded border border-slate-700 bg-slate-800 px-4 py-2 font-mono text-xs uppercase tracking-widest text-slate-200 hover:bg-slate-700">Feedback</button>
-        <a href={`/p/${shareSlug}/present`} className="motion-pressable rounded bg-brass px-4 py-2 font-mono text-xs font-bold uppercase tracking-widest text-blueprint-ink hover:bg-polished-brass">Present →</a>
+        <button
+          type="button"
+          onClick={() => setShowXRMode(true)}
+          className="motion-pressable rounded border border-brass/40 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-semibold transition-colors shadow-lg backdrop-blur-md"
+        >
+          AR / VR 🥽
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowExportModal(true)}
+          className="motion-pressable rounded border border-chalk-line/30 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-chalk-line hover:text-white transition-colors shadow-lg backdrop-blur-md"
+        >
+          Export Deck ⤓
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setShowFeedbackModal(true)}
+          className="motion-pressable rounded border border-slate-700 bg-slate-800 px-4 py-2 font-mono text-xs uppercase tracking-widest text-slate-200 hover:bg-slate-700"
+        >
+          Feedback
+        </button>
+
+        <a
+          href={`/p/${shareSlug}/present`}
+          className="motion-pressable rounded bg-brass px-4 py-2 font-mono text-xs font-bold uppercase tracking-widest text-blueprint-ink hover:bg-polished-brass"
+        >
+          Present →
+        </a>
       </div>
-      {showFeedbackModal && <ViewerFeedbackModal shareSlug={shareSlug ?? ''} stageId={stageList[activeIdx] ? getStageId(stageList[activeIdx]) : null} onClose={() => setShowFeedbackModal(false)} />}
+
+      {/* Feedback Modal */}
+      {showFeedbackModal && (
+        <ViewerFeedbackModal
+          shareSlug={shareSlug ?? ''}
+          stageId={stageList[activeIdx] ? getStageId(stageList[activeIdx]) : null}
+          onClose={() => setShowFeedbackModal(false)}
+        />
+      )}
+
+      {/* Export PDF / PPTX Modal */}
+      <ExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        sceneId={shareSlug ?? 'scene-spec'}
+        sceneTitle={scene.title ?? 'Architecture Spec'}
+      />
+
+      {/* WebXR AR/VR Preview Session */}
+      {showXRMode && (
+        <XRScene
+          sceneConfig={{
+            title: scene.title ?? 'Architecture Spec',
+            nodes: [],
+            edges: [],
+            stages: stageList as any,
+          }}
+          onClose={() => setShowXRMode(false)}
+        />
+      )}
     </div>
   )
 }
