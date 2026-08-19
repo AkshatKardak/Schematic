@@ -39,8 +39,8 @@ async def export_scene(
         stmt = select(Scene).where(Scene.id == scene_id)
         res = await db.execute(stmt)
         scene = res.scalars().first()
-        if scene and scene.config:
-            scene_data = scene.config
+        if scene and scene.config_json:
+            scene_data = scene.config_json
     except Exception:
         pass
 

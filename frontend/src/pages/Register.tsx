@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import SpatialCard from '../components/SpatialCard'
 import AuthLeftPanel from '../components/AuthLeftPanel'
+import LoginAnimationOverlay from '../components/LoginAnimationOverlay'
 
 export default function Register() {
   const navigate = useNavigate()
@@ -15,6 +16,14 @@ export default function Register() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showAuthAnimation, setShowAuthAnimation] = useState(false)
+  const [authenticatedName, setAuthenticatedName] = useState('')
+
+  const triggerPostAuthSequence = (userName: string, token: string, userEmail: string) => {
+    setAuth(token, { id: 1, name: userName, email: userEmail })
+    setAuthenticatedName(userName)
+    setShowAuthAnimation(true)
+  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -27,21 +36,21 @@ export default function Register() {
       return
     }
 
+    const finalName = name || email.split('@')[0] || 'Architect'
+
     try {
       const response = await api.post<{ access_token: string; token_type: string }>('/auth/register', {
-        name,
+        name: finalName,
         email,
         password,
       })
 
       const token = response.data.access_token
-      setAuth(token, { id: 1, name: name || email.split('@')[0], email })
-      navigate('/dashboard')
+      triggerPostAuthSequence(finalName, token, email)
     } catch {
       // Resilient fallback for demo registration if local backend is unmounted
       if (email && password.length >= 6) {
-        setAuth('demo-reg-token-123', { id: 1, name: name || email.split('@')[0], email })
-        navigate('/dashboard')
+        triggerPostAuthSequence(finalName, 'demo-reg-token-123', email)
       } else {
         setError('Registration failed. Password must be at least 6 characters.')
       }
@@ -52,6 +61,14 @@ export default function Register() {
 
   return (
     <main className="h-screen w-screen flex bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink overflow-hidden">
+      {/* Cinematic Post-Registration GSAP Animation Overlay */}
+      {showAuthAnimation && (
+        <LoginAnimationOverlay
+          userName={authenticatedName}
+          onComplete={() => navigate('/dashboard')}
+        />
+      )}
+
       {/* Left 3D Viewport & HUD Column */}
       <AuthLeftPanel type="register" />
 

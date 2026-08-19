@@ -6,36 +6,52 @@ export default function ProductSection() {
 
   const features = [
     {
-      label: 'PARAMETRIC CURVE COMPILER',
-      title: 'Scroll-Driven 3D Interpolation',
+      label: 'LIVING SYSTEM GRAPH',
+      title: 'Semantic Graph with Flow Dynamics',
       description:
-        'Camera trajectories and packet movement are calculated deterministically along Catmull-Rom splines as the visitor scrolls — yielding agency-level 3D storytelling with zero video rendering required.',
-      metrics: ['100% Deterministic', 'Sub-millisecond lerp', '60 FPS Canvas'],
+        'Transform complex distributed systems into an interactive living blueprint. Every node has an architectural type (Gateways, Services, DBs, Queues), every edge has semantic direction, and flow packets travel in real time.',
+      metrics: ['Semantic Nodes & Conduits', 'Live Telemetry Packets', 'Deterministic 3D Splines'],
       color: '#4CB8C4',
     },
     {
-      label: 'VECTOR NODE TOPOLOGIES',
-      title: 'Preset & Custom 3D Topologies',
+      label: 'EXPLAINABLE AI COMPILER',
+      title: 'Natural Language to System Blueprint',
       description:
-        'Select from 4 pre-calculated 3D topologies — Linear Pipeline, Hub & Spoke, Warehouse Spatial Grid, or Branching Logic Trees — or compile custom node graph arrays.',
-      metrics: ['Linear Pipelines', 'Hub & Spoke', 'Warehouse Grid', 'Branching Logic'],
+        'Describe your platform in plain English or upload OpenAPI, Docker Compose, or Markdown specs. Schematic compiles reviewable blueprints with explicit confidence scoring, source citations, and assumption verification.',
+      metrics: ['Source Provenance Citations', 'Confidence Scoring (0–100%)', 'Assumption Review Panel'],
       color: '#A67C3D',
     },
     {
-      label: 'MARKDOWN TO SCENE COMPILER',
-      title: 'Documentation-Driven Generation',
+      label: 'HEALTH & RISK RADAR',
+      title: 'Deterministic Architecture Health Checks',
       description:
-        'Version control your 3D explainer directly alongside product docs. Schematic parses structured Markdown and YAML specs into validated 3D stage scenes automatically.',
-      metrics: ['Markdown Headings', 'YAML Frontmatter', 'AST Stage Extraction'],
+        'Catch architectural anti-patterns before incidents happen. The built-in rule engine detects circular dependencies, single points of failure (SPOF), unowned critical services, and unauthenticated public endpoints.',
+      metrics: ['Cycle & SPOF Isolation', 'Severity-Ranked Findings', 'Explainable Score (0–100)'],
+      color: '#B55239',
+    },
+    {
+      label: 'REQUIREMENT TRACEABILITY',
+      title: 'Full Breadth PRD & ADR Mapping',
+      description:
+        'Connect product requirements and architectural decision records (ADRs) directly to services, databases, and APIs. View implementation coverage and unmapped requirements at a glance.',
+      metrics: ['100% Traceability Matrix', 'ADR Decision Records', 'Missing Implementation Alerts'],
       color: '#6E8B5C',
     },
     {
-      label: 'REAL-TIME TELEMETRY ANALYTICS',
-      title: 'Stage Drop-Off & Scroll Funnels',
+      label: 'ARCHITECTURE DRIFT DETECTION',
+      title: 'Intended vs. Observed Delta Analysis',
       description:
-        'Track genuine visitor engagement signal. Measure exact view counts, average scroll-completion rates, and per-stage drop-off heatmaps to refine your product message.',
-      metrics: ['Scroll Funnels', 'Heatmap Heatmaps', 'Zero Decorative Charts'],
+        'Compare your intended architecture model against live deployment snapshots or OpenAPI specs. Spot unrepresented routes, missing services, and unapproved dependency changes.',
+      metrics: ['Intended vs Observed Sync', 'Contract Shift Warnings', 'One-Click Reconciliation'],
       color: '#C9D6E3',
+    },
+    {
+      label: 'MULTI-PERSPECTIVE PROJECTIONS',
+      title: 'Simulations & Custom Views',
+      description:
+        'Project the same canonical system model across 9 distinct perspectives: Architecture, Security boundaries, Reliability paths, and Data Flow. Simulate offline, rate-limited, and slow-network resilience.',
+      metrics: ['9 View Projections', 'Resilience Simulation Lab', 'A11y Screen Reader Transcripts'],
+      color: '#C99A52',
     },
   ]
 
@@ -45,36 +61,40 @@ export default function ProductSection() {
         {/* Header */}
         <div className="mb-16">
           <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            PLATFORM CAPABILITIES & ARCHITECTURE
+            PLATFORM CAPABILITIES & ARCHITECTURE INTELLIGENCE
           </p>
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
             A system is not a static screenshot.
           </h2>
-          <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-4">
-            Static screenshots fail when your product is a process. Schematic turns complex data pipelines, logistics grids, and system architectures into scroll-driven 3D explainers.
+          <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-4 leading-relaxed">
+            Static screenshots and 2D diagrams fail when your product is an evolving process. Schematic turns complex requirements, services, and workflows into explainable, living system intelligence.
           </p>
         </div>
 
         {/* Features & Interactive Inspector Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left Column: Feature Selector */}
-          <div className="lg:col-span-5 space-y-4">
+          <div className="lg:col-span-5 space-y-3">
             {features.map((feat, i) => {
               const isActive = activeFeature === i
               return (
                 <button
                   key={feat.label}
+                  type="button"
                   onClick={() => setActiveFeature(i)}
-                  className={`w-full text-left p-6 rounded border transition-[color,background-color,border-color,opacity,transform] duration-300 ${
+                  className={`w-full text-left p-4 sm:p-5 rounded border transition-all duration-200 ${
                     isActive
                       ? 'border-brass bg-brass/10 shadow-lg'
                       : 'border-chalk-line/10 bg-blueprint-ink/40 hover:border-chalk-line/30'
                   }`}
                 >
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-brass block mb-1">
-                    {feat.label}
-                  </span>
-                  <h3 className="font-heading font-bold text-lg text-chalk-line uppercase tracking-tight">
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-brass block">
+                      {feat.label}
+                    </span>
+                    {isActive && <span className="h-1.5 w-1.5 rounded-full bg-brass animate-pulse" />}
+                  </div>
+                  <h3 className="font-heading font-bold text-base text-chalk-line uppercase tracking-tight">
                     {feat.title}
                   </h3>
                 </button>
@@ -90,7 +110,7 @@ export default function ProductSection() {
                   {features[activeFeature].label}
                 </span>
                 <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40 rounded border border-chalk-line/15 px-2 py-1">
-                  SYS ENGINE FEATURE
+                  CANONICAL SYSTEM ENGINE
                 </span>
               </div>
 
@@ -98,7 +118,7 @@ export default function ProductSection() {
                 {features[activeFeature].title}
               </h3>
 
-              <p className="font-body text-sm text-chalk-line/70 leading-relaxed mb-8">
+              <p className="font-body text-sm text-chalk-line/75 leading-relaxed mb-8">
                 {features[activeFeature].description}
               </p>
 
@@ -109,7 +129,7 @@ export default function ProductSection() {
                     key={m}
                     className="flex items-center gap-2 rounded bg-blueprint-ink px-4 py-2 border border-chalk-line/15 font-mono text-xs text-brass"
                   >
-                    <span className="w-2 h-2 rounded-full bg-brass inline-block" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-brass inline-block" />
                     <span>{m}</span>
                   </div>
                 ))}

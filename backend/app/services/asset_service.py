@@ -150,19 +150,20 @@ def ensure_bucket_and_cors_exist():
                 logger.warning("Bucket creation check notice for '%s': %s", settings.AWS_BUCKET_NAME, exc)
 
         # 2. Put CORS configuration for frontend origin
+        allowed_origins = getattr(settings, "BACKEND_CORS_ORIGINS", None) or [settings.FRONTEND_URL] or ["http://localhost:5173"]
         cors_config = {
             "CORSRules": [
                 {
                     "AllowedHeaders": ["*"],
                     "AllowedMethods": ["GET", "PUT", "POST", "HEAD", "DELETE"],
-                    "AllowedOrigins": ["http://localhost:5173"],
+                    "AllowedOrigins": allowed_origins,
                     "ExposeHeaders": ["ETag"],
                     "MaxAgeSeconds": 3600,
                 }
             ]
         }
         client.put_bucket_cors(Bucket=settings.AWS_BUCKET_NAME, CORSConfiguration=cors_config)
-        logger.info("Configured MinIO CORS rules for 'http://localhost:5173' on bucket '%s'", settings.AWS_BUCKET_NAME)
+        logger.info("Configured MinIO CORS rules for %s on bucket '%s'", allowed_origins, settings.AWS_BUCKET_NAME)
     except Exception as exc:
         logger.warning("MinIO bucket/CORS setup notice: %s", exc)
 

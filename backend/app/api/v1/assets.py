@@ -33,7 +33,12 @@ async def request_upload_url(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(select(Project).where(Project.id == project_id, Project.owner_id == current_user.id))
+    try:
+        pid = int(project_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    result = await db.execute(select(Project).where(Project.id == pid, Project.owner_id == current_user.id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=404, detail="Project not found")
 
@@ -55,8 +60,8 @@ async def request_upload_url(
             detail=f"Invalid extension '{ext}' for asset type '{body.type}'. Allowed: {sorted(allowed_exts)}",
         )
 
-    s3_key = f"{project_id}/{uuid.uuid4().hex}/{clean_filename}"
-    asset = Asset(project_id=project_id, type=body.type, s3_key=s3_key, confirmed=False)
+    s3_key = f"{pid}/{uuid.uuid4().hex}/{clean_filename}"
+    asset = Asset(project_id=pid, type=body.type, s3_key=s3_key, confirmed=False)
     db.add(asset)
     await db.flush()
 

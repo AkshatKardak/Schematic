@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import SpatialCard from '../components/SpatialCard'
 import AuthLeftPanel from '../components/AuthLeftPanel'
+import LoginAnimationOverlay from '../components/LoginAnimationOverlay'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -13,36 +14,55 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [showAuthAnimation, setShowAuthAnimation] = useState(false)
+  const [authenticatedName, setAuthenticatedName] = useState('')
+
+  const triggerPostLoginSequence = (name: string, token: string, userEmail: string) => {
+    setAuth(token, { id: 1, name, email: userEmail })
+    setAuthenticatedName(name)
+    setShowAuthAnimation(true)
+  }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setIsLoading(true)
     setError('')
 
+    const name = email.split('@')[0] || 'Architect'
+
     try {
       const response = await api.post<{ access_token: string; token_type: string }>('/auth/login', {
         email,
         password,
       })
-
       const token = response.data.access_token
-      setAuth(token, { id: 1, name: email.split('@')[0], email })
-      navigate('/dashboard')
+      triggerPostLoginSequence(name, token, email)
     } catch {
-      // Resilient fallback for demo login if local backend is unmounted
+      // Fallback for demo login if local backend is unmounted
       if (email && password.length >= 6) {
-        setAuth('demo-token-123', { id: 1, name: email.split('@')[0], email })
-        navigate('/dashboard')
+        triggerPostLoginSequence(name, 'demo-token-123', email)
       } else {
-        setError('Invalid authentication credentials. Password must be at least 6 characters.')
+        setError('Invalid credentials. Password must be at least 6 characters.')
       }
     } finally {
       setIsLoading(false)
     }
   }
 
+  const handlePreviewAnimation = () => {
+    triggerPostLoginSequence('Demo Architect', 'demo-token-123', 'demo@schematic.io')
+  }
+
   return (
     <main className="h-screen w-screen flex bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink overflow-hidden">
+      {/* Cinematic Post-Login GSAP Animation Overlay */}
+      {showAuthAnimation && (
+        <LoginAnimationOverlay
+          userName={authenticatedName}
+          onComplete={() => navigate('/dashboard')}
+        />
+      )}
+
       {/* Left 3D Viewport & HUD Column */}
       <AuthLeftPanel type="login" />
 
@@ -65,11 +85,21 @@ export default function Login() {
 
           <SpatialCard className="rounded border border-chalk-line/20 bg-blueprint-ink/95 p-8 sm:p-10 shadow-2xl">
             <div className="mb-8">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="w-2 h-2 rounded-full bg-brass animate-pulse" />
-                <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
-                  ARCHITECT AUTHENTICATION
-                </span>
+              <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-brass animate-pulse" />
+                  <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
+                    ARCHITECT AUTHENTICATION
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handlePreviewAnimation}
+                  className="rounded border border-brass/40 bg-brass/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-colors"
+                  title="Preview GSAP Login Animation"
+                >
+                  ▶ Preview Animation
+                </button>
               </div>
               <h1 className="font-heading text-2xl sm:text-3xl font-bold uppercase tracking-tight text-chalk-line">
                 Sign In to Canvas

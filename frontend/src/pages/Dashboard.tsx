@@ -9,6 +9,7 @@ import InlinePulse from '../components/Spinner'
 import SpatialCard from '../components/SpatialCard'
 import AISceneGeneratorModal from '../components/AISceneGeneratorModal'
 import PluginManagerModal from '../components/PluginManagerModal'
+import LoginAnimationOverlay from '../components/LoginAnimationOverlay'
 
 const MOCK_PROJECTS: Project[] = [
   {
@@ -57,6 +58,7 @@ export default function Dashboard() {
   const [newProjectName, setNewProjectName] = useState('')
   const [isAIModalOpen, setIsAIModalOpen] = useState(false)
   const [isPluginModalOpen, setIsPluginModalOpen] = useState(false)
+  const [showAuthAnimation, setShowAuthAnimation] = useState(false)
 
   // 300ms Search Debounce
   useEffect(() => {
@@ -156,6 +158,14 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink animate-fade-in">
+      {/* Post-Login GSAP Cinematic Transition Replay */}
+      {showAuthAnimation && (
+        <LoginAnimationOverlay
+          userName={user?.name ?? user?.email ?? 'Architect'}
+          onComplete={() => setShowAuthAnimation(false)}
+        />
+      )}
+
       {/* Top Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-chalk-line/10 bg-blueprint-ink/90 px-8 py-4 backdrop-blur-md">
         <button
@@ -170,7 +180,16 @@ export default function Dashboard() {
           </span>
         </button>
 
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-4 sm:gap-6">
+          <button
+            type="button"
+            onClick={() => setShowAuthAnimation(true)}
+            className="flex items-center gap-1.5 rounded border border-brass/30 bg-brass/10 px-3 py-1 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-colors"
+            title="Replay post-login GSAP animation"
+          >
+            <span>▶</span> Replay Auth Sequence
+          </button>
+
           <button
             type="button"
             onClick={() => setIsPluginModalOpen(true)}

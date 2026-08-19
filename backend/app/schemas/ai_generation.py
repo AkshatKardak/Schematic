@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AiSourceReferenceSchema(BaseModel):
@@ -66,9 +66,26 @@ class AiGenerationOptions(BaseModel):
 
 class AiGenerationCreate(BaseModel):
     project_id: int
-    input_type: str  # natural_language | markdown | swagger | mermaid | docker_compose | sql_ddl | github_repo | project_content
-    input_payload: Dict[str, Any]
+    input_type: str = "natural_language"  # natural_language | markdown | swagger | mermaid | docker_compose | sql_ddl | github_repo | project_content
+    input_payload: Dict[str, Any] = Field(default_factory=dict)
     options: AiGenerationOptions = Field(default_factory=AiGenerationOptions)
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_fields(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "project_id" in data and isinstance(data["project_id"], str):
+                try:
+                    data["project_id"] = int(data["project_id"])
+                except ValueError:
+                    pass
+            if "input_format" in data and "input_type" not in data:
+                data["input_type"] = data["input_format"]
+            if "input_content" in data and "input_payload" not in data:
+                data["input_payload"] = {"content": data["input_content"]}
+            elif "input_payload" in data and isinstance(data["input_payload"], str):
+                data["input_payload"] = {"content": data["input_payload"]}
+        return data
 
 
 class AiGenerationResponse(BaseModel):

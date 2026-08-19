@@ -1,12 +1,15 @@
 import logging
 import json
 import re
+import urllib.request
+import urllib.error
 from typing import Protocol, Dict, Any, List, Optional
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
+from app.core.config import settings
 from app.models.ai_generation import AiGenerationJob, AiSourceReference
 from app.models.scene import Scene
 from app.models.stage import Stage
@@ -308,8 +311,112 @@ class MockAIProvider:
         )
 
 
+class GeminiAIProvider:
+    """
+    Live AI provider utilizing Google Gemini models (via REST API)
+    with strict JSON Schema output and deterministic fallback.
+    """
+
+    def __init__(self, fallback_provider: AIProvider):
+        self.fallback = fallback_provider
+
+    async def generate_schematic(
+        self, input_type: str, input_payload: Dict[str, Any], options: Dict[str, Any]
+    ) -> AiIntermediateRepresentation:
+        api_key = getattr(settings, "GEMINI_API_KEY", "") or ""
+        if not api_key:
+            return await self.fallback.generate_schematic(input_type, input_payload, options)
+
+        content = input_payload.get("content") or input_payload.get("url") or input_payload.get("text") or ""
+        flow_type = options.get("flow_type", "architecture_overview")
+        visual_style = options.get("visual_style", "modern_dark")
+
+        prompt_text = f"Input type: {input_type}\nStyle: {visual_style}\nFlow focus: {flow_type}\nContent/Prompt:\n{content}"
+
+        system_instruction = """
+You are an expert systems architecture and 3D schematic generator.
+Convert the provided software/infrastructure specification into a structured multi-stage architecture flow.
+
+Return ONLY a valid, raw JSON object matching this JSON Schema:
+{
+  "title": "Title of the Architecture",
+  "description": "Short overview description",
+  "confidence_score": 0.95,
+  "assumptions": ["List of key assumptions"],
+  "warnings": ["List of potential caveats or missing configurations"],
+  "scenes": [
+    {
+      "title": "Main Pipeline",
+      "stages": [
+        {
+          "title": "Stage Title",
+          "type": "client | service | database | gateway | queue | cache | external",
+          "description": "Detailed explanation of actions occurring in this stage",
+          "nodes": [
+            {
+              "id": "node_unique_id",
+              "label": "Node Label",
+              "type": "service | database | client | gateway | queue | cache | external",
+              "description": "Component purpose"
+            }
+          ],
+          "connections": [
+            {
+              "from_node": "node_unique_id_1",
+              "to_node": "node_unique_id_2",
+              "protocol": "HTTPS | gRPC | SQL | AMQP | TCP",
+              "label": "Action label"
+            }
+          ],
+          "source_references": []
+        }
+      ]
+    }
+  ]
+}
+"""
+
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
+            payload = {
+                "system_instruction": {"parts": [{"text": system_instruction}]},
+                "contents": [
+                    {"parts": [{"text": prompt_text}]}
+                ],
+                "generationConfig": {
+                    "response_mime_type": "application/json",
+                    "temperature": 0.2,
+                },
+            }
+
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+
+            with urllib.request.urlopen(req, timeout=15) as response:
+                res_data = json.loads(response.read().decode("utf-8"))
+                candidate = res_data["candidates"][0]["content"]["parts"][0]["text"]
+                cleaned = candidate.strip()
+                if cleaned.startswith("```"):
+                    cleaned = cleaned.split("\n", 1)[1]
+                    cleaned = cleaned.rsplit("```", 1)[0].strip()
+
+                parsed_json = json.loads(cleaned)
+                return AiIntermediateRepresentation.model_validate(parsed_json)
+
+        except Exception as exc:
+            logger.warning("Gemini AI schematic generation failed (%s); using fallback generator.", exc)
+            return await self.fallback.generate_schematic(input_type, input_payload, options)
+
+
 def get_ai_provider() -> AIProvider:
-    return MockAIProvider()
+    mock = MockAIProvider()
+    if getattr(settings, "GEMINI_API_KEY", ""):
+        return GeminiAIProvider(fallback_provider=mock)
+    return mock
 
 
 async def create_ai_generation_job(

@@ -14,6 +14,7 @@ import ExportModal from '../components/ExportModal'
 import XRScene from '../components/XRScene'
 import { useSceneCollaboration } from '../hooks/useSceneCollaboration'
 import { CursorLayer } from '../components/CursorLayer'
+import { API_BASE_URL } from '../lib/api'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -64,7 +65,7 @@ export default function Viewer() {
 
   const { data: scene, isLoading } = useQuery<Scene>({
     queryKey: ['public-scene', shareSlug],
-    queryFn: () => fetch(`${import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'}/public/scenes/${shareSlug}`).then((response) => response.json()),
+    queryFn: () => fetch(`${API_BASE_URL}/public/scenes/${shareSlug}`).then((response) => response.json()),
     enabled: Boolean(shareSlug),
   })
 
@@ -80,7 +81,7 @@ export default function Viewer() {
   useEffect(() => {
     if (!shareSlug) return
     fetch(
-      `${import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'}/public/scenes/${shareSlug}/events`,
+      `${API_BASE_URL}/public/scenes/${shareSlug}/events`,
       { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_type: 'view' }) },
     ).catch(() => undefined)
   }, [shareSlug])
@@ -96,7 +97,7 @@ export default function Viewer() {
         setActiveIdx(index)
         if (shareSlug) {
           fetch(
-            `${import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'}/public/scenes/${shareSlug}/events`,
+            `${API_BASE_URL}/public/scenes/${shareSlug}/events`,
             { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_type: 'stage_reached', stage_index: index }) },
           ).catch(() => undefined)
         }
@@ -112,7 +113,7 @@ export default function Viewer() {
         if (self.progress >= 0.95 && !hasLoggedComplete.current && shareSlug) {
           hasLoggedComplete.current = true
           fetch(
-            `${import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1'}/public/scenes/${shareSlug}/events`,
+            `${API_BASE_URL}/public/scenes/${shareSlug}/events`,
             { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event_type: 'scroll_complete' }) },
           ).catch(() => undefined)
         }

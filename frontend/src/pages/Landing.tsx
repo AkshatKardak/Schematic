@@ -1,82 +1,79 @@
 /**
- * Landing.tsx — Sazabi-style storytelling experience + full landing sections
+ * Landing.tsx — Unified Schematic Landing Page & Cinematic Story Flow
+ * ───────────────────────────────────────────────────────────────────
+ * Orchestrates the full product narrative:
+ * 1. Global Loader (5-stage deterministic readiness)
+ * 2. IntroStory (Living System Graph: Idea -> Parse -> Topology -> Anomaly -> Self-Healing -> Multi-View)
+ * 3. CockpitHero (Mission control & scene readiness)
+ * 4. ProblemSection (Why static screenshots & 2D diagrams fail)
+ * 5. ProductSection (Living graph, explainable AI, health radar, drift detection)
+ * 6. HowItWorks (4-stage workflow process)
+ * 7. ExamplesSection (Interactive production flow showcases with live simulation)
+ * 8. TemplatesSection (3D topologies & parametric curves)
+ * 9. PricingSection (Transparent pricing tiers)
+ * 10. AuthCTASection (Start building call-to-action)
+ * 11. FooterSection (Footer & platform telemetry)
  */
 
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import Nav from '../components/Nav'
 import Loader from '../components/Loader'
-import SchematicEngine, { type SchematicEngineHandle } from '../components/SchematicEngine'
-import EngineHUD from '../components/EngineHUD'
-import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
+import IntroStory from '../components/intro/IntroStory'
+import CockpitHero from '../components/CockpitHero'
+import ProblemSection from '../components/ProblemSection'
 import ProductSection from '../components/ProductSection'
-import TemplatesSection from '../components/TemplatesSection'
+import HowItWorks from '../components/HowItWorks'
 import ExamplesSection from '../components/ExamplesSection'
+import TemplatesSection from '../components/TemplatesSection'
 import PricingSection from '../components/PricingSection'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
 
-const TOTAL_SCREENS = 7  // 6 story chapters + hero buffer
-
 export default function Landing() {
-  const engineRef = useRef<SchematicEngineHandle>(null)
   const [loaded, setLoaded] = useState(false)
 
   return (
-    <div
-      style={{
-        background: '#060E18',
-        overflowX: 'hidden',
-        perspective: '1200px',
-        minHeight: '100vh',
-      }}
-    >
-      {/* ─── Cinematic Loader ─── */}
-      {!loaded && (
-        <Loader onDone={() => setLoaded(true)} />
-      )}
+    <div className="bg-blueprint-ink text-blueprint-paper min-h-screen overflow-x-hidden selection:bg-brass/30 selection:text-blueprint-paper">
+      {/* ─── 1. Cinematic Staged Loader ─── */}
+      {!loaded && <Loader onDone={() => setLoaded(true)} />}
 
-      {/* ─── Top Navigation Bar ─── */}
+      {/* ─── 2. Top Navigation Bar ─── */}
       <Nav />
 
-      {/* ─── Persistent 3D Canvas ─── */}
-      <CanvasErrorBoundary>
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 0,
-            opacity: loaded ? 1 : 0,
-            transition: 'opacity 700ms cubic-bezier(0.16, 1, 0.3, 1)',
-            pointerEvents: 'none',
-          }}
-        >
-          <SchematicEngine ref={engineRef} />
+      {/* ─── 3. Main Landing Narrative ─── */}
+      <main id="main-content" className="relative z-10">
+        {/* Living System Graph Story Stage */}
+        <IntroStory />
+
+        {/* Cockpit Mission Control Hero */}
+        <div id="cockpit-hero">
+          <CockpitHero loaded={loaded} />
         </div>
-      </CanvasErrorBoundary>
 
-      {/* ─── Interactive HUD & Storyline Overlay ─── */}
-      {loaded && <EngineHUD />}
+        {/* Why Static Diagrams Fail */}
+        <ProblemSection />
 
-      {/* ─── Scroll Spacer for 3D Camera Track ─── */}
-      <div
-        id="engine-scroll-spacer"
-        style={{
-          position: 'relative',
-          height: `${TOTAL_SCREENS * 100}vh`,
-          width: '100%',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* ─── Full Product Sections Following Narrative ─── */}
-      <div className="relative z-20">
+        {/* Living System Capabilities & Architecture Radar */}
         <ProductSection />
-        <TemplatesSection />
+
+        {/* 4-Stage Process Walkthrough */}
+        <HowItWorks />
+
+        {/* Live Interactive Showcase Flows */}
         <ExamplesSection />
+
+        {/* 3D Topologies & Template Gallery */}
+        <TemplatesSection />
+
+        {/* Transparent Pricing */}
         <PricingSection />
+
+        {/* Call to Action */}
         <AuthCTASection />
-        <FooterSection />
-      </div>
+      </main>
+
+      {/* ─── 4. Footer ─── */}
+      <FooterSection />
     </div>
   )
 }

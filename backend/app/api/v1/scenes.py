@@ -19,7 +19,11 @@ router = APIRouter()
 
 
 async def _get_project_for_user(project_id: str, user: User, db: AsyncSession) -> Project:
-    result = await db.execute(select(Project).where(Project.id == project_id, Project.owner_id == user.id))
+    try:
+        pid = int(project_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Project not found")
+    result = await db.execute(select(Project).where(Project.id == pid, Project.owner_id == user.id))
     project = result.scalar_one_or_none()
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -46,9 +50,9 @@ async def list_scenes(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    await _get_project_for_user(project_id, current_user, db)
+    project = await _get_project_for_user(project_id, current_user, db)
     result = await db.execute(
-        select(Scene).where(Scene.project_id == project_id).offset(skip).limit(limit)
+        select(Scene).where(Scene.project_id == project.id).offset(skip).limit(limit)
     )
     return result.scalars().all()
 
@@ -60,12 +64,12 @@ async def create_scene(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    await _get_project_for_user(project_id, current_user, db)
+    project = await _get_project_for_user(project_id, current_user, db)
     if body.config_json:
         error = validate_scene_config(body.config_json)
         if error:
             raise HTTPException(status_code=422, detail=error)
-    scene = Scene(project_id=project_id, template_type=body.template_type, config_json=body.config_json)
+    scene = Scene(project_id=project.id, template_type=body.template_type, config_json=body.config_json)
     db.add(scene)
     await db.flush()
     await db.refresh(scene)
@@ -76,7 +80,7 @@ async def create_scene(
             version_number=1,
             config_json_snapshot=body.config_json,
             change_summary="Initial scene creation",
-            created_by=current_user.id,
+            created_by=str(current_user.id),
         )
         db.add(version)
         await db.flush()
@@ -120,7 +124,7 @@ async def update_scene(
             version_number=max_ver + 1,
             config_json_snapshot=scene.config_json,
             change_summary=f"Update version v{max_ver + 1}",
-            created_by=current_user.id,
+            created_by=str(current_user.id),
         )
         db.add(version)
         await db.flush()

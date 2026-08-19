@@ -38,17 +38,25 @@ async def create_project(
     return project
 
 
+async def _get_user_project(project_id: str, user_id: int, db: AsyncSession) -> Project:
+    try:
+        pid = int(project_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Project not found")
+    result = await db.execute(select(Project).where(Project.id == pid, Project.owner_id == user_id))
+    project = result.scalar_one_or_none()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
+
+
 @router.get("/{project_id}", response_model=ProjectOut)
 async def get_project(
     project_id: str,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(select(Project).where(Project.id == project_id, Project.owner_id == current_user.id))
-    project = result.scalar_one_or_none()
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
-    return project
+    return await _get_user_project(project_id, current_user.id, db)
 
 
 @router.patch("/{project_id}", response_model=ProjectOut)
@@ -58,10 +66,7 @@ async def update_project(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(select(Project).where(Project.id == project_id, Project.owner_id == current_user.id))
-    project = result.scalar_one_or_none()
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = await _get_user_project(project_id, current_user.id, db)
     for field, value in body.model_dump(exclude_unset=True).items():
         setattr(project, field, value)
     project.updated_at = datetime.now(timezone.utc)
@@ -74,8 +79,5 @@ async def delete_project(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    result = await db.execute(select(Project).where(Project.id == project_id, Project.owner_id == current_user.id))
-    project = result.scalar_one_or_none()
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = await _get_user_project(project_id, current_user.id, db)
     await db.delete(project)

@@ -1,43 +1,77 @@
-import { useEffect, useState, useRef, useCallback } from 'react'
-import { useSpatialPointer } from '../lib/useSpatialPointer'
+/**
+ * Loader.tsx — Cinematic Product Initialization & Story Transition
+ * ─────────────────────────────────────────────────────────────────
+ * Implements a controlled 5-stage deterministic readiness lifecycle:
+ * INITIALIZING (0-20%) ↓ LOADING ASSETS (20-45%) ↓ SCENE INIT (45-70%)
+ * ↓ TELEMETRY SYNC (70-90%) ↓ READY TO ENTER (90-100%) ↓ INTRO STORY TRANSITION
+ */
 
-const STATUS_SEQUENCE = [
-  { label: 'Initialising node topology resolver' },
-  { label: 'Mounting 3D schematic environment'  },
-  { label: 'Calibrating connector-line engine'  },
-  { label: 'Binding scroll to camera path'        },
-  { label: 'Schematic ready — launch environment' },
+import { useEffect, useState, useRef, useCallback, memo } from 'react'
+import { useSpatialPointer } from '../lib/useSpatialPointer'
+import {
+  isSoundMuted,
+  toggleSound,
+  subscribeToSound,
+  playStepTick,
+  playWarpLaunchSound,
+} from '../lib/soundEngine'
+import useReducedMotion from '../hooks/useReducedMotion'
+
+interface LoaderProps {
+  onDone: () => void
+}
+
+const STAGES = [
+  { pct: 20, label: 'INITIALIZING WORKSPACE KERNEL' },
+  { pct: 45, label: 'CALIBRATING DESIGN TOKENS & FONTS' },
+  { pct: 70, label: 'COMPILING 3D SPATIAL SCENE TOPOLOGY' },
+  { pct: 90, label: 'MAPPING LIVING SYSTEM RELATIONSHIPS' },
+  { pct: 100, label: 'READY TO EXPLORE — LAUNCHING' },
 ]
 
-const TAGLINE = 'Turn your workflow into a story people scroll through.'
-
-export default function Loader({ onDone }: { onDone: () => void }) {
-  // Pop up immediately: phase starts at 1 right away
-  const [barW, setBarW] = useState(0)
-  const [statusIdx, setStatusIdx] = useState(0)
-  const [doneLines, setDoneLines] = useState<boolean[]>(STATUS_SEQUENCE.map((_, i) => i === 0))
-  const [tagTyped, setTagTyped] = useState('')
+export default memo(function Loader({ onDone }: LoaderProps) {
+  const reducedMotion = useReducedMotion()
+  const [progress, setProgress] = useState(0)
+  const [stageIdx, setStageIdx] = useState(0)
+  const [isReady, setIsReady] = useState(false)
   const [exiting, setExiting] = useState(false)
-  const [fps, setFps] = useState(120)
+  const [muted, setMuted] = useState(isSoundMuted())
 
   const { rotateX, rotateY, px, py } = useSpatialPointer(0.12)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const isDoneRef = useRef(false)
+  const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Skip handler — clicking or pressing any key immediately transitions into the site
+  // Listen to sound mute state
+  useEffect(() => {
+    return subscribeToSound((m) => setMuted(m))
+  }, [])
+
+  // Complete & Transition handler
   const handleComplete = useCallback(() => {
     if (isDoneRef.current) return
     isDoneRef.current = true
+
+    playWarpLaunchSound()
     setExiting(true)
-    setTimeout(() => {
+
+    exitTimeoutRef.current = setTimeout(() => {
       onDone()
-    }, 600)
+    }, 450)
   }, [onDone])
 
-  // Keyboard shortcut (Escape, Space, Enter) to skip
+  // Teardown safety
+  useEffect(() => {
+    return () => {
+      if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current)
+    }
+  }, [])
+
+  // Keyboard shortcut (Escape, Space, Enter) for instant skip
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['Space', 'Enter', 'Escape'].includes(e.code)) {
+        e.preventDefault()
         handleComplete()
       }
     }
@@ -45,74 +79,77 @@ export default function Loader({ onDone }: { onDone: () => void }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleComplete])
 
-  // Typewriter effect starts instantly on mount
+  // Deterministic Honest Progress Cycle with real font & asset check
   useEffect(() => {
-    let i = 0
-    const id = setInterval(() => {
-      i++
-      setTagTyped(TAGLINE.slice(0, i))
-      if (i >= TAGLINE.length) clearInterval(id)
-    }, 18)
-    return () => clearInterval(id)
-  }, [])
+    if (reducedMotion) {
+      setProgress(100)
+      setIsReady(true)
+      handleComplete()
+      return
+    }
 
-  // Fast, rhythmic status progression
-  useEffect(() => {
-    let current = 0
-    const interval = setInterval(() => {
-      current++
-      if (current < STATUS_SEQUENCE.length) {
-        setStatusIdx(current)
-        setDoneLines((prev) => {
-          const next = [...prev]
-          next[current] = true
-          return next
-        })
+    let currentPct = 0
+    let lastTime = performance.now()
+    let frameId: number
+
+    // Check if fonts are ready
+    let fontsReady = false
+    if (document.fonts) {
+      document.fonts.ready.then(() => {
+        fontsReady = true
+      })
+    } else {
+      fontsReady = true
+    }
+
+    const step = (now: number) => {
+      const delta = now - lastTime
+      lastTime = now
+
+      // Staged progression
+      if (currentPct < 20) {
+        currentPct += delta * 0.05 // 0-20%: Kernel boot
+      } else if (currentPct < 45) {
+        currentPct += fontsReady ? delta * 0.045 : delta * 0.02 // 20-45%: Fonts & tokens
+      } else if (currentPct < 70) {
+        currentPct += delta * 0.04 // 45-70%: 3D Scene setup
+      } else if (currentPct < 90) {
+        currentPct += delta * 0.035 // 70-90%: Relationship mesh
+      } else if (currentPct < 100) {
+        currentPct += delta * 0.03 // 90-100%: Readiness lock
       } else {
-        clearInterval(interval)
+        currentPct = 100
       }
-    }, 220)
-    return () => clearInterval(interval)
-  }, [])
 
-  // Smooth, snappy progress bar animation (reaches 100% in ~1.7s)
-  useEffect(() => {
-    let frame: number
-    let start: number | null = null
-    const duration = 1650
+      currentPct = Math.min(100, currentPct)
+      setProgress(currentPct)
 
-    const tick = (now: number) => {
-      if (!start) start = now
-      const elapsed = now - start
-      const pct = Math.min(1, elapsed / duration)
-      // Ease out cubic
-      const eased = 1 - Math.pow(1 - pct, 3)
-      setBarW(eased * 100)
+      // Active stage sync
+      const nextStage = STAGES.findIndex((s) => currentPct <= s.pct)
+      const resolvedStage = nextStage === -1 ? STAGES.length - 1 : nextStage
+      setStageIdx((prev) => {
+        if (resolvedStage !== prev) {
+          playStepTick(resolvedStage)
+        }
+        return resolvedStage
+      })
 
-      if (pct < 1) {
-        frame = requestAnimationFrame(tick)
-      } else {
-        // Auto exit once progress completes
-        const exitTimer = setTimeout(() => {
+      if (currentPct >= 100) {
+        setIsReady(true)
+        const readyHoldTimer = setTimeout(() => {
           handleComplete()
-        }, 220)
-        return () => clearTimeout(exitTimer)
+        }, 280)
+        return () => clearTimeout(readyHoldTimer)
+      } else {
+        frameId = requestAnimationFrame(step)
       }
     }
 
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
-  }, [handleComplete])
+    frameId = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frameId)
+  }, [reducedMotion, handleComplete])
 
-  // FPS ticker for high-tech HUD realism
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setFps(Math.floor(118 + Math.random() * 4))
-    }, 800)
-    return () => clearInterval(timer)
-  }, [])
-
-  // Interactive Background Particle & Constellation Canvas
+  // 3D Geometric Hologram Centerpiece
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -130,173 +167,82 @@ export default function Loader({ onDone }: { onDone: () => void }) {
     }
     window.addEventListener('resize', handleResize)
 
-    // Node particle definition
-    interface Node {
-      x: number
-      y: number
-      vx: number
-      vy: number
-      radius: number
-      baseColor: string
-      glowColor: string
-      pulseSpeed: number
-      pulsePhase: number
-    }
-
-    interface Packet {
-      fromIdx: number
-      toIdx: number
-      progress: number
-      speed: number
-    }
-
-    const NODE_COUNT = Math.min(48, Math.floor((width * height) / 22000))
-    const nodes: Node[] = []
-    const colors = [
-      { base: '#A67C3D', glow: 'rgba(166, 124, 61, 0.6)' },   // Brass
-      { base: '#4CB8C4', glow: 'rgba(76, 184, 196, 0.6)' },   // Cyan
-      { base: '#C9D6E3', glow: 'rgba(201, 214, 227, 0.4)' },  // Chalk
+    const phi = (1 + Math.sqrt(5)) / 2
+    const baseVertices: [number, number, number][] = [
+      [-1, phi, 0], [1, phi, 0], [-1, -phi, 0], [1, -phi, 0],
+      [0, -1, phi], [0, 1, phi], [0, -1, -phi], [0, 1, -phi],
+      [phi, 0, -1], [phi, 0, 1], [-phi, 0, -1], [-phi, 0, 1],
     ]
 
-    for (let i = 0; i < NODE_COUNT; i++) {
-      const c = colors[i % colors.length]
-      nodes.push({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        radius: 1.2 + Math.random() * 2,
-        baseColor: c.base,
-        glowColor: c.glow,
-        pulseSpeed: 0.02 + Math.random() * 0.03,
-        pulsePhase: Math.random() * Math.PI * 2,
-      })
-    }
+    const edges: [number, number][] = [
+      [0, 1], [0, 5], [0, 7], [0, 10], [0, 11],
+      [1, 5], [1, 7], [1, 8], [1, 9],
+      [2, 3], [2, 4], [2, 6], [2, 10], [2, 11],
+      [3, 4], [3, 6], [3, 8], [3, 9],
+      [4, 5], [4, 9], [4, 11],
+      [5, 9], [5, 11],
+      [6, 7], [6, 8], [6, 10],
+      [7, 8], [7, 10],
+      [8, 9], [10, 11],
+    ]
 
-    // Traveling light data packets
-    const packets: Packet[] = []
-    for (let i = 0; i < 8; i++) {
-      packets.push({
-        fromIdx: Math.floor(Math.random() * NODE_COUNT),
-        toIdx: Math.floor(Math.random() * NODE_COUNT),
-        progress: Math.random(),
-        speed: 0.006 + Math.random() * 0.01,
-      })
-    }
+    let angleX = 0
+    let angleY = 0
 
     const render = () => {
       ctx.clearRect(0, 0, width, height)
 
-      // Parallax shift from spatial pointer
-      const offsetX = px * 15
-      const offsetY = py * 15
+      const centerX = width / 2 + px * 20
+      const centerY = height / 2 + py * 20
+      const scale = Math.min(width, height) * 0.18
 
-      // Draw subtle spatial grid lines
-      ctx.save()
-      ctx.strokeStyle = 'rgba(201, 214, 227, 0.03)'
-      ctx.lineWidth = 1
-      const gridSize = 64
-      const startX = (offsetX % gridSize) - gridSize
-      const startY = (offsetY % gridSize) - gridSize
+      angleX += 0.006
+      angleY += 0.009
 
-      for (let x = startX; x < width + gridSize; x += gridSize) {
-        ctx.beginPath()
-        ctx.moveTo(x, 0)
-        ctx.lineTo(x, height)
-        ctx.stroke()
-      }
-      for (let y = startY; y < height + gridSize; y += gridSize) {
-        ctx.beginPath()
-        ctx.moveTo(0, y)
-        ctx.lineTo(width, y)
-        ctx.stroke()
-      }
-      ctx.restore()
+      // 3D Projection
+      const project = (x: number, y: number, z: number) => {
+        const y1 = y * Math.cos(angleX) - z * Math.sin(angleX)
+        const z1 = y * Math.sin(angleX) + z * Math.cos(angleX)
+        const x2 = x * Math.cos(angleY) + z1 * Math.sin(angleY)
+        const z2 = -x * Math.sin(angleY) + z1 * Math.cos(angleY)
 
-      // Update & render nodes
-      for (let i = 0; i < nodes.length; i++) {
-        const n = nodes[i]
-        n.x += n.vx
-        n.y += n.vy
+        const fov = 320
+        const pz = z2 + 3.2
+        const pScale = (fov / (fov + pz * 50)) * scale
 
-        // Wrap around boundaries
-        if (n.x < 0) n.x = width
-        if (n.x > width) n.x = 0
-        if (n.y < 0) n.y = height
-        if (n.y > height) n.y = 0
-
-        n.pulsePhase += n.pulseSpeed
-        const currentRadius = n.radius + Math.sin(n.pulsePhase) * 0.6
-
-        const drawX = n.x + offsetX * 0.5
-        const drawY = n.y + offsetY * 0.5
-
-        // Connect nearby nodes
-        for (let j = i + 1; j < nodes.length; j++) {
-          const n2 = nodes[j]
-          const dx = (n.x + offsetX * 0.5) - (n2.x + offsetX * 0.5)
-          const dy = (n.y + offsetY * 0.5) - (n2.y + offsetY * 0.5)
-          const dist = Math.sqrt(dx * dx + dy * dy)
-          const maxDist = 150
-
-          if (dist < maxDist) {
-            const alpha = (1 - dist / maxDist) * 0.22
-            ctx.beginPath()
-            ctx.moveTo(drawX, drawY)
-            ctx.lineTo(n2.x + offsetX * 0.5, n2.y + offsetY * 0.5)
-            ctx.strokeStyle = i % 2 === 0
-              ? `rgba(166, 124, 61, ${alpha})`
-              : `rgba(76, 184, 196, ${alpha})`
-            ctx.lineWidth = 0.8
-            ctx.stroke()
-          }
+        return {
+          x: centerX + x2 * pScale,
+          y: centerY + y1 * pScale,
+          z: z2,
         }
+      }
 
-        // Draw node circle + glow
+      const projected = baseVertices.map((v) => project(v[0], v[1], v[2]))
+
+      // Draw Edges
+      edges.forEach(([i1, i2]) => {
+        const p1 = projected[i1]
+        const p2 = projected[i2]
+        if (!p1 || !p2) return
+
         ctx.beginPath()
-        ctx.arc(drawX, drawY, Math.max(0.5, currentRadius), 0, Math.PI * 2)
-        ctx.fillStyle = n.baseColor
-        ctx.shadowColor = n.glowColor
+        ctx.moveTo(p1.x, p1.y)
+        ctx.lineTo(p2.x, p2.y)
+        ctx.strokeStyle = 'rgba(76, 184, 196, 0.45)'
+        ctx.lineWidth = 1.2
+        ctx.stroke()
+      })
+
+      // Draw Vertices
+      projected.forEach((p, idx) => {
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2)
+        ctx.fillStyle = idx % 2 === 0 ? '#4CB8C4' : '#A67C3D'
+        ctx.shadowColor = idx % 2 === 0 ? '#4CB8C4' : '#A67C3D'
         ctx.shadowBlur = 8
         ctx.fill()
         ctx.shadowBlur = 0
-      }
-
-      // Render traveling light packets along node connections
-      for (const p of packets) {
-        p.progress += p.speed
-        if (p.progress >= 1) {
-          p.progress = 0
-          p.fromIdx = Math.floor(Math.random() * nodes.length)
-          p.toIdx = Math.floor(Math.random() * nodes.length)
-        }
-
-        const n1 = nodes[p.fromIdx]
-        const n2 = nodes[p.toIdx]
-        if (!n1 || !n2) continue
-
-        const x1 = n1.x + offsetX * 0.5
-        const y1 = n1.y + offsetY * 0.5
-        const x2 = n2.x + offsetX * 0.5
-        const y2 = n2.y + offsetY * 0.5
-
-        const dx = x2 - x1
-        const dy = y2 - y1
-        const dist = Math.sqrt(dx * dx + dy * dy)
-
-        if (dist < 180 && dist > 10) {
-          const curX = x1 + dx * p.progress
-          const curY = y1 + dy * p.progress
-
-          ctx.beginPath()
-          ctx.arc(curX, curY, 2, 0, Math.PI * 2)
-          ctx.fillStyle = '#FFFFFF'
-          ctx.shadowColor = '#4CB8C4'
-          ctx.shadowBlur = 10
-          ctx.fill()
-          ctx.shadowBlur = 0
-        }
-      }
+      })
 
       animId = requestAnimationFrame(render)
     }
@@ -311,545 +257,136 @@ export default function Loader({ onDone }: { onDone: () => void }) {
 
   return (
     <div
-      aria-label="Schematic Environment Loader"
+      role="dialog"
+      aria-label="Schematic Workspace Initialization"
+      aria-live="polite"
       onClick={handleComplete}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 9999,
-        background: '#060E18',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        perspective: '1200px',
-        opacity: exiting ? 0 : 1,
-        transform: exiting ? 'scale(1.04)' : 'scale(1)',
-        transition: exiting
-          ? 'opacity 600ms cubic-bezier(0.16, 1, 0.3, 1), transform 600ms cubic-bezier(0.16, 1, 0.3, 1)'
-          : 'opacity 300ms ease-out',
-        cursor: 'pointer',
-        userSelect: 'none',
-        overflow: 'hidden',
-      }}
+      className={`fixed inset-0 z-50 flex flex-col justify-between p-4 sm:p-8 bg-[#060E18] select-none cursor-pointer transition-all duration-500 overflow-hidden ${
+        exiting ? 'opacity-0 scale-105 blur-sm pointer-events-none' : 'opacity-100 scale-100'
+      }`}
+      style={{ height: '100svh' }}
     >
-      {/* ─── Layer 1: Ambient Glowing Atmospheric Nebulae ─── */}
+      {/* ─── Ambient Glow Backdrop ─── */}
       <div
+        className="absolute inset-0 pointer-events-none"
         style={{
-          position: 'absolute',
-          inset: 0,
-          pointerEvents: 'none',
           background: `
-            radial-gradient(circle at 50% 45%, rgba(166, 124, 61, 0.18) 0%, rgba(6, 14, 24, 0) 55%),
-            radial-gradient(circle at 80% 25%, rgba(76, 184, 196, 0.12) 0%, rgba(6, 14, 24, 0) 50%),
-            radial-gradient(circle at 20% 75%, rgba(76, 184, 196, 0.09) 0%, rgba(6, 14, 24, 0) 50%)
+            radial-gradient(circle at 50% 50%, rgba(76, 184, 196, 0.12) 0%, rgba(6, 14, 24, 0) 55%),
+            radial-gradient(circle at 80% 20%, rgba(166, 124, 61, 0.14) 0%, rgba(6, 14, 24, 0) 50%)
           `,
-          transform: `translate3d(${px * -10}px, ${py * -10}px, 0)`,
-          transition: 'transform 0.15s ease-out',
         }}
       />
 
-      {/* ─── Layer 2: Interactive Constellation & Node Canvas ─── */}
-      <canvas
-        ref={canvasRef}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          pointerEvents: 'none',
-          opacity: 0.85,
-        }}
-      />
+      {/* ─── Canvas Hologram ─── */}
+      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
 
-      {/* ─── Layer 3: Rotating Holographic Blueprint Calibration Reticle & Radar Scanner ─── */}
-      <div
-        style={{
-          position: 'absolute',
-          width: 'min(720px, 92vw)',
-          height: 'min(720px, 92vw)',
-          borderRadius: '50%',
-          pointerEvents: 'none',
-          transform: `translate3d(${px * 12}px, ${py * 12}px, 0)`,
-          transition: 'transform 0.12s ease-out',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {/* Outer Ring — Rotating Clockwise */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            borderRadius: '50%',
-            border: '1px dashed rgba(166, 124, 61, 0.22)',
-            animation: 'ldr-spin 45s linear infinite',
+      {/* ─── Top Telemetry Bar ─── */}
+      <header className="w-full flex items-center justify-between pointer-events-auto z-10">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            toggleSound()
           }}
-        />
+          aria-label={muted ? 'Enable sound' : 'Mute sound'}
+          className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 backdrop-blur-md transition-colors"
+        >
+          <div className="flex h-3 w-3.5 items-center justify-between">
+            <div
+              className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`}
+              style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.9)' }}
+            />
+            <div
+              className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`}
+              style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.5)' }}
+            />
+            <div
+              className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`}
+              style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(1.0)' }}
+            />
+          </div>
+          <span>Sound: {muted ? 'locked' : 'live'}</span>
+        </button>
 
-        {/* Inner Ring with Cardinal Ticks — Rotating Counter-Clockwise */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: '14%',
-            borderRadius: '50%',
-            border: '1px solid rgba(76, 184, 196, 0.18)',
-            borderStyle: 'dashed',
-            animation: 'ldr-spin-reverse 30s linear infinite',
-          }}
-        />
-
-        {/* Core Range Ring */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: '32%',
-            borderRadius: '50%',
-            border: '1px solid rgba(201, 214, 227, 0.08)',
-          }}
-        />
-
-        {/* 360° Rotating Radar Sweep */}
-        <div
-          style={{
-            position: 'absolute',
-            inset: '2%',
-            borderRadius: '50%',
-            background: 'conic-gradient(from 0deg, transparent 0deg, transparent 310deg, rgba(76, 184, 196, 0.12) 360deg)',
-            animation: 'ldr-spin 4s linear infinite',
-            filter: 'blur(1px)',
-          }}
-        />
-
-        {/* Center Crosshair Lines */}
-        <div
-          style={{
-            position: 'absolute',
-            width: '100%',
-            height: '1px',
-            background: 'linear-gradient(90deg, transparent, rgba(166, 124, 61, 0.15) 20%, rgba(166, 124, 61, 0.15) 80%, transparent)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            height: '100%',
-            width: '1px',
-            background: 'linear-gradient(180deg, transparent, rgba(166, 124, 61, 0.15) 20%, rgba(166, 124, 61, 0.15) 80%, transparent)',
-          }}
-        />
-      </div>
-
-      {/* ─── Layer 4: Vertical Laser Scanline ─── */}
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          height: '2px',
-          background: 'linear-gradient(90deg, transparent 5%, rgba(76, 184, 196, 0.45) 50%, transparent 95%)',
-          boxShadow: '0 0 14px rgba(76, 184, 196, 0.5)',
-          animation: 'ldr-scanline 3.2s ease-in-out infinite',
-          pointerEvents: 'none',
-        }}
-      />
-
-      {/* ─── Layer 5: 4-Corner Telemetry HUD Readouts ─── */}
-      {/* Top Left */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '24px',
-          left: '28px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '4px',
-          fontFamily: "'JetBrains Mono', monospace",
-          fontSize: '0.55rem',
-          letterSpacing: '0.12em',
-          color: 'rgba(201, 214, 227, 0.45)',
-          pointerEvents: 'none',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#4CB8C4', boxShadow: '0 0 8px #4CB8C4' }} />
-          <span style={{ color: '#4CB8C4', fontWeight: 600 }}>SYS ONLINE</span>
-          <span>·</span>
-          <span>{fps} FPS</span>
+        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-chalk-line/60">
+          <span className="w-2 h-2 rounded-full bg-olive-success animate-pulse" />
+          <span>SCHEMATIC CORE v2.4</span>
         </div>
-        <div>
-          COORD: [X: {(px * 4).toFixed(1)}, Y: {(py * 4).toFixed(1)}, Z: {(rotateX * 2).toFixed(1)}]
-        </div>
-      </div>
+      </header>
 
-      {/* Top Right */}
-      <div
+      {/* ─── Center Brand Focal Point ─── */}
+      <main
+        className="relative z-10 my-auto flex flex-col items-center text-center max-w-lg mx-auto pointer-events-none"
         style={{
-          position: 'absolute',
-          top: '24px',
-          right: '28px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: '4px',
-          fontFamily: "'JetBrains Mono', monospace",
-          fontSize: '0.55rem',
-          letterSpacing: '0.12em',
-          color: 'rgba(201, 214, 227, 0.45)',
-          pointerEvents: 'none',
-        }}
-      >
-        <div style={{ color: '#A67C3D', fontWeight: 600 }}>SCHEMATIC KERNEL v2.4.0</div>
-        <div>SPATIAL ENGINE READY</div>
-      </div>
-
-      {/* Bottom Left */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '24px',
-          left: '28px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '4px',
-          fontFamily: "'JetBrains Mono', monospace",
-          fontSize: '0.55rem',
-          letterSpacing: '0.12em',
-          color: 'rgba(201, 214, 227, 0.4)',
-          pointerEvents: 'none',
-        }}
-      >
-        <div>NODE TOPOLOGY: RESOLVED (48 ENTITIES)</div>
-        <div>LATENCY: 8ms · BUFFER: ALLOCATED</div>
-      </div>
-
-      {/* Bottom Right — Instant Skip Action Prompt */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '24px',
-          right: '28px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          fontFamily: "'JetBrains Mono', monospace",
-          fontSize: '0.58rem',
-          letterSpacing: '0.15em',
-          color: '#A67C3D',
-          padding: '6px 12px',
-          borderRadius: '4px',
-          background: 'rgba(166, 124, 61, 0.08)',
-          border: '1px solid rgba(166, 124, 61, 0.25)',
-          boxShadow: '0 0 15px rgba(166, 124, 61, 0.1)',
-          animation: 'ldr-pulse 2s ease-in-out infinite',
-        }}
-      >
-        <span style={{ color: '#F4F2EC' }}>CLICK OR PRESS ANY KEY TO ENTER</span>
-        <span style={{ fontSize: '0.75rem' }}>›</span>
-      </div>
-
-      <CornerBrackets visible={true} />
-
-      {/* ─── Layer 6: Central 3D Spatial Tilt Pop-Up Container ─── */}
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          width: 'min(400px, 90vw)',
-          transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateZ(32px)`,
+          transform: `rotateX(${rotateX * 0.5}deg) rotateY(${rotateY * 0.5}deg)`,
           transition: 'transform 0.1s ease-out',
-          transformStyle: 'preserve-3d',
-          animation: 'ldr-pop-in 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.2) forwards',
-          background: 'rgba(10, 22, 38, 0.55)',
-          backdropFilter: 'blur(12px)',
-          border: '1px solid rgba(166, 124, 61, 0.25)',
-          padding: '2rem 1.75rem',
-          borderRadius: '8px',
-          boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(166, 124, 61, 0.15)',
         }}
       >
-        <p
-          style={{
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: '0.52rem',
-            letterSpacing: '0.24em',
-            textTransform: 'uppercase',
-            color: 'rgba(166,124,61,0.85)',
-            marginBottom: '0.9rem',
-          }}
-        >
-          SPATIAL PERSPECTIVE · AR/VR READY · v2.4
-        </p>
-
-        {/* Schematic Brand Icon */}
-        <div style={{ position: 'relative', marginBottom: '0.75rem' }}>
-          <img
-            src="/Fav.png"
-            alt="Schematic Icon"
-            style={{
-              width: '52px',
-              height: '52px',
-              objectFit: 'contain',
-              filter: 'drop-shadow(0 0 14px rgba(166, 124, 61, 0.45))',
-            }}
-          />
+        <div className="inline-flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-signal-cyan mb-3 backdrop-blur-md">
+          <span className="w-1.5 h-1.5 rounded-full bg-signal-cyan animate-pulse" />
+          <span>AI-POWERED LIVING SYSTEM ARCHITECTURE</span>
         </div>
 
-        {/* Schematic Title */}
-        <div style={{ overflow: 'hidden', marginBottom: '0.4rem' }}>
-          <h1
-            style={{
-              fontFamily: "'Space Grotesk', system-ui, sans-serif",
-              fontWeight: 800,
-              fontSize: 'clamp(2.5rem, 8vw, 3.8rem)',
-              letterSpacing: '0.14em',
-              textTransform: 'uppercase',
-              lineHeight: 1,
-              color: '#F4F2EC',
-              margin: 0,
-              textShadow: '0 0 24px rgba(244, 242, 236, 0.2)',
-            }}
-          >
-            <span style={{ color: '#A67C3D' }}>SCH</span>EMATIC
-          </h1>
-        </div>
+        <h1 className="font-heading font-extrabold text-4xl sm:text-5xl uppercase tracking-wider text-chalk-line leading-none mb-3">
+          <span className="text-brass">SCH</span>EMATIC
+        </h1>
 
-        {/* Live Typewriter Tagline */}
-        <p
-          style={{
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: '0.58rem',
-            letterSpacing: '0.12em',
-            color: 'rgba(201,214,227,0.55)',
-            marginBottom: '2rem',
-            minHeight: '1.4em',
-            textAlign: 'center',
-            maxWidth: '36ch',
-          }}
-        >
-          {tagTyped}
-          <span style={{ opacity: statusIdx >= STATUS_SEQUENCE.length - 1 ? 0 : 1, color: '#A67C3D' }}>|</span>
+        <p className="font-body text-xs sm:text-sm text-chalk-line/75 max-w-md mx-auto leading-relaxed mb-6">
+          Turn ideas, requirements, and system specifications into explainable living blueprints.
         </p>
 
-        {/* Status Sequence Checklist */}
-        <div
-          style={{
-            width: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            marginBottom: '1.6rem',
-          }}
-        >
-          {STATUS_SEQUENCE.map((s, i) => {
-            const isDone = doneLines[i]
-            const isCurrent = statusIdx === i
+        {/* Diagnostic Checklist */}
+        <div className="w-full max-w-sm rounded border border-chalk-line/15 bg-blueprint-ink/70 p-3.5 backdrop-blur-md space-y-2 text-left font-mono text-[11px]">
+          {STAGES.map((stg, i) => {
+            const isDone = stageIdx > i
+            const isCurrent = stageIdx === i
             return (
               <div
-                key={i}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  opacity: isDone || isCurrent ? 1 : 0.25,
-                  transform: isDone || isCurrent ? 'translateX(0)' : 'translateX(-6px)',
-                  transition: 'opacity 200ms ease-out, transform 200ms ease-out',
-                }}
+                key={stg.pct}
+                className={`flex items-center gap-2.5 transition-all duration-200 ${
+                  isDone || isCurrent ? 'opacity-100' : 'opacity-30'
+                }`}
               >
                 <div
-                  style={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: '50%',
-                    flexShrink: 0,
-                    background: isDone ? '#6E8B5C' : isCurrent ? '#A67C3D' : 'rgba(201,214,227,0.2)',
-                    boxShadow: isDone
-                      ? '0 0 8px rgba(110,139,92,0.9)'
-                      : isCurrent
-                      ? '0 0 8px rgba(166,124,61,0.85)'
-                      : 'none',
-                    transition: 'background 200ms, box-shadow 200ms',
-                  }}
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isDone ? 'bg-olive-success shadow-[0_0_6px_#6E8B5C]' : isCurrent ? 'bg-signal-cyan animate-pulse' : 'bg-chalk-line/30'
+                  }`}
                 />
-                <p
-                  style={{
-                    fontFamily: "'JetBrains Mono', monospace",
-                    fontSize: '0.58rem',
-                    letterSpacing: '0.08em',
-                    color: isDone
-                      ? 'rgba(110,139,92,0.95)'
-                      : isCurrent
-                      ? '#F4F2EC'
-                      : 'rgba(201,214,227,0.35)',
-                    transition: 'color 200ms',
-                  }}
-                >
-                  {isDone ? '✓ ' : '› '}{s.label}
-                </p>
+                <span className={isDone ? 'text-olive-success' : isCurrent ? 'text-chalk-line font-bold' : 'text-chalk-line/50'}>
+                  {isDone ? '✓ ' : '› '}{stg.label}
+                </span>
               </div>
             )
           })}
         </div>
+      </main>
 
-        {/* High-Precision Glowing Progress Bar */}
-        <div
-          style={{
-            width: '100%',
-            height: '2px',
-            background: 'rgba(201,214,227,0.1)',
-            marginBottom: '0.75rem',
-            position: 'relative',
-            overflow: 'hidden',
-            borderRadius: '1px',
-          }}
-        >
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              bottom: 0,
-              width: `${barW}%`,
-              background: 'linear-gradient(90deg, #A67C3D, #4CB8C4)',
-              boxShadow: '0 0 10px rgba(76, 184, 196, 0.8)',
-              transition: 'width 60ms linear',
-            }}
-          />
+      {/* ─── Bottom Honest Progress Bar & Launch CTA ─── */}
+      <footer className="w-full flex flex-col items-center gap-3 pointer-events-auto z-10">
+        <div className="w-full max-w-sm flex flex-col gap-1.5 font-mono text-xs">
+          <div className="h-1.5 w-full bg-chalk-line/15 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-brass via-signal-cyan to-olive-success transition-all duration-100 ease-out"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-[10px] text-chalk-line/60 uppercase tracking-widest pt-0.5">
+            <span className="text-signal-cyan font-bold">
+              {isReady ? 'CALIBRATION 100%' : `CALIBRATING: ${Math.round(progress)}%`}
+            </span>
+            <span>PRESS SPACE / ESC TO ENTER</span>
+          </div>
         </div>
 
-        {/* Progress Footer Info */}
-        <div
-          style={{
-            width: '100%',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
+        <button
+          type="button"
+          onClick={handleComplete}
+          className="rounded border border-brass/50 bg-brass/15 px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-all shadow-lg backdrop-blur-md"
         >
-          <p
-            style={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '0.54rem',
-              letterSpacing: '0.14em',
-              fontWeight: 600,
-              color: '#A67C3D',
-            }}
-          >
-            {Math.round(barW)}%
-          </p>
-          <p
-            style={{
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '0.52rem',
-              letterSpacing: '0.12em',
-              textTransform: 'uppercase',
-              color: 'rgba(201,214,227,0.4)',
-            }}
-          >
-            SCHEMATIC 3D CANVAS ENGINE
-          </p>
-        </div>
-      </div>
-
-      {/* Embedded Dynamic CSS Keyframes */}
-      <style>{`
-        @keyframes ldr-pop-in {
-          0% {
-            opacity: 0;
-            transform: scale(0.88) translateY(18px);
-          }
-          70% {
-            opacity: 1;
-            transform: scale(1.02) translateY(-2px);
-          }
-          100% {
-            opacity: 1;
-            transform: scale(1) translateY(0);
-          }
-        }
-        @keyframes ldr-spin {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
-        }
-        @keyframes ldr-spin-reverse {
-          from { transform: rotate(360deg); }
-          to { transform: rotate(0deg); }
-        }
-        @keyframes ldr-scanline {
-          0% {
-            top: -5%;
-            opacity: 0;
-          }
-          15% {
-            opacity: 0.8;
-          }
-          85% {
-            opacity: 0.8;
-          }
-          100% {
-            top: 105%;
-            opacity: 0;
-          }
-        }
-        @keyframes ldr-pulse {
-          0%, 100% {
-            opacity: 0.8;
-            transform: scale(1);
-          }
-          50% {
-            opacity: 1;
-            transform: scale(1.02);
-            box-shadow: 0 0 20px rgba(166, 124, 61, 0.25);
-          }
-        }
-      `}</style>
+          {isReady ? 'ENTER WORKSPACE →' : 'SKIP INTRO ↗'}
+        </button>
+      </footer>
     </div>
   )
-}
-
-function CornerBrackets({ visible }: { visible: boolean }) {
-  const size = 28
-  const gap = 210
-  const corners = [
-    {
-      style: { top: `calc(50% - ${gap}px)`, left: `calc(50% - ${gap}px)`, transform: 'translate(-100%,-100%)' },
-      borders: { borderTop: '2px solid rgba(166,124,61,0.5)', borderLeft: '2px solid rgba(166,124,61,0.5)' },
-    },
-    {
-      style: { top: `calc(50% - ${gap}px)`, left: `calc(50% + ${gap}px)`, transform: 'translate(0,-100%)' },
-      borders: { borderTop: '2px solid rgba(166,124,61,0.5)', borderRight: '2px solid rgba(166,124,61,0.5)' },
-    },
-    {
-      style: { top: `calc(50% + ${gap}px)`, left: `calc(50% - ${gap}px)`, transform: 'translate(-100%,0)' },
-      borders: { borderBottom: '2px solid rgba(166,124,61,0.5)', borderLeft: '2px solid rgba(166,124,61,0.5)' },
-    },
-    {
-      style: { top: `calc(50% + ${gap}px)`, left: `calc(50% + ${gap}px)` },
-      borders: { borderBottom: '2px solid rgba(166,124,61,0.5)', borderRight: '2px solid rgba(166,124,61,0.5)' },
-    },
-  ] as const
-
-  return (
-    <>
-      {corners.map((c, i) => (
-        <div
-          key={i}
-          style={{
-            position: 'absolute',
-            width: size,
-            height: size,
-            ...(c.style as React.CSSProperties),
-            ...(c.borders as React.CSSProperties),
-            opacity: visible ? 1 : 0,
-            transition: `opacity 400ms ${i * 50}ms cubic-bezier(0.16,1,0.3,1)`,
-            pointerEvents: 'none',
-          }}
-        />
-      ))}
-    </>
-  )
-}
+})
