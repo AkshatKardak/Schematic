@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { isSoundMuted, toggleSound, subscribeToSound } from '../lib/soundEngine'
 
 const NAV_LINKS = [
-  { label: 'Story',      href: '#intro-story-container' },
+  { label: 'Story',      href: '#engine-scroll-spacer' },
   { label: 'Platform',   href: '#product' },
   { label: 'Process',    href: '#how-it-works' },
   { label: 'Showcase',   href: '#examples' },
