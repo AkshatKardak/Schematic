@@ -143,6 +143,21 @@ async def get_publish_checklist(
     return evaluate_publish_checklist(scene)
 
 
+@router.get("/scenes/{scene_id}/health")
+async def get_scene_health(
+    scene_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    scene = await _get_scene_for_user(scene_id, current_user, db)
+    stages = []
+    if isinstance(scene.config_json, dict) and "stages" in scene.config_json:
+        stages = scene.config_json.get("stages", [])
+    elif scene.stages:
+        stages = scene.stages
+    return compute_health_score(stages)
+
+
 @router.post("/scenes/{scene_id}/publish", response_model=SceneOut)
 async def publish_scene(
     scene_id: str,

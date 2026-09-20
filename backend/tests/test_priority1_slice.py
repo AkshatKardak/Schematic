@@ -170,15 +170,12 @@ theme:
     asset_id = asset_req_data["asset_id"]
     upload_url = asset_req_data["upload_url"]
 
-    if settings.AWS_ACCESS_KEY_ID and not upload_url.startswith("/dev/"):
-        try:
-            async with AsyncClient(timeout=0.1) as upload_client:
-                await upload_client.put(upload_url, content=b"test-bytes", headers={"Content-Type": "image/png"})
-        except Exception:
-            pass
+    # Direct upload
+    await client.put(upload_url, content=b"test-bytes")
 
     confirm_res = await client.post(f"/api/v1/assets/{asset_id}/confirm", headers=headers)
-    assert confirm_res.status_code in (200, 400, 502)
+    assert confirm_res.status_code == 200
 
     delete_asset_res = await client.delete(f"/api/v1/assets/{asset_id}", headers=headers)
-    assert delete_asset_res.status_code in (204, 502)
+    assert delete_asset_res.status_code == 204
+

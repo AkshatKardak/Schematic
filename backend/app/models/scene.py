@@ -11,7 +11,7 @@ class Scene(Base):
     project_id: Mapped[int] = mapped_column(Integer, ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     title: Mapped[str | None] = mapped_column(String, nullable=True)
     template_type: Mapped[str] = mapped_column(String, nullable=False, default="linear_pipeline")
-    # template_type values: linear_pipeline | hub_spoke | warehouse_grid | branching
+    # template_type values: linear_pipeline | hub_spoke | warehouse_grid | branching | event_driven_mesh | cqrs_event_sourcing | microservices_dag | serverless_edge
     config_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String, nullable=False, default="draft")
     # status values: draft | published | archived

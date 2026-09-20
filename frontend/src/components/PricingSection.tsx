@@ -53,7 +53,7 @@ export default function PricingSection() {
         'Everything in Pro Architect',
         'Custom Non-Standard 3D Topologies',
         'SAML / Okta Single Sign-On (SSO)',
-        'Dedicated Cloudflare R2 & AWS Storage',
+        'Dedicated Global Asset Storage & Custom CDN',
         'Custom CNAME Domain Embeds',
         'SOC2 Type II Compliance & SLA',
         'Dedicated Solutions Architect',

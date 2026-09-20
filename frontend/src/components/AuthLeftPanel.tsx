@@ -275,7 +275,7 @@ export default function AuthLeftPanel({ type }: { type: 'login' | 'register' }) 
             </Link>
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-brass/30 bg-brass/10 font-mono text-[9px] uppercase tracking-widest text-brass font-semibold">
               <span className="w-1.5 h-1.5 rounded-full bg-brass animate-ping" />
-              v2.4 SPATIAL
+              LIVE SPATIAL
             </span>
           </div>
           <p className="font-mono text-xs text-chalk-line/60 mt-1 uppercase tracking-widest flex items-center gap-2">

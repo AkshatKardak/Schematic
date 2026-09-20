@@ -79,7 +79,7 @@ export default function Login() {
               SCHEMATIC
             </Link>
             <p className="font-mono text-[10px] text-chalk-line/50 uppercase tracking-widest mt-1">
-              3D Spatial Flow Engine · v2.4
+              3D Spatial Flow Engine
             </p>
           </div>
 

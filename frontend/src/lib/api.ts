@@ -2,7 +2,7 @@ import axios from 'axios'
 import { useAuthStore } from '../stores/authStore'
 
 const rawBaseUrl = (import.meta.env.VITE_API_URL || 'http://localhost:8000').replace(/\/+$/, '')
-export const API_BASE_URL = rawBaseUrl.endsWith('/api/v1') ? rawBaseUrl : `${rawBaseUrl}/api/v1`
+export const API_BASE_URL = rawBaseUrl.endsWith('/api') ? rawBaseUrl : `${rawBaseUrl}/api`
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -81,6 +81,10 @@ export const ai = {
   retryGeneration: async (id: string) => (await api.post(`/ai/generations/${id}/retry`)).data,
   previewGeneration: async (id: string) => (await api.get(`/ai/generations/${id}/preview`)).data,
   applyGeneration: async (id: string, payload: any) => (await api.post(`/ai/generations/${id}/apply`, payload)).data,
+  analyzeTopology: async (stages: any[], connections?: any[]) =>
+    (await api.post('/ai/analyze-topology', { stages, connections })).data,
+  queryCopilot: async (query: string, stages: any[], connections?: any[]) =>
+    (await api.post('/ai/query-copilot', { query, stages, connections })).data,
 }
 
 export const versions = {

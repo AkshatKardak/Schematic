@@ -34,6 +34,10 @@ class StructuredLoggingMiddleware(BaseHTTPMiddleware):
         return response
 
 
+import os
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
+
 try:
     from app.core.config import settings
 except Exception:
@@ -44,11 +48,12 @@ from app.core.limiter import limiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Ensure local upload directory exists
     try:
         from app.services.asset_service import ensure_bucket_and_cors_exist
         await asyncio.to_thread(ensure_bucket_and_cors_exist)
     except Exception as exc:
-        logger.warning("Startup bucket/CORS initialization notice: %s", exc)
+        logger.warning("Upload directory initialization notice: %s", exc)
     yield
 
 
@@ -59,6 +64,11 @@ app = FastAPI(
     redoc_url="/redoc",
     lifespan=lifespan,
 )
+
+# Mount local uploads static directory
+upload_path = Path(getattr(settings, "UPLOAD_DIR", "uploads"))
+upload_path.mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=str(upload_path)), name="uploads")
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -84,35 +94,10 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# Mount all v1 routers
-from app.api.v1.auth import router as auth_router
-from app.api.v1.projects import router as projects_router
-from app.api.v1.scenes import router as scenes_router
-from app.api.v1.stages import router as stages_router
-from app.api.v1.assets import router as assets_router
-from app.api.v1.public import router as public_router
-from app.api.v1.analytics import router as analytics_router
-from app.api.v1.markdown_import import router as markdown_router
-from app.api.v1.versions import router as versions_router
-from app.api.v1.ai import router as ai_router
-from app.api.v1.simulations import router as simulations_router
-from app.api.v1.collaboration import router as collaboration_router
-from app.api.v1.export import router as export_router
-from app.api.v1.plugins import router as plugins_router
+# Mount unified API routers
+from app.api import api_router
 
-app.include_router(auth_router,        prefix="/api/v1/auth",      tags=["auth"])
-app.include_router(projects_router,    prefix="/api/v1/projects",  tags=["projects"])
-app.include_router(scenes_router,      prefix="/api/v1",           tags=["scenes"])
-app.include_router(stages_router,      prefix="/api/v1",           tags=["stages"])
-app.include_router(assets_router,      prefix="/api/v1",           tags=["assets"])
-app.include_router(public_router,      prefix="/api/v1",           tags=["public"])
-app.include_router(analytics_router,   prefix="/api/v1",           tags=["analytics"])
-app.include_router(markdown_router,    prefix="/api/v1",           tags=["markdown"])
-app.include_router(versions_router,    prefix="/api/v1",           tags=["versions"])
-app.include_router(ai_router,          prefix="/api/v1/ai",        tags=["ai"])
-app.include_router(simulations_router,  prefix="/api/v1",           tags=["simulations"])
-app.include_router(collaboration_router, prefix="/api/v1",          tags=["collaboration"])
-app.include_router(export_router,       prefix="/api/v1",          tags=["export"])
-app.include_router(plugins_router,      prefix="/api/v1",          tags=["plugins"])
+app.include_router(api_router, prefix="/api/v1")
+app.include_router(api_router, prefix="/api")
 
 logger.info("Schematic API started")

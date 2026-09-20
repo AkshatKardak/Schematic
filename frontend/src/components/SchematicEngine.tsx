@@ -45,7 +45,7 @@ export const TOPOLOGY_NODES: TopologyNodeData[] = [
   { id: 'n_ingress',   label: 'API GATEWAY',           sublabel: 'Ingress & TLS Handshake',  type: 'gateway',    pos: [0,    2,   8],   color: '#4CB8C4', size: 1.8 },
   { id: 'n_alerts',    label: 'AUTONOMOUS ALERTS',     sublabel: 'Zero-Rule Anomaly Sentry', type: 'alert',      pos: [-14,  5,  -12], color: '#D9415D', size: 1.5 },
   { id: 'n_chat',      label: 'CONVERSATIONAL AI',     sublabel: 'Natural Language AST',     type: 'chat',       pos: [14,   2,  -16], color: '#A67C3D', size: 1.5 },
-  { id: 'n_agents',    label: 'AGENT PR DISPATCH',     sublabel: 'Claude & Cursor Remediation',type: 'agent',    pos: [-10,  7,  -36], color: '#6E8B5C', size: 1.6 },
+  { id: 'n_chaos',     label: 'RESILIENCE & CHAOS DECK', sublabel: 'Surge & Circuit Breaker Simulation', type: 'chaos', pos: [-10,  7,  -36], color: '#C99A52', size: 1.6 },
   { id: 'n_compiler',  label: 'MARKDOWN COMPILER',     sublabel: 'Docs-as-Code Scene AST',   type: 'compiler',   pos: [12,  -1,  -42], color: '#4CB8C4', size: 1.5 },
   { id: 'n_present',   label: 'SPATIAL PRESENTATION',  sublabel: '1-Click Share & VR Embed', type: 'present',    pos: [0,    9,  -62], color: '#A67C3D', size: 1.8 },
   { id: 'n_database',  label: 'VECTOR & SQL CLUSTER',  sublabel: 'Distributed State finality',type: 'database',  pos: [-18, -2,  -70], color: '#C9D6E3', size: 1.4 },

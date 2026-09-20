@@ -1,6 +1,15 @@
 from typing import Any
 
-VALID_TEMPLATES = {"linear_pipeline", "hub_spoke", "warehouse_grid", "branching"}
+VALID_TEMPLATES = {
+    "linear_pipeline",
+    "hub_spoke",
+    "warehouse_grid",
+    "branching",
+    "event_driven_mesh",
+    "cqrs_event_sourcing",
+    "microservices_dag",
+    "serverless_edge",
+}
 
 
 def validate_scene_config(config: dict[str, Any]) -> str | None:

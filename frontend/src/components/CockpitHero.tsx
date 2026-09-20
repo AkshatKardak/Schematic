@@ -12,7 +12,7 @@ interface CockpitMetric {
 const COCKPIT_METRICS: readonly CockpitMetric[] = [
   { label: 'Scene health', value: '92%', tone: 'success' },
   { label: 'Publish checks', value: 'Ready', tone: 'accent' },
-  { label: 'Active version', value: 'v2.4', tone: 'signal' },
+  { label: 'Engine status', value: 'Live', tone: 'signal' },
 ]
 
 const TONE_CLASS: Record<CockpitMetric['tone'], string> = {

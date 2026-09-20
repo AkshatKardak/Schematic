@@ -27,9 +27,12 @@ export function useSceneCollaboration(sceneId?: string | number) {
     if (!sceneId) return
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const host = window.location.hostname === 'localhost' ? 'localhost:8000' : window.location.host
+    const defaultHost = window.location.hostname === 'localhost' ? 'localhost:8000' : window.location.host
+    const host = import.meta.env.VITE_WS_URL || defaultHost
     const userName = user?.name || user?.email || 'Architect'
-    const url = `${protocol}//${host}/api/v1/ws/scenes/${sceneId}?name=${encodeURIComponent(userName)}&color=${encodeURIComponent(userColor)}${token ? `&token=${token}` : ''}`
+    const url = host.startsWith('ws://') || host.startsWith('wss://')
+      ? `${host}/api/v1/ws/scenes/${sceneId}?name=${encodeURIComponent(userName)}&color=${encodeURIComponent(userColor)}${token ? `&token=${token}` : ''}`
+      : `${protocol}//${host}/api/v1/ws/scenes/${sceneId}?name=${encodeURIComponent(userName)}&color=${encodeURIComponent(userColor)}${token ? `&token=${token}` : ''}`
 
     let ws: WebSocket
     try {

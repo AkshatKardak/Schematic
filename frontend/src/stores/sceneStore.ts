@@ -4,7 +4,11 @@ export type TemplateType =
   | 'linear_pipeline'
   | 'hub_spoke'
   | 'warehouse_grid'
-  | 'branching';
+  | 'branching'
+  | 'event_driven_mesh'
+  | 'cqrs_event_sourcing'
+  | 'microservices_dag'
+  | 'serverless_edge';
 
 export interface Stage {
   id: string;

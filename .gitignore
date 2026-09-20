@@ -23,6 +23,8 @@ backend/.venv/
 venv/
 env/
 ENV/
+backend/uploads/
+uploads/
 
 # Python Cache
 __pycache__/

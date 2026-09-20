@@ -17,12 +17,16 @@
 
 export type TemplateType =
   | 'linear_pipeline'
-  | 'branching_decision'
-  | 'microservices_mesh'
-  | 'event_driven'
   | 'hub_spoke'
   | 'warehouse_grid'
   | 'branching'
+  | 'event_driven_mesh'
+  | 'cqrs_event_sourcing'
+  | 'microservices_dag'
+  | 'serverless_edge'
+  | 'branching_decision'
+  | 'microservices_mesh'
+  | 'event_driven'
   | 'custom'
 
 export type SceneStatus = 'draft' | 'published' | 'archived'

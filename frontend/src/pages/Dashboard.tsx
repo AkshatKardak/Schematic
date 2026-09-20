@@ -237,8 +237,8 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5 backdrop-blur-sm">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Engine Version</p>
-            <p className="mt-1 font-mono text-sm font-semibold text-brass">v2.4 · AR/VR READY</p>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Engine State</p>
+            <p className="mt-1 font-mono text-sm font-semibold text-brass">SPATIAL · 60 FPS</p>
           </div>
         </div>
 

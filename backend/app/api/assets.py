@@ -1,6 +1,6 @@
 import logging
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.deps import get_db, get_current_user
@@ -12,6 +12,7 @@ from app.services.asset_service import (
     generate_presigned_put_url,
     delete_asset_object_and_record,
     verify_object_exists,
+    get_upload_path,
 )
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,20 @@ ALLOWED_EXTENSIONS = {
     "video": {".mp4", ".webm"},
     "audio": {".mp3", ".wav", ".ogg", ".m4a"},
 }
+
+
+@router.put("/assets/upload-file/{s3_key:path}")
+async def upload_asset_file(
+    s3_key: str,
+    request: Request,
+):
+    """Direct local file upload handler for standalone execution without AWS/S3."""
+    path = get_upload_path(s3_key)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = await request.body()
+    with open(path, "wb") as f:
+        f.write(body)
+    return {"status": "ok", "s3_key": s3_key}
 
 
 @router.post("/projects/{project_id}/assets/upload-url", response_model=AssetUploadResponse)
@@ -83,7 +98,7 @@ async def confirm_asset(
     if not asset:
         raise HTTPException(status_code=404, detail="Asset not found")
 
-    # Enforce strict object existence in MinIO/S3 before marking confirmed
+    # Enforce object existence
     if asset.s3_key:
         await verify_object_exists(asset.s3_key)
 
@@ -107,3 +122,4 @@ async def delete_asset(
         raise HTTPException(status_code=404, detail="Asset not found")
 
     await delete_asset_object_and_record(db, asset)
+
