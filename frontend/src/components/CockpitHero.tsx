@@ -27,7 +27,7 @@ const DecorativeGrid = memo(function DecorativeGrid() {
       aria-hidden="true"
       className="absolute inset-0 opacity-40"
       style={{
-        backgroundImage: 'linear-gradient(rgba(201,214,227,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(201,214,227,0.07) 1px, transparent 1px)',
+        backgroundColor: 'transparent',
         backgroundSize: '32px 32px',
       }}
     />

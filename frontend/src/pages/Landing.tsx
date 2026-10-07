@@ -54,6 +54,8 @@ export default function Landing() {
         }}
       >
         <SchematicEngine ref={engineRef} />
+        {/* Vignette overlay transparent center -> rgba(14,34,56,0.55) edges */}
+        <div className="absolute inset-0 pointer-events-none hero-vignette" />
       </div>
 
       {/* ─── 4. Fixed HTML HUD Overlay (Driven by 3D Scroll Progress) ─── */}

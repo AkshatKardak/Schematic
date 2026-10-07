@@ -111,12 +111,12 @@ export default function AIGenerateWorkspace() {
     <ProjectWorkspaceLayout activeTab="generate">
       <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
         {/* Header Title Banner */}
-        <div className="flex items-center justify-between bg-gradient-to-r from-purple-900/30 via-indigo-900/20 to-slate-900/40 p-5 rounded-2xl border border-purple-500/20 shadow-xl">
+        <div className="flex items-center justify-between bg-blueprint-ink p-5 rounded-sm border border-chalk-line/20">
           <div className="space-y-1">
             <div className="flex items-center space-x-2">
-              <Sparkles className="w-5 h-5 text-purple-400" />
+              <Sparkles className="w-5 h-5 text-brass" />
               <h1 className="text-xl font-bold text-white">Explainable AI Schematic Compiler</h1>
-              <span className="px-2 py-0.5 text-[10px] uppercase font-bold rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+              <span className="px-2 py-0.5 text-[10px] uppercase font-bold rounded-sm bg-brass/15 text-brass border border-brass/30">
                 100% Provenance Backed
               </span>
             </div>
@@ -146,7 +146,7 @@ export default function AIGenerateWorkspace() {
                       onClick={() => setInputFormat(fmt.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 ${
                         selected
-                          ? 'bg-purple-600 text-white shadow-md'
+                          ? 'bg-brass text-blueprint-ink font-bold'
                           : 'bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-white'
                       }`}
                     >
@@ -164,7 +164,7 @@ export default function AIGenerateWorkspace() {
                   onChange={(e) => setInputText(e.target.value)}
                   placeholder={currentFormatMeta.placeholder}
                   rows={8}
-                  className="w-full bg-[#050E18] text-slate-100 placeholder-slate-500 text-xs font-mono p-3 rounded-lg border border-slate-800 focus:outline-none focus:border-purple-500/60 transition resize-none"
+                  className="w-full bg-[#050E18] text-slate-100 placeholder-slate-500 text-xs font-mono p-3 rounded-lg border border-slate-800 focus:outline-none focus:border-brass transition resize-none"
                 />
               </div>
 
@@ -175,7 +175,7 @@ export default function AIGenerateWorkspace() {
                   <select
                     value={visualStyle}
                     onChange={(e) => setVisualStyle(e.target.value)}
-                    className="w-full bg-[#050E18] text-slate-200 text-xs p-2 rounded-lg border border-slate-800 focus:outline-none focus:border-purple-500/60"
+                    className="w-full bg-[#050E18] text-slate-200 text-xs p-2 rounded-lg border border-slate-800 focus:outline-none focus:border-brass"
                   >
                     <option value="modern_dark">Modern Dark (Glassmorphism)</option>
                     <option value="blueprint">Cyber Blueprint</option>
@@ -188,7 +188,7 @@ export default function AIGenerateWorkspace() {
                   <select
                     value={detailLevel}
                     onChange={(e) => setDetailLevel(e.target.value)}
-                    className="w-full bg-[#050E18] text-slate-200 text-xs p-2 rounded-lg border border-slate-800 focus:outline-none focus:border-purple-500/60"
+                    className="w-full bg-[#050E18] text-slate-200 text-xs p-2 rounded-lg border border-slate-800 focus:outline-none focus:border-brass"
                   >
                     <option value="high_level">High Level System Overview</option>
                     <option value="detailed">Detailed Component Pipeline</option>
@@ -202,7 +202,7 @@ export default function AIGenerateWorkspace() {
                 type="button"
                 onClick={handleGenerate}
                 disabled={createAiMutation.isPending || !inputText.trim()}
-                className="w-full py-2.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold rounded-lg shadow-lg transition flex items-center justify-center space-x-2 disabled:opacity-50"
+                className="w-full py-2.5 bg-brass text-blueprint-ink hover:bg-polished-brass text-xs font-semibold rounded-sm transition flex items-center justify-center space-x-2 disabled:opacity-50"
               >
                 <Sparkles className="w-4 h-4" />
                 <span>{createAiMutation.isPending ? 'Synthesizing Living Blueprint...' : 'Compile System Schematic'}</span>
@@ -220,15 +220,29 @@ export default function AIGenerateWorkspace() {
                     <span>Explainable Blueprint Synthesis</span>
                   </h2>
                   {compiledResult && (
-                    <span className="px-2.5 py-0.5 text-xs rounded-full font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                      {Math.round(compiledResult.confidenceScore * 100)}% CONFIDENCE
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {compiledResult.isOfflinePreview && (!jobData || jobData.status !== 'completed') && (
+                        <span className="px-2.5 py-0.5 text-[11px] rounded font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+                          Preview — server AI unavailable
+                        </span>
+                      )}
+                      <span className="px-2.5 py-0.5 text-xs rounded-full font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        {Math.round(compiledResult.confidenceScore * 100)}% CONFIDENCE
+                      </span>
+                    </div>
                   )}
                 </div>
 
                 {/* Synthesis Results */}
                 {compiledResult ? (
                   <div className="mt-4 space-y-4">
+                    {compiledResult.isOfflinePreview && (!jobData || jobData.status !== 'completed') && (
+                      <div className="p-2.5 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300 text-xs flex items-center gap-2">
+                        <span className="font-mono font-bold text-amber-400 uppercase">Heuristic Preview:</span>
+                        <span>Preview — server AI unavailable. Reviewing local heuristic AST while server job executes.</span>
+                      </div>
+                    )}
                     {/* Summary Info */}
                     <div className="bg-[#050E18] p-3 rounded-lg border border-slate-800 space-y-2">
                       <div className="text-xs text-slate-300 font-semibold flex items-center justify-between">
@@ -283,7 +297,7 @@ export default function AIGenerateWorkspace() {
                         <div key={node.id} className="bg-[#050E18] p-2 rounded-lg border border-slate-800/80 flex items-center justify-between text-xs">
                           <div className="flex items-center space-x-2">
                             <span className="font-bold text-slate-200">{node.label}</span>
-                            <span className="font-mono text-[9px] uppercase px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300">
+                            <span className="font-mono text-[9px] uppercase px-1.5 py-0.2 rounded-sm bg-signal-cyan/15 text-signal-cyan">
                               {node.type}
                             </span>
                           </div>

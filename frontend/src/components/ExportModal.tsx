@@ -86,11 +86,11 @@ export default function ExportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-blueprint-ink/70 p-4 animate-fade-in"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-lg border border-brass/40 bg-blueprint-ink/95 p-6 text-blueprint-paper shadow-2xl animate-scale-in"
+        className="w-full max-w-[480px] rounded-sm border border-chalk-line/25 bg-blueprint-ink p-6 text-blueprint-paper animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-chalk-line/10 pb-3">

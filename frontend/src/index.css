@@ -201,13 +201,7 @@ button { cursor: pointer; }
 
   /* Skeleton shimmer */
   .skeleton {
-    @apply bg-chalk-line/10 rounded-sm overflow-hidden relative;
-  }
-  .skeleton::after {
-    content: '';
-    @apply absolute inset-0;
-    background: linear-gradient(90deg, transparent 0%, rgba(201,214,227,0.06) 50%, transparent 100%);
-    animation: shimmer 1.5s infinite;
+    @apply bg-chalk-line/10 rounded-sm overflow-hidden relative animate-pulse;
   }
 
   /* Toast */
@@ -222,12 +216,12 @@ button { cursor: pointer; }
 
   /* Modal overlay */
   .modal-overlay {
-    @apply fixed inset-0 z-40 bg-blueprint-ink/70 backdrop-blur-sm
+    @apply fixed inset-0 z-40 bg-blueprint-ink/70
            flex items-center justify-center p-4;
   }
   .modal-box {
     @apply bg-blueprint-ink border border-chalk-line/20 rounded-sm
-           w-full max-w-lg p-8 animate-fade-in;
+           w-full max-w-[480px] p-6 animate-fade-in;
   }
 
   /* Pricing card */

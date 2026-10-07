@@ -1,10 +1,12 @@
 import re
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import computed_field
+from pydantic import computed_field, model_validator
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    ENVIRONMENT: str = "development"
 
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/schematic"
     SECRET_KEY: str = "change-me-in-production"
@@ -15,10 +17,45 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:5173"
     BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:5173"]
 
-    # Asset & File Storage (Local disk storage directory)
+    # Asset & File Storage (Local disk storage directory / S3 compatible)
     UPLOAD_DIR: str = "uploads"
+    AWS_ACCESS_KEY_ID: str = ""
+    AWS_SECRET_ACCESS_KEY: str = ""
+    AWS_ENDPOINT_URL: str = "http://minio:9000"
+    AWS_PUBLIC_ENDPOINT_URL: str = "http://localhost:9000"
+    AWS_BUCKET_NAME: str = "schematic-assets"
+    AWS_REGION: str = "us-east-1"
+    AWS_EC2_METADATA_DISABLED: str = "true"
 
+    # AI Pipeline Configuration
+    AI_PROVIDER: str = "gemini"
+    AI_MODEL: str = "gemini-2.5-flash"
+    AI_TIMEOUT_SECONDS: int = 30
+    AI_MAX_RETRIES: int = 3
     GEMINI_API_KEY: str = ""
+    GROQ_API_KEY: str = ""
+
+    # Redis Pub/Sub & Shared Cache
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    @model_validator(mode="after")
+    def enforce_production_secrets(self) -> "Settings":
+        if self.ENVIRONMENT == "production":
+            insecure_keys = {
+                "change-me-in-production",
+                "change-me-in-production-use-secrets-token-hex-32",
+                "ci-test-secret-key-for-schematic-32-chars-long",
+                "",
+            }
+            if self.SECRET_KEY in insecure_keys or len(self.SECRET_KEY) < 32 or not self.AWS_ACCESS_KEY_ID or self.AWS_ACCESS_KEY_ID == "minioadmin":
+                raise ValueError(
+                    "CRITICAL: Production startup aborted. SECRET_KEY / AWS credentials must be set to non-default values."
+                )
+            if any(origin.strip() == "*" for origin in self.BACKEND_CORS_ORIGINS):
+                raise ValueError(
+                    "CRITICAL: Production startup aborted. Wildcard '*' CORS origin is not permitted in production."
+                )
+        return self
 
     @computed_field
     @property

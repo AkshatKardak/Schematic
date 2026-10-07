@@ -148,12 +148,12 @@ export default function LoginAnimationOverlay({ userName = 'Architect', onComple
         {/* Inner Ring */}
         <div className="absolute inset-10 rounded-full border border-signal-cyan/20 border-dashed animate-spin [animation-duration:12s] [animation-direction:reverse]" />
         {/* Core Laser Crosshair */}
-        <div className="absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-brass/40 to-transparent" />
-        <div className="absolute inset-y-0 w-px bg-gradient-to-b from-transparent via-brass/40 to-transparent" />
+        <div className="absolute inset-x-0 h-px bg-brass/30" />
+        <div className="absolute inset-y-0 w-px bg-brass/30" />
       </div>
 
       {/* Center Auth Status Panel */}
-      <div className="relative z-10 w-full max-w-md mx-4 rounded-xl border border-brass/40 bg-blueprint-ink/90 p-8 text-center backdrop-blur-2xl shadow-[0_20px_60px_rgba(0,0,0,0.8),0_0_40px_rgba(166,124,61,0.2)] animate-fadeInScale">
+      <div className="relative z-10 w-full max-w-md mx-4 rounded-xl border border-brass/40 bg-blueprint-ink/90 p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.8),0_0_40px_rgba(166,124,61,0.2)] animate-fadeInScale">
         {/* Security Badge */}
         <div className="inline-flex items-center gap-2 rounded border border-olive-success/40 bg-olive-success/10 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-olive-success font-bold mb-4">
           <span className="h-2 w-2 rounded-full bg-olive-success animate-pulse" />
@@ -199,7 +199,7 @@ export default function LoginAnimationOverlay({ userName = 'Architect', onComple
         {/* Progress Bar */}
         <div className="h-1.5 w-full rounded-full bg-chalk-line/10 overflow-hidden relative mb-3">
           <div
-            className="h-full bg-gradient-to-r from-brass via-signal-cyan to-brass transition-all duration-75"
+            className="h-full bg-brass transition-all duration-75"
             style={{ width: `${progress}%` }}
           />
         </div>

@@ -259,12 +259,7 @@ export default function AuthLeftPanel({ type }: { type: 'login' | 'register' }) 
     <div
       onMouseMove={handleMouseMove}
       className="hidden lg:flex flex-col justify-between w-1/2 h-full relative border-r border-chalk-line/15 bg-blueprint-ink overflow-hidden select-none"
-      style={{
-        backgroundImage: `
-          radial-gradient(circle at 20% 25%, rgba(166, 124, 61, 0.15) 0%, transparent 50%),
-          radial-gradient(circle at 80% 75%, rgba(76, 184, 196, 0.12) 0%, transparent 50%)
-        `,
-      }}
+      
     >
       {/* ─── Top Brand Header ─── */}
       <div className="p-8 z-10 flex items-start justify-between">
@@ -296,7 +291,7 @@ export default function AuthLeftPanel({ type }: { type: 'login' | 'register' }) 
       {/* ─── Floating Feature HUD Widget ─── */}
       <div className="px-8 z-10 pointer-events-none max-w-sm">
         {type === 'login' ? (
-          <div className="pointer-events-auto rounded border border-chalk-line/15 bg-blueprint-ink/85 backdrop-blur-md p-4 shadow-2xl">
+          <div className="pointer-events-auto rounded border border-chalk-line/15 bg-blueprint-ink/85 p-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-2">
               <span className="font-mono text-[10px] text-brass uppercase tracking-widest font-bold flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-brass" />
@@ -320,7 +315,7 @@ export default function AuthLeftPanel({ type }: { type: 'login' | 'register' }) 
             </div>
           </div>
         ) : (
-          <div className="pointer-events-auto rounded border border-chalk-line/15 bg-blueprint-ink/85 backdrop-blur-md p-4 shadow-2xl">
+          <div className="pointer-events-auto rounded border border-chalk-line/15 bg-blueprint-ink/85 p-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-2">
               <span className="font-mono text-[10px] text-signal-cyan uppercase tracking-widest font-bold flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-signal-cyan animate-pulse" />
@@ -349,7 +344,7 @@ export default function AuthLeftPanel({ type }: { type: 'login' | 'register' }) 
 
       {/* ─── Bottom Telemetry Status Bar ─── */}
       <div className="p-8 z-10">
-        <div className="flex items-center justify-between border-t border-chalk-line/15 pt-4 bg-blueprint-ink/70 backdrop-blur-xs rounded px-3 py-2 border border-chalk-line/10">
+        <div className="flex items-center justify-between border-t border-chalk-line/15 pt-4 bg-blueprint-ink/70 rounded px-3 py-2 border border-chalk-line/10">
           <div className="flex items-center gap-2.5">
             <span className="w-2 h-2 rounded-full bg-signal-cyan animate-pulse" />
             <span className="font-mono text-[10px] text-chalk-line/70 uppercase tracking-widest">

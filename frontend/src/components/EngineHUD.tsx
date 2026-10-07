@@ -141,7 +141,7 @@ function TopologyInteractiveCard() {
   const [packetRate, setPacketRate] = useState(64)
 
   return (
-    <div className="w-full max-w-lg rounded-lg border border-signal-cyan/40 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-[0_16px_50px_rgba(0,0,0,0.7)] animate-fade-in text-left">
+    <div className="w-full max-w-lg rounded-sm border border-signal-cyan/40 bg-blueprint-ink p-4 sm:p-5 animate-fade-in text-left">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-3">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-signal-cyan animate-pulse" />
@@ -184,10 +184,10 @@ function TopologyInteractiveCard() {
 /** Chapter 02: Sazabi Autonomous Alerts Card */
 function AlertInteractiveCard() {
   return (
-    <div className="w-full max-w-lg rounded-lg border border-oxide-red/40 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-[0_16px_50px_rgba(0,0,0,0.7)] animate-fade-in text-left">
+    <div className="w-full max-w-lg rounded-sm border border-signal-cyan/40 bg-blueprint-ink p-4 sm:p-5 animate-fade-in text-left">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-3 mb-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded bg-oxide-red/20 text-oxide-red">
+          <div className="flex h-7 w-7 items-center justify-center rounded-sm bg-signal-cyan/15 text-signal-cyan">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
               <line x1="12" y1="9" x2="12" y2="13" />
@@ -197,7 +197,7 @@ function AlertInteractiveCard() {
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-heading text-xs font-bold text-chalk-line">Schematic Telemetry</span>
-              <span className="rounded bg-oxide-red/15 px-1.5 py-0.2 font-mono text-[9px] font-bold text-oxide-red uppercase">HIGH PRIORITY</span>
+              <span className="rounded-sm bg-signal-cyan/15 px-1.5 py-0.2 font-mono text-[9px] font-bold text-signal-cyan uppercase">ALERT</span>
             </div>
             <p className="font-heading text-sm font-bold text-chalk-line leading-tight">
               Ingress Gateway: 340% Shard Surge
@@ -217,7 +217,7 @@ function AlertInteractiveCard() {
       <div className="mt-3 pt-3 border-t border-chalk-line/10 flex items-center gap-2">
         <Link
           to="/register"
-          className="rounded bg-oxide-red/90 px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white hover:bg-oxide-red transition-colors shadow"
+          className="rounded-sm bg-signal-cyan px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-blueprint-ink hover:brightness-110 transition-colors"
         >
           Isolate Anomaly Node →
         </Link>
@@ -229,10 +229,10 @@ function AlertInteractiveCard() {
 /** Chapter 03: Conversational Debugging Chat Dialogue */
 function ChatInteractiveCard() {
   return (
-    <div className="w-full max-w-lg space-y-2.5 rounded-lg border border-brass/40 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-[0_16px_50px_rgba(0,0,0,0.7)] animate-fade-in text-left">
+    <div className="w-full max-w-lg space-y-2.5 rounded-sm border border-brass/40 bg-blueprint-ink p-4 sm:p-5 animate-fade-in text-left">
       {/* User message */}
-      <div className="flex items-start gap-2.5 rounded border border-chalk-line/10 bg-blueprint-ink/60 p-2.5">
-        <div className="h-6 w-6 rounded bg-chalk-line/20 flex items-center justify-center font-mono text-[10px] text-chalk-line font-bold">
+      <div className="flex items-start gap-2.5 rounded-sm border border-chalk-line/10 bg-blueprint-ink p-2.5">
+        <div className="h-6 w-6 rounded-sm bg-chalk-line/20 flex items-center justify-center font-mono text-[10px] text-chalk-line font-bold">
           DEV
         </div>
         <div className="flex-1 min-w-0">
@@ -247,8 +247,8 @@ function ChatInteractiveCard() {
       </div>
 
       {/* AI Bot Response */}
-      <div className="flex items-start gap-2.5 rounded border border-brass/30 bg-brass/10 p-2.5">
-        <div className="h-6 w-6 rounded bg-brass flex items-center justify-center font-mono text-[10px] text-blueprint-ink font-bold">
+      <div className="flex items-start gap-2.5 rounded-sm border border-brass/30 bg-blueprint-ink p-2.5">
+        <div className="h-6 w-6 rounded-sm bg-brass flex items-center justify-center font-mono text-[10px] text-blueprint-ink font-bold">
           AI
         </div>
         <div className="flex-1 min-w-0">
@@ -257,7 +257,7 @@ function ChatInteractiveCard() {
             <span className="font-mono text-[9px] text-brass/60">Node Graph AST</span>
           </div>
           <p className="font-body text-xs text-chalk-line/90 mt-0.5">
-            Isolated node <code className="bg-blueprint-ink px-1 rounded text-signal-cyan font-mono text-[11px]">API Gateway (0x8F)</code> and <code className="bg-blueprint-ink px-1 rounded text-signal-cyan font-mono text-[11px]">Kafka Ingress #4</code>. Root cause: connection pool exhaustion.
+            Isolated node <code className="bg-blueprint-ink px-1 rounded-sm text-signal-cyan font-mono text-[11px]">API Gateway (0x8F)</code> and <code className="bg-blueprint-ink px-1 rounded-sm text-signal-cyan font-mono text-[11px]">Kafka Ingress #4</code>. Root cause: connection pool exhaustion.
           </p>
         </div>
       </div>
@@ -267,18 +267,18 @@ function ChatInteractiveCard() {
 
 /** Chapter 04: Chaos & Traffic Surge Simulation Deck */
 function ChaosInteractiveCard() {
-  return <ChaosControlDeck compact className="w-full max-w-lg shadow-[0_16px_50px_rgba(0,0,0,0.8)]" />
+  return <ChaosControlDeck compact className="w-full max-w-lg" />
 }
 
 /** Chapter 05: AST Markdown/YAML Compiler Card */
 function CompilerInteractiveCard() {
   return (
-    <div className="w-full max-w-lg rounded-lg border border-signal-cyan/40 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-[0_16px_50px_rgba(0,0,0,0.7)] animate-fade-in text-left font-mono">
+    <div className="w-full max-w-lg rounded-sm border border-signal-cyan/40 bg-blueprint-ink p-4 sm:p-5 animate-fade-in text-left font-mono">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-2 text-[10px]">
         <span className="text-signal-cyan uppercase font-bold">architecture_spec.md → 3D SCENE</span>
         <span className="text-chalk-line/40">AST PARSER</span>
       </div>
-      <pre className="text-[11px] text-chalk-line/80 leading-relaxed overflow-x-auto p-2.5 bg-blueprint-ink/90 rounded border border-chalk-line/10">
+      <pre className="text-[11px] text-chalk-line/80 leading-relaxed overflow-x-auto p-2.5 bg-blueprint-ink rounded-sm border border-chalk-line/10">
         <code>
           <span className="text-brass">---</span>{'\n'}
           <span className="text-signal-cyan">topology:</span> linear_pipeline{'\n'}
@@ -297,12 +297,12 @@ function PresentationInteractiveCard() {
   const navigate = useNavigate()
 
   return (
-    <div className="w-full max-w-lg rounded-lg border border-brass/50 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-[0_16px_50px_rgba(0,0,0,0.7)] animate-fade-in text-left">
+    <div className="w-full max-w-lg rounded-sm border border-brass/50 bg-blueprint-ink p-4 sm:p-5 animate-fade-in text-left">
       <div className="flex items-center justify-between mb-3">
         <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
           PUBLISHED 3D SCENE READY
         </span>
-        <span className="rounded bg-olive-success/15 px-2 py-0.5 font-mono text-[9px] font-bold text-olive-success uppercase">
+        <span className="rounded-sm bg-olive-success/15 px-2 py-0.5 font-mono text-[9px] font-bold text-olive-success uppercase">
           READY FOR EMBED & VR
         </span>
       </div>
@@ -315,13 +315,13 @@ function PresentationInteractiveCard() {
         <button
           type="button"
           onClick={() => navigate('/register')}
-          className="flex-1 rounded bg-brass py-2 font-mono text-xs font-bold uppercase tracking-wider text-blueprint-ink hover:bg-polished-brass transition-colors text-center"
+          className="flex-1 rounded-sm bg-brass py-2 font-mono text-xs font-bold uppercase tracking-wider text-blueprint-ink hover:bg-polished-brass transition-colors text-center"
         >
           Start Building Free →
         </button>
         <Link
           to="/examples"
-          className="rounded border border-chalk-line/20 px-3 py-2 font-mono text-xs text-chalk-line/80 hover:text-chalk-line transition-colors"
+          className="rounded-sm border border-chalk-line/20 px-3 py-2 font-mono text-xs text-chalk-line/80 hover:text-chalk-line transition-colors"
         >
           View Examples
         </Link>
@@ -340,6 +340,20 @@ export default function EngineHUD() {
   const narrativeVisible = useLandingNarrativeVisible()
   const activeRange = useMemo(() => getStoryRange(progress), [progress])
   const activeIndex = STORY_CHAPTERS.findIndex((c) => c.id === activeRange.chapter.id)
+  const [displayedRange, setDisplayedRange] = useState(activeRange)
+  const [captionOpacity, setCaptionOpacity] = useState(1)
+
+  useEffect(() => {
+    if (activeRange.chapter.id !== displayedRange.chapter.id) {
+      setCaptionOpacity(0)
+      const timer = setTimeout(() => {
+        setDisplayedRange(activeRange)
+        setCaptionOpacity(1)
+      }, 300)
+      return () => clearTimeout(timer)
+    }
+  }, [activeRange, displayedRange])
+
   const [muted, setMuted] = useState(isSoundMuted())
 
   useEffect(() => {
@@ -399,7 +413,7 @@ export default function EngineHUD() {
             type="button"
             onClick={handleSoundToggle}
             aria-label={muted ? 'Enable sound' : 'Mute sound'}
-            className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/85 px-2.5 py-1 backdrop-blur-md font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors"
+            className="flex items-center gap-2 rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors"
           >
             <div className="flex h-3 w-4 items-center justify-between">
               <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.9)' }} />
@@ -411,7 +425,7 @@ export default function EngineHUD() {
           </button>
 
           {/* Active Story Step Pill */}
-          <div className="flex items-center gap-1.5 rounded border border-chalk-line/15 bg-blueprint-ink/85 px-2.5 py-1 backdrop-blur-md">
+          <div className="flex items-center gap-1.5 rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 px-2.5 py-1">
             <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
             <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
               3D TOPOLOGY
@@ -424,14 +438,14 @@ export default function EngineHUD() {
         </div>
 
         {/* Stepper Navigation Tabs */}
-        <div className="hidden lg:flex items-center gap-1 rounded border border-chalk-line/15 bg-blueprint-ink/85 p-0.5 backdrop-blur-md">
+        <div className="hidden lg:flex items-center gap-1 rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 p-0.5">
           {STORY_CHAPTERS.map((c, idx) => (
             <button
               key={c.id}
               onClick={() => scrollToStep(idx)}
-              className={`rounded px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-all ${
+              className={`rounded-sm px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-all ${
                 activeIndex === idx
-                  ? 'bg-brass text-blueprint-ink font-bold shadow'
+                  ? 'bg-brass text-blueprint-ink font-bold'
                   : 'text-chalk-line/60 hover:text-chalk-line hover:bg-chalk-line/5'
               }`}
             >
@@ -446,7 +460,7 @@ export default function EngineHUD() {
         {isHeroState ? (
           /* Hero Intro State */
           <div className="max-w-2xl text-center space-y-3 sm:space-y-4 animate-fade-in px-2">
-            <div className="inline-flex items-center gap-2 rounded border border-brass/30 bg-brass/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-brass font-semibold backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 rounded-sm border border-brass/30 bg-brass/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-brass font-semibold">
               <span className="h-1.5 w-1.5 rounded-full bg-brass animate-ping" />
               <span>AI-NATIVE 3D OBSERVABILITY</span>
             </div>
@@ -466,56 +480,52 @@ export default function EngineHUD() {
               <button
                 type="button"
                 onClick={() => navigate('/register')}
-                className="btn-brass text-xs py-2.5 px-6 shadow-xl"
+                className="btn-brass text-xs py-2.5 px-6"
               >
                 Start Building Free →
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToStep(0)}
-                className="rounded border border-chalk-line/25 bg-blueprint-ink/80 px-4 py-2.5 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-brass hover:text-brass transition-all backdrop-blur-md"
-              >
-                Explore Storyline ↓
               </button>
             </div>
           </div>
         ) : (
           /* Active Story Step Card */
-          <div className="w-full max-w-xl flex flex-col items-center gap-3 animate-fade-in transition-all duration-300">
+          <div
+            className="w-full max-w-xl flex flex-col items-center gap-3 transition-opacity duration-300 ease-out"
+            style={{ opacity: captionOpacity }}
+          >
             {/* Story Chapter Content Description */}
             <div className="text-center max-w-md px-2">
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass font-bold mb-1">
-                {activeRange.chapter.eyebrow}
+                {displayedRange.chapter.eyebrow}
               </p>
               <h2 className="font-heading text-xl sm:text-2xl font-bold uppercase tracking-tight text-chalk-line leading-tight">
-                {activeRange.chapter.title}
+                {displayedRange.chapter.title}
               </h2>
               <p className="font-body text-xs text-chalk-line/75 mt-1 line-clamp-2 leading-relaxed">
-                {activeRange.chapter.description}
+                {displayedRange.chapter.description}
               </p>
             </div>
 
             {/* Dynamic Interactive Card Based on Chapter Type */}
-            {activeRange.chapter.type === 'topology' && <TopologyInteractiveCard />}
-            {activeRange.chapter.type === 'alert' && <AlertInteractiveCard />}
-            {activeRange.chapter.type === 'chat' && <ChatInteractiveCard />}
-            {activeRange.chapter.type === 'chaos' && <ChaosInteractiveCard />}
-            {activeRange.chapter.type === 'compiler' && <CompilerInteractiveCard />}
-            {activeRange.chapter.type === 'presentation' && <PresentationInteractiveCard />}
+            {displayedRange.chapter.type === 'topology' && <TopologyInteractiveCard />}
+            {displayedRange.chapter.type === 'alert' && <AlertInteractiveCard />}
+            {displayedRange.chapter.type === 'chat' && <ChatInteractiveCard />}
+            {displayedRange.chapter.type === 'chaos' && <ChaosInteractiveCard />}
+            {displayedRange.chapter.type === 'compiler' && <CompilerInteractiveCard />}
+            {displayedRange.chapter.type === 'presentation' && <PresentationInteractiveCard />}
 
             {/* Chapter Stepper Actions */}
             <div className="flex items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={scrollPrev}
-                className="rounded border border-chalk-line/20 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-chalk-line hover:border-chalk-line/40 transition-colors"
+                className="rounded-sm border border-chalk-line/20 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-chalk-line hover:border-chalk-line/40 transition-colors"
               >
                 ← Prev
               </button>
               <button
                 type="button"
                 onClick={scrollNext}
-                className="rounded border border-brass/40 bg-brass/15 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-bold transition-all"
+                className="rounded-sm border border-brass/40 bg-brass/15 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-bold transition-all"
               >
                 {isLast ? 'View Product Specs ↓' : 'Next Chapter →'}
               </button>
@@ -527,7 +537,7 @@ export default function EngineHUD() {
       {/* ─── Bottom Scroll Guidance Bar ─── */}
       <div className="flex flex-col items-center gap-1.5 pointer-events-auto pb-1 shrink-0">
         <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-widest text-chalk-line/60">
-          <svg className="h-3.5 w-3.5 animate-bounce text-brass" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <svg className="h-3.5 w-3.5 animate-pulse text-brass" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="5" y="2" width="14" height="20" rx="7" />
             <line x1="12" y1="6" x2="12" y2="10" />
           </svg>
@@ -537,7 +547,7 @@ export default function EngineHUD() {
         {/* Global Progress Bar */}
         <div className="h-1 w-40 sm:w-64 rounded-full bg-chalk-line/15 overflow-hidden">
           <div
-            className="h-full bg-gradient-to-r from-brass to-signal-cyan transition-all duration-150"
+            className="h-full bg-brass transition-all duration-150"
             style={{ width: `${Math.max(5, progress * 100)}%` }}
           />
         </div>

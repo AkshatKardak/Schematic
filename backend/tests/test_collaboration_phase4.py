@@ -1,0 +1,142 @@
+import pytest
+import json
+import time
+import asyncio
+from unittest.mock import AsyncMock, MagicMock
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.core.security import create_access_token
+from app.websocket_server import ConnectionManager, derive_user_color
+
+
+def test_derive_user_color_is_deterministic():
+    c1 = derive_user_color("user-42")
+    c2 = derive_user_color("user-42")
+    assert c1 == c2
+    assert c1.startswith("#")
+
+    # Different users receive distinct or palette colors
+    c3 = derive_user_color("user-999")
+    assert c3.startswith("#")
+
+
+def test_websocket_rejects_unauthenticated_connection():
+    client = TestClient(app)
+    # Attempting to connect without token should close with 1008
+    with pytest.raises(Exception):
+        with client.websocket_connect("/api/v1/ws/scenes/test-scene-1") as websocket:
+            # If server closes immediately, reading triggers WebSocketDisconnect
+            websocket.receive_json()
+
+
+def test_websocket_rejects_invalid_token():
+    client = TestClient(app)
+    with pytest.raises(Exception):
+        with client.websocket_connect("/api/v1/ws/scenes/test-scene-1?token=invalid.jwt.token") as websocket:
+            websocket.receive_json()
+
+
+def test_websocket_accepts_valid_jwt_and_derives_identity_server_side():
+    client = TestClient(app)
+    token = create_access_token({"sub": "42", "name": "Verified Alice", "email": "alice@schematic.io"})
+
+    # Even if client sends spoofed name/color in query, server ignores them
+    with client.websocket_connect(f"/api/v1/ws/scenes/test-scene-auth?token={token}&name=SpoofedBob&color=%23000000") as websocket:
+        # Receive initial presence update
+        data = websocket.receive_json()
+        assert data["type"] == "presence_update"
+        collabs = data["collaborators"]
+        assert len(collabs) == 1
+        # Derived server-side from JWT claims
+        assert collabs[0]["user_id"] == "42"
+        assert collabs[0]["name"] == "Verified Alice"
+        # Color derived server-side, not spoofed #000000
+        assert collabs[0]["color"] == derive_user_color("42")
+        assert collabs[0]["color"] != "#000000"
+
+
+@pytest.mark.asyncio
+async def test_two_replicas_broadcast_across_redis_channel():
+    """
+    Simulates Replica A and Replica B serving WebSockets for the same scene room.
+    Proves that a broadcast published on Replica A is received by local sockets on Replica B.
+    """
+    replica_a = ConnectionManager(redis_url="redis://mock-redis")
+    replica_b = ConnectionManager(redis_url="redis://mock-redis")
+
+    # Shared pub/sub message bus mock
+    bus = asyncio.Queue()
+
+    mock_redis_a = AsyncMock()
+    async def publish_a(channel, msg):
+        await bus.put((channel, msg))
+    mock_redis_a.publish = AsyncMock(side_effect=publish_a)
+    replica_a._redis_client = mock_redis_a
+
+    mock_redis_b = AsyncMock()
+    # Mock pubsub for replica B
+    mock_pubsub_b = MagicMock()
+    async def fake_listen():
+        while True:
+            item = await bus.get()
+            yield {"type": "message", "channel": item[0], "data": item[1]}
+    mock_pubsub_b.listen = fake_listen
+    mock_pubsub_b.subscribe = AsyncMock()
+    mock_pubsub_b.unsubscribe = AsyncMock()
+    mock_pubsub_b.close = AsyncMock()
+    mock_redis_b.pubsub = MagicMock(return_value=mock_pubsub_b)
+    replica_b._redis_client = mock_redis_b
+
+    # Connect a mock WebSocket on Replica B
+    ws_b = AsyncMock()
+    ws_b.send_text = AsyncMock()
+    ws_b.accept = AsyncMock()
+
+    await replica_b.connect(ws_b, scene_id="shared-room", user_id="user_b", user_name="User B")
+
+    # Replica A broadcasts a message to "shared-room"
+    test_msg = json.dumps({"type": "cursor_move", "user_id": "user_a", "cursor": {"x": 10.0, "y": 20.0, "z": 0.0}})
+    await replica_a.broadcast_message("shared-room", None, test_msg)
+
+    # Allow asyncio event loop to dispatch through bus to Replica B's subscriber task
+    await asyncio.sleep(0.05)
+
+    # Verify WebSocket on Replica B received the broadcast message published by Replica A
+    ws_b.send_text.assert_any_call(test_msg)
+
+    # Clean up
+    replica_b.disconnect(ws_b)
+
+
+@pytest.mark.asyncio
+async def test_heartbeat_pruner_cleans_stale_connections():
+    manager = ConnectionManager(redis_url="redis://mock-redis")
+    manager._redis_client = False  # in-memory mode
+
+    ws_active = AsyncMock()
+    ws_active.accept = AsyncMock()
+    ws_stale = AsyncMock()
+    ws_stale.accept = AsyncMock()
+    ws_stale.close = AsyncMock()
+
+    await manager.connect(ws_active, "scene-1", user_id="active_user", user_name="Active")
+    await manager.connect(ws_stale, "scene-1", user_id="stale_user", user_name="Stale")
+
+    # Simulate stale socket by setting last_heartbeat to 70s ago
+    manager.connection_meta[ws_stale]["last_heartbeat"] = time.time() - 70
+
+    # Run one pass of pruning logic
+    now = time.time()
+    stale_list = []
+    for ws, meta in list(manager.connection_meta.items()):
+        if now - meta.get("last_heartbeat", 0) > 60:
+            stale_list.append((ws, meta.get("scene_id")))
+
+    for ws, scene_id in stale_list:
+        manager.disconnect(ws)
+
+    # Active remains, stale disconnected
+    assert ws_active in manager.active_rooms["scene-1"]
+    assert ws_stale not in manager.active_rooms["scene-1"]
+    assert ws_stale not in manager.connection_meta

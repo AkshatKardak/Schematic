@@ -70,7 +70,7 @@ export default function ProjectWorkspaceLayout({ children, activeTab }: Props) {
   return (
     <div className="min-h-screen bg-[#071320] text-slate-100 flex flex-col font-sans">
       {/* Top Header Navigation Bar */}
-      <header className="h-14 border-b border-slate-800/80 bg-[#0B1D30]/90 backdrop-blur-md px-4 flex items-center justify-between z-30 sticky top-0">
+      <header className="h-14 border-b border-slate-800/80 bg-[#0B1D30]/90 px-4 flex items-center justify-between z-30 sticky top-0">
         <div className="flex items-center space-x-3">
           <Link
             to="/dashboard"
@@ -169,7 +169,7 @@ export default function ProjectWorkspaceLayout({ children, activeTab }: Props) {
                     <span>{item.label}</span>
                   </div>
                   {item.badge && (
-                    <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded bg-gradient-to-r from-purple-500/20 to-pink-500/20 text-purple-300 border border-purple-500/30">
+                    <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase rounded-sm bg-brass/15 text-brass border border-brass/30">
                       {item.badge}
                     </span>
                   )}

@@ -73,7 +73,7 @@ export function detectArchitectureDrift(
     }
   })
 
-  // Calculate drift score (100 = perfect sync, 0 = severe drift)
+  // Calculate drift score (0 = perfect sync, 100 = severe drift)
   const penalty = findings.reduce((acc, f) => {
     if (f.status === 'open') {
       return acc + (f.severity === 'high' ? 20 : f.severity === 'medium' ? 10 : 5)
@@ -81,11 +81,18 @@ export function detectArchitectureDrift(
     return acc
   }, 0)
 
-  const driftScore = Math.max(0, 100 - penalty)
+  const driftScore = Math.min(100, penalty)
+  const unrepresentedCount = findings.filter((f) => f.type === 'unrepresented_entity').length
+  const missingCount = findings.filter((f) => f.type === 'missing_entity').length
 
   return {
     driftScore,
     findings,
+    summary: {
+      unrepresentedCount,
+      missingCount,
+      totalFindings: findings.length,
+    },
     lastComparedAt: new Date().toISOString(),
     intendedVersion: intended.version,
     observedSource: observed.source,

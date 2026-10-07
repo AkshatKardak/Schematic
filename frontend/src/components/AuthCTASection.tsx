@@ -3,7 +3,7 @@ import SpatialCard from './SpatialCard'
 
 export default function AuthCTASection() {
   return (
-    <section className="relative z-20 py-24 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/10 backdrop-blur-lg text-blueprint-paper">
+    <section className="relative z-20 py-24 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/10 text-blueprint-paper">
       <div className="max-w-5xl mx-auto">
         <SpatialCard className="rounded-lg border border-brass/40 bg-blueprint-ink/90 p-10 md:p-16 text-center shadow-2xl relative overflow-hidden">
           <span className="font-mono text-xs uppercase tracking-widest text-brass block mb-3">

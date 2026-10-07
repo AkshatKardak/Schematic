@@ -99,7 +99,7 @@ export default function ChaosControlDeck({
 
   return (
     <div
-      className={`rounded-lg border bg-blueprint-ink/95 p-4 sm:p-5 backdrop-blur-xl transition-all duration-300 text-left font-mono ${toneBorder} ${className}`}
+      className={`rounded-lg border bg-blueprint-ink/95 p-4 sm:p-5 transition-all duration-300 text-left font-mono ${toneBorder} ${className}`}
     >
       {/* Header Deck Title */}
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-3 mb-4">

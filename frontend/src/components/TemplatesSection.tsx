@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import SpatialCard from './SpatialCard'
 
 const TOPOLOGIES = [
   {
@@ -68,7 +67,7 @@ const TOPOLOGIES = [
     id: 'event_driven_mesh',
     label: 'EVENT MESH',
     name: 'Event-Driven Pub/Sub Mesh',
-    tagline: 'Decoupled publishers, distributed brokers, topic partitions, and consumer workers with dead-letter queue.',
+    tagline: 'Decoupled publishers, distributed brokers, topic partitions, and consumer workers.',
     category: 'Architecture',
     nodeCount: 6,
     useCases: ['Kafka / RabbitMQ', 'Financial Event Stream', 'Real-Time Telemetry'],
@@ -85,7 +84,7 @@ const TOPOLOGIES = [
     id: 'cqrs_event_sourcing',
     label: 'CQRS & SOURCING',
     name: 'CQRS & Event Sourcing',
-    tagline: 'Separates write commands from read queries using an immutable event journal and projection sync.',
+    tagline: 'Separates write commands from read queries using an immutable event journal.',
     category: 'Architecture',
     nodeCount: 6,
     useCases: ['Banking Ledgers', 'E-Commerce State Machines', 'Audit Systems'],
@@ -96,86 +95,66 @@ const TOPOLOGIES = [
     edges: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]] as [number, number][],
     color: '#A67C3D',
   },
-  {
-    id: 'microservices_dag',
-    label: 'SERVICE DAG',
-    name: 'Microservices Directed Graph',
-    tagline: 'Multi-tier microservice architecture with API ingress, service mesh communication, and database clusters.',
-    category: 'Architecture',
-    nodeCount: 6,
-    useCases: ['Cloud Microservices', 'Kubernetes Mesh', 'Enterprise Gateways'],
-    nodes: [
-      { x: 70, y: 115 },
-      { x: 200, y: 60 }, { x: 200, y: 170 },
-      { x: 340, y: 60 }, { x: 340, y: 170 },
-      { x: 470, y: 115 },
-    ],
-    edges: [[0, 1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 5]] as [number, number][],
-    color: '#6E8B5C',
-  },
-  {
-    id: 'serverless_edge',
-    label: 'SERVERLESS EDGE',
-    name: 'Global Edge & Serverless KV',
-    tagline: 'Worldwide CDN Anycast edge nodes routing to low-latency serverless workers and origin failover.',
-    category: 'Data & Logistics',
-    nodeCount: 6,
-    useCases: ['Edge Compute', 'Global Content Delivery', 'Serverless APIs'],
-    nodes: [
-      { x: 60, y: 115 },
-      { x: 190, y: 40 }, { x: 190, y: 115 }, { x: 190, y: 190 },
-      { x: 350, y: 115 },
-      { x: 480, y: 115 },
-    ],
-    edges: [[0, 1], [0, 2], [0, 3], [1, 4], [2, 4], [3, 4], [4, 5]] as [number, number][],
-    color: '#D9415D',
-  },
 ]
 
-function SVGTopology({ nodes, edges, active, color }: { nodes: { x: number; y: number }[]; edges: [number, number][]; active: boolean; color: string }) {
+function SVGTopology({
+  nodes,
+  edges,
+  active,
+  color,
+}: {
+  nodes: { x: number; y: number }[]
+  edges: [number, number][]
+  active: boolean
+  color: string
+}) {
   return (
-    <svg viewBox="0 0 540 240" className="w-full h-full overflow-visible">
+    <svg viewBox="0 0 540 240" className="w-full h-full" fill="none" role="img" aria-label="Topology preview">
+      {/* Blueprint Grid Lines */}
       <defs>
-        <pattern id="tp-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#C9D6E3" strokeWidth="0.3" opacity="0.12" />
+        <pattern id="grid-dots" width="20" height="20" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="1" fill="#C9D6E3" fillOpacity="0.08" />
         </pattern>
       </defs>
-      <rect width="540" height="240" fill="url(#tp-grid)" />
+      <rect width="100%" height="100%" fill="url(#grid-dots)" />
 
-      {edges.map(([a, b], i) => (
-        <line
-          key={i}
-          x1={nodes[a].x}
-          y1={nodes[a].y}
-          x2={nodes[b].x}
-          y2={nodes[b].y}
-          stroke={active ? '#A67C3D' : color}
-          strokeWidth={active ? '2.5' : '1.2'}
-          opacity={active ? 0.9 : 0.4}
-          className="transition-[color,background-color,border-color,opacity,transform] duration-300"
-        />
-      ))}
-
-      {nodes.map((n, i) => (
-        <g key={i} className="transition-transform duration-300">
-          <circle
-            cx={n.x}
-            cy={n.y}
-            r={active ? '13' : '9'}
-            fill="#0E2238"
-            stroke={active ? '#A67C3D' : color}
-            strokeWidth="2"
-            className="transition-[color,background-color,border-color,opacity,transform] duration-300"
+      {/* Wireframe Connecting Edges */}
+      {edges.map(([fromIdx, toIdx], index) => {
+        const from = nodes[fromIdx]
+        const to = nodes[toIdx]
+        if (!from || !to) return null
+        return (
+          <line
+            key={index}
+            x1={from.x}
+            y1={from.y}
+            x2={to.x}
+            y2={to.y}
+            stroke={active ? color : '#30465C'}
+            strokeWidth={active ? '2' : '1.5'}
+            strokeDasharray={active ? 'none' : '4 4'}
+            strokeOpacity={active ? '0.9' : '0.4'}
+            className="transition-colors duration-200"
           />
-          {active && (
-            <circle
-              cx={n.x}
-              cy={n.y}
-              r="5"
-              fill="#A67C3D"
-              className="animate-ping opacity-80"
-            />
-          )}
+        )
+      })}
+
+      {/* Nodes */}
+      {nodes.map((node, index) => (
+        <g key={index} transform={`translate(${node.x}, ${node.y})`}>
+          <circle
+            r={active ? '12' : '9'}
+            fill="#0E2238"
+            stroke={active ? color : '#C9D6E3'}
+            strokeWidth="2"
+            strokeOpacity={active ? '1' : '0.6'}
+            className="transition-all duration-200"
+          />
+          <circle
+            r="4"
+            fill={active ? color : '#A67C3D'}
+            className="transition-colors duration-200"
+          />
         </g>
       ))}
     </svg>
@@ -183,116 +162,133 @@ function SVGTopology({ nodes, edges, active, color }: { nodes: { x: number; y: n
 }
 
 export default function TemplatesSection() {
-  const [activeIdx, setActiveIdx] = useState<number | null>(0)
-  const [selectedCat, setSelectedCat] = useState<string>('All')
+  const [displayedIdx, setDisplayedIdx] = useState(0)
+  const [fadeOpacity, setFadeOpacity] = useState(1)
 
-  const categories = ['All', 'Data & Logistics', 'Architecture', 'Logistics', 'Logic Flow']
+  // Camera-cut fade-out (150ms) -> swap -> fade-in (150ms)
+  const handleSelect = (idx: number) => {
+    if (idx === displayedIdx) return
+    setFadeOpacity(0)
+    setTimeout(() => {
+      setDisplayedIdx(idx)
+      setFadeOpacity(1)
+    }, 150)
+  }
 
-  const filtered = TOPOLOGIES.filter(
-    (t) => selectedCat === 'All' || t.category === selectedCat
-  )
+  const current = TOPOLOGIES[displayedIdx]
 
   return (
-    <section id="templates" className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/10 text-blueprint-paper">
-      <div className="max-w-7xl mx-auto">
+    <section id="templates" className="relative z-20 py-24 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/20 text-blueprint-paper">
+      <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="mb-12 border-b border-chalk-line/10 pb-8 flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="mb-12 border-b border-chalk-line/10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <div className="flex items-center gap-2 mb-2">
-              <span className="w-2 h-2 rounded-full bg-signal-cyan animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-signal-cyan" />
               <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
                 PARAMETRIC 3D SCENE TOPOLOGIES
               </span>
             </div>
-            <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
+            <h2 className="font-display font-bold text-2xl md:text-4xl uppercase tracking-tight text-chalk-line">
               Choose Your Flow Topology.
             </h2>
-            <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-3 leading-relaxed">
-              Every template is a pre-calculated 3D spatial curve. Define your stage steps and titles — Schematic handles camera interpolation and vector node placement.
+            <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-1 max-w-xl">
+              Every template is a pre-calculated 3D spatial curve. Define your stages and Schematic positions nodes in 3D space.
             </p>
           </div>
 
           <Link
             to="/templates"
-            className="font-mono text-xs uppercase tracking-widest text-brass border border-brass/30 bg-brass/10 rounded px-4 py-2 hover:bg-brass hover:text-blueprint-ink font-bold transition-[color,background-color,border-color,opacity,transform]"
+            className="font-mono text-xs uppercase tracking-widest text-brass border border-brass/40 rounded-sm px-4 py-2 hover:bg-brass hover:text-blueprint-ink font-bold transition-colors"
           >
             Explore All Topologies →
           </Link>
         </div>
 
-        {/* Category Filters */}
-        <div className="flex flex-wrap gap-2.5 mb-12">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setSelectedCat(cat)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-[color,background-color,border-color,opacity,transform] transform active:scale-95 ${
-                selectedCat === cat
-                  ? 'bg-brass text-blueprint-ink font-bold shadow-lg'
-                  : 'border border-chalk-line/20 bg-blueprint-ink/40 text-chalk-line/70 hover:border-chalk-line/50 hover:text-chalk-line'
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        {/* Templates Grid with Spatial 3D Tilt Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {filtered.map((t, i) => (
-            <SpatialCard
-              key={t.id}
-              className="rounded border border-chalk-line/20 bg-blueprint-ink/80 overflow-hidden group hover:border-brass/80 shadow-2xl transition-[color,background-color,border-color,opacity,transform]"
-              onMouseEnter={() => setActiveIdx(i)}
-            >
-              {/* Header Badge Bar */}
-              <div className="flex items-center justify-between px-6 py-3 border-b border-chalk-line/10 bg-blueprint-ink/90">
-                <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
-                  {t.label}
+        {/* Template Gallery: Camera-Cut Viewport */}
+        <div className="rounded-sm border border-chalk-line/25 bg-blueprint-ink overflow-hidden p-6 md:p-8">
+          <div
+            id={`panel-${current.id}`}
+            role="tabpanel"
+            aria-labelledby={`tab-${current.id}`}
+            className="transition-opacity duration-150 ease-out"
+            style={{ opacity: fadeOpacity }}
+          >
+            <div className="flex items-center justify-between border-b border-chalk-line/10 pb-3 mb-4">
+              <div>
+                <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
+                  {current.label}
                 </span>
-                <span className="font-mono text-[9px] uppercase tracking-widest text-signal-cyan rounded border border-signal-cyan/20 bg-signal-cyan/5 px-2 py-0.5 font-semibold">
-                  NODES: {t.nodeCount}
+                <h3 className="font-display font-bold text-lg md:text-2xl uppercase tracking-tight text-chalk-line mt-0.5">
+                  {current.name}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/60 border border-chalk-line/20 px-2.5 py-0.5 rounded-sm">
+                  {current.category}
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-widest text-signal-cyan border border-signal-cyan/30 px-2.5 py-0.5 rounded-sm">
+                  {current.nodeCount} NODES
                 </span>
               </div>
+            </div>
 
-              {/* SVG Graphic Container */}
-              <div className="relative bg-blueprint-ink/95 h-56 p-4 border-b border-chalk-line/10 overflow-hidden">
-                <SVGTopology nodes={t.nodes} edges={t.edges} active={activeIdx === i} color={t.color} />
-              </div>
+            {/* SVG Visual Stage */}
+            <div className="h-64 sm:h-72 border border-chalk-line/15 rounded-sm bg-blueprint-ink/90 p-4 mb-6">
+              <SVGTopology nodes={current.nodes} edges={current.edges} active={true} color={current.color} />
+            </div>
 
-              {/* Card Text Content */}
-              <div className="p-8">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-heading font-bold text-chalk-line text-xl uppercase tracking-tight group-hover:text-brass transition-colors">
-                    {t.name}
-                  </h3>
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40 rounded border border-chalk-line/15 px-2 py-0.5">
-                    {t.category}
-                  </span>
-                </div>
-
-                <p className="font-body text-xs text-chalk-line/70 mb-6 leading-relaxed">{t.tagline}</p>
-
-                <div className="mb-6 flex flex-wrap gap-2">
-                  {t.useCases.map((uc) => (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
+              <div className="md:col-span-2">
+                <p className="font-display text-xs sm:text-sm text-chalk-line/80 leading-relaxed mb-4">
+                  {current.tagline}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {current.useCases.map((uc) => (
                     <span
                       key={uc}
-                      className="rounded bg-blueprint-ink px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass border border-brass/25"
+                      className="rounded-sm bg-blueprint-ink px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass border border-brass/30"
                     >
                       {uc}
                     </span>
                   ))}
                 </div>
+              </div>
 
+              <div>
                 <Link
-                  to={`/register?template=${t.id}`}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded bg-brass py-3 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-[color,background-color,border-color,opacity,transform] transform active:scale-[0.99] shadow-lg"
+                  to={`/register?template=${current.id}`}
+                  className="w-full btn-brass justify-center text-xs py-3"
                 >
-                  Instantiate Template →
+                  Instantiate Topology →
                 </Link>
               </div>
-            </SpatialCard>
-          ))}
+            </div>
+          </div>
+
+          {/* Dot Nav with role=tablist */}
+          <div
+            role="tablist"
+            aria-label="Topology Gallery Templates"
+            className="flex items-center justify-center gap-3 mt-8 pt-4 border-t border-chalk-line/10"
+          >
+            {TOPOLOGIES.map((t, idx) => (
+              <button
+                key={t.id}
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-controls={`panel-${t.id}`}
+                aria-selected={idx === displayedIdx}
+                aria-label={`Select ${t.name} topology`}
+                onClick={() => handleSelect(idx)}
+                className={`h-2.5 rounded-full transition-all duration-150 ${
+                  idx === displayedIdx
+                    ? 'w-8 bg-brass'
+                    : 'w-2.5 bg-chalk-line/30 hover:bg-chalk-line/60'
+                }`}
+              />
+            ))}
+          </div>
         </div>
       </div>
     </section>

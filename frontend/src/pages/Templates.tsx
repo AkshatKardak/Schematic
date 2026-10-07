@@ -320,7 +320,7 @@ export default function Templates() {
   return (
     <main className="min-h-screen bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink">
       {/* Top Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-4 border-b border-chalk-line/15 bg-blueprint-ink/90 backdrop-blur-md">
+      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-4 border-b border-chalk-line/15 bg-blueprint-ink/90">
         <Link to="/" className="font-heading font-extrabold text-brass text-xl tracking-widest uppercase hover:text-polished-brass transition-colors">
           SCHEMATIC
         </Link>
@@ -469,7 +469,7 @@ export default function Templates() {
         </div>
 
         {/* Footer Prompt */}
-        <div className="mt-20 rounded border border-chalk-line/20 p-10 text-center bg-blueprint-ink/60 backdrop-blur-md shadow-2xl relative overflow-hidden">
+        <div className="mt-20 rounded border border-chalk-line/20 p-10 text-center bg-blueprint-ink/60 shadow-2xl relative overflow-hidden">
           <div className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-brass/10 blur-3xl" />
           <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3 font-bold">// CUSTOM ARCHITECTURE</p>
           <h2 className="font-heading text-2xl md:text-3xl font-bold uppercase tracking-tight text-chalk-line mb-4">

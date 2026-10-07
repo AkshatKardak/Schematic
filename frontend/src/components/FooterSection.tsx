@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 export default function FooterSection() {
   return (
-    <footer className="relative z-20 bg-blueprint-ink border-t border-chalk-line/15 text-chalk-line/70 pt-16 pb-12 px-6 md:px-12">
+    <footer className="relative z-20 bg-blueprint-ink border-t border-chalk-line/20 text-chalk-line/70 pt-16 pb-12 px-6 md:px-12">
       <div className="max-w-7xl mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-10 mb-16">
           {/* Brand Info Column */}

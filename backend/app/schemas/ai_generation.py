@@ -55,6 +55,9 @@ class AiIntermediateRepresentation(BaseModel):
     assumptions: List[str] = Field(default_factory=list)
     warnings: List[str] = Field(default_factory=list)
     confidence_score: float = 0.9
+    used_fallback: bool = False
+    fallback_reason: Optional[str] = None
+    provider_used: str = "template"
 
 
 class AiGenerationOptions(BaseModel):
@@ -62,6 +65,7 @@ class AiGenerationOptions(BaseModel):
     detail_level: str = "standard"     # high_level | standard | deep_dive
     target_audience: str = "engineering" # engineering | executive | product | customer
     flow_type: str = "architecture_overview" # architecture_overview | api_request_flow | database_flow | deployment_flow | user_journey | iot_pipeline | business_process | incident_flow
+    run_in_background: bool = False
 
 
 class AiGenerationCreate(BaseModel):
@@ -101,10 +105,48 @@ class AiGenerationResponse(BaseModel):
     assumptions_json: List[str] = Field(default_factory=list)
     warnings_json: List[str] = Field(default_factory=list)
     error_message: Optional[str] = None
+    used_fallback: bool = False
+    fallback_reason: Optional[str] = None
+    provider_used: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def populate_fallback_meta(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            res = data.get("result_json") or {}
+            if "used_fallback" not in data or data["used_fallback"] is None:
+                data["used_fallback"] = res.get("used_fallback", False)
+            if "fallback_reason" not in data or data["fallback_reason"] is None:
+                data["fallback_reason"] = res.get("fallback_reason")
+            if "provider_used" not in data or data["provider_used"] is None:
+                data["provider_used"] = res.get("provider_used")
+        elif hasattr(data, "result_json"):
+            res = getattr(data, "result_json") or {}
+            if isinstance(res, dict):
+                return {
+                    "id": getattr(data, "id"),
+                    "project_id": getattr(data, "project_id"),
+                    "user_id": getattr(data, "user_id"),
+                    "status": getattr(data, "status"),
+                    "input_type": getattr(data, "input_type"),
+                    "input_payload": getattr(data, "input_payload"),
+                    "options_json": getattr(data, "options_json"),
+                    "result_json": getattr(data, "result_json"),
+                    "confidence_score": getattr(data, "confidence_score"),
+                    "assumptions_json": getattr(data, "assumptions_json"),
+                    "warnings_json": getattr(data, "warnings_json"),
+                    "error_message": getattr(data, "error_message"),
+                    "used_fallback": res.get("used_fallback", False),
+                    "fallback_reason": res.get("fallback_reason"),
+                    "provider_used": res.get("provider_used"),
+                    "created_at": getattr(data, "created_at"),
+                    "updated_at": getattr(data, "updated_at"),
+                }
+        return data
 
 
 class AiGenerationApplyRequest(BaseModel):

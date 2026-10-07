@@ -27,6 +27,7 @@ class SimulationRun(Base):
     simulation_definition_id: Mapped[str] = mapped_column(String, ForeignKey("simulation_definitions.id", ondelete="CASCADE"), nullable=False, index=True)
     scene_id: Mapped[str] = mapped_column(String, ForeignKey("scenes.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    mode: Mapped[str] = mapped_column(String, nullable=False, default="declared", server_default="declared")
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")  # pending | running | completed | failed | cancelled
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

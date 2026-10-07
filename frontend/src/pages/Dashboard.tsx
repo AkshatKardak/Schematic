@@ -167,7 +167,7 @@ export default function Dashboard() {
       )}
 
       {/* Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-chalk-line/10 bg-blueprint-ink/90 px-8 py-4 backdrop-blur-md">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-chalk-line/10 bg-blueprint-ink/90 px-8 py-4">
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -220,23 +220,23 @@ export default function Dashboard() {
       <main className="mx-auto max-w-7xl px-8 py-12">
         {/* Metric Bar */}
         <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-4">
-          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5 backdrop-blur-sm">
+          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
             <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Total Projects</p>
             <p className="mt-1 font-heading text-3xl font-bold text-brass">{projects.length}</p>
           </div>
-          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5 backdrop-blur-sm">
+          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
             <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Active Drafts</p>
             <p className="mt-1 font-heading text-3xl font-bold text-chalk-line">
               {projects.filter((p) => p.visibility === 'private').length}
             </p>
           </div>
-          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5 backdrop-blur-sm">
+          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
             <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Published Links</p>
             <p className="mt-1 font-heading text-3xl font-bold text-signal-cyan">
               {projects.filter((p) => p.visibility === 'link_shared').length}
             </p>
           </div>
-          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5 backdrop-blur-sm">
+          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
             <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Engine State</p>
             <p className="mt-1 font-mono text-sm font-semibold text-brass">SPATIAL · 60 FPS</p>
           </div>
@@ -306,7 +306,7 @@ export default function Dashboard() {
 
         {/* Quick New Project Inline Dialog */}
         {isCreating && (
-          <div className="mb-8 rounded border border-brass/40 bg-blueprint-ink/80 p-6 backdrop-blur-md animate-fade-in">
+          <div className="mb-8 rounded border border-brass/40 bg-blueprint-ink/80 p-6 animate-fade-in">
             <h3 className="font-heading text-sm font-bold uppercase tracking-widest text-brass mb-3">
               Initialize New 3D Flow
             </h3>
@@ -361,7 +361,7 @@ export default function Dashboard() {
               <SpatialCard
                 key={project.id}
                 onClick={() => navigate(`/projects/${project.id}/edit`)}
-                className="cursor-pointer rounded border border-chalk-line/15 bg-blueprint-ink/50 p-6 backdrop-blur-sm transition-all hover:border-brass/40"
+                className="cursor-pointer rounded border border-chalk-line/15 bg-blueprint-ink/50 p-6 transition-all hover:border-brass/40"
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">

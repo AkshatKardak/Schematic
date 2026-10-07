@@ -17,8 +17,8 @@ export const PluginNodeRenderer: React.FC<PluginNodeRendererProps> = React.memo(
   if (nodeType === 'weather_sensor' || nodeType === 'atmospheric_station') {
     return (
       <div
-        style={{ borderColor: color, boxShadow: `0 0 12px ${color}33` }}
-        className="rounded border bg-blueprint-ink/90 p-2.5 text-blueprint-paper backdrop-blur-md min-w-[140px]"
+        style={{ borderColor: color }}
+        className="rounded-sm border bg-blueprint-ink p-2.5 text-blueprint-paper min-w-[140px]"
       >
         <div className="flex items-center justify-between font-mono text-[9px] text-chalk-line/60">
           <span>ENV SENSOR</span>
@@ -37,8 +37,8 @@ export const PluginNodeRenderer: React.FC<PluginNodeRendererProps> = React.memo(
   if (nodeType === 'github_repository' || nodeType === 'ci_cd_runner') {
     return (
       <div
-        style={{ borderColor: color, boxShadow: `0 0 12px ${color}33` }}
-        className="rounded border bg-blueprint-ink/90 p-2.5 text-blueprint-paper backdrop-blur-md min-w-[140px]"
+        style={{ borderColor: color }}
+        className="rounded-sm border bg-blueprint-ink p-2.5 text-blueprint-paper min-w-[140px]"
       >
         <div className="flex items-center justify-between font-mono text-[9px] text-chalk-line/60">
           <span>GITHUB CI/CD</span>
@@ -56,8 +56,8 @@ export const PluginNodeRenderer: React.FC<PluginNodeRendererProps> = React.memo(
   if (nodeType === 'oracle_feed' || nodeType === 'liquidity_pool') {
     return (
       <div
-        style={{ borderColor: color, boxShadow: `0 0 12px ${color}33` }}
-        className="rounded border bg-blueprint-ink/90 p-2.5 text-blueprint-paper backdrop-blur-md min-w-[140px]"
+        style={{ borderColor: color }}
+        className="rounded-sm border bg-blueprint-ink p-2.5 text-blueprint-paper min-w-[140px]"
       >
         <div className="flex items-center justify-between font-mono text-[9px] text-chalk-line/60">
           <span>ORACLE FEED</span>

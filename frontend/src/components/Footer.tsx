@@ -44,7 +44,8 @@ export default function Footer() {
         style={{
           position: 'absolute', left: 0, right: 0,
           height: '1px',
-          background: 'linear-gradient(to right, transparent 0%, rgba(166,124,61,0.3) 50%, transparent 100%)',
+          background: '#A67C3D',
+          opacity: 0.2,
         }}
       />
 

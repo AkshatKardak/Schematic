@@ -28,8 +28,8 @@ export default function PublishChecklistModal({
   const isReady = checklist?.ready ?? false
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white border border-steel-border w-full max-w-lg rounded-xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 bg-blueprint-ink/70 flex items-center justify-center p-4">
+      <div className="bg-blueprint-ink border border-chalk-line/25 w-full max-w-[480px] rounded-sm overflow-hidden flex flex-col">
         <div className="px-6 py-4 border-b border-steel-border flex items-center justify-between">
           <h3 className="font-display text-base font-semibold text-graphite-text">Publish Readiness Checklist</h3>
           <button onClick={onClose} className="text-graphite-muted hover:text-graphite-text">✕</button>

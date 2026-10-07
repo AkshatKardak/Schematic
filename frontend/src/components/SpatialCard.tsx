@@ -64,7 +64,7 @@ export const SpatialCard: React.FC<SpatialCardProps> = ({
         className="pointer-events-none absolute inset-0 rounded-[inherit] transition-opacity duration-300 z-30"
         style={{
           opacity: glare.opacity,
-          background: `radial-gradient(circle at ${glare.x}% ${glare.y}%, rgba(201,214,227,0.25) 0%, rgba(166,124,61,0.08) 45%, transparent 70%)`,
+          background: 'transparent',
         }}
       />
     </div>

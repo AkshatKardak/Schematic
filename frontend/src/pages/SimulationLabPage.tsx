@@ -113,7 +113,7 @@ export default function SimulationLabPage() {
     <ProjectWorkspaceLayout activeTab="simulate">
       <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
         {/* Header Title Banner */}
-        <div className="flex items-center justify-between bg-gradient-to-r from-cyan-900/30 via-slate-900/40 to-blue-900/30 p-5 rounded-2xl border border-cyan-500/20 shadow-xl">
+        <div className="flex items-center justify-between bg-blueprint-ink p-5 rounded-sm border border-chalk-line/20">
           <div className="space-y-1">
             <div className="flex items-center space-x-2">
               <Zap className="w-5 h-5 text-cyan-400" />
@@ -130,7 +130,7 @@ export default function SimulationLabPage() {
           <button
             onClick={handleRunNewSimulation}
             disabled={runMutation.isPending}
-            className="px-4 py-2 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-semibold text-xs rounded-xl shadow-lg transition flex items-center space-x-2 disabled:opacity-50"
+            className="px-4 py-2 bg-brass text-blueprint-ink hover:bg-polished-brass font-semibold text-xs rounded-sm transition flex items-center space-x-2 disabled:opacity-50"
           >
             <Play className="w-4 h-4" />
             <span>{runMutation.isPending ? 'Executing Flow...' : 'Run Simulation'}</span>
@@ -154,7 +154,7 @@ export default function SimulationLabPage() {
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono transition flex items-center space-x-1.5 ${
                     isSelected
                       ? cond.category === 'accessibility'
-                        ? 'bg-purple-600 text-white font-bold shadow'
+                        ? 'bg-brass text-blueprint-ink font-bold'
                         : 'bg-cyan-500 text-slate-950 font-bold shadow'
                       : 'bg-[#050E18] text-slate-400 hover:text-white border border-slate-800 hover:border-slate-700'
                   }`}

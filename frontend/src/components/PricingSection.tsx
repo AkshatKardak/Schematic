@@ -1,19 +1,19 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import SpatialCard from './SpatialCard'
 
 export default function PricingSection() {
   const [annual, setAnnual] = useState(false)
 
   const plans = [
     {
+      id: 'starter',
       name: 'BUILDER',
       price: '₹0',
       period: 'Free Forever',
-      description: 'Ideal for early-stage founders & solo developers creating single product explainers.',
+      description: 'For developers exploring 3D schematic storytelling.',
       cta: 'Get Started Free',
       path: '/register',
-      featured: false,
+      pro: false,
       features: [
         '1 Active 3D Schematic Scene',
         'Linear Pipeline Template',
@@ -23,111 +23,109 @@ export default function PricingSection() {
       ],
     },
     {
+      id: 'pro',
       name: 'PRO ARCHITECT',
       price: annual ? '₹1,599' : '₹1,999',
-      period: annual ? 'per month, billed annually (save 20%)' : 'per month, billed monthly',
-      description: 'Built for scaling startups, product managers, and engineering teams presenting to clients.',
+      period: annual ? 'per month, billed annually' : 'per month, billed monthly',
+      description: 'For product managers and engineering teams presenting to stakeholders.',
       cta: 'Start 14-Day Free Trial',
       path: '/register?plan=pro',
-      featured: true,
+      pro: true, // Pro differentiated by 1px brass border ONLY
       features: [
         'Unlimited 3D Schematic Scenes',
-        'All 4 Topologies (Linear, Hub-Spoke, Grid, Branching)',
+        'All 8 Flow Topologies',
         'Faceted Brass Packet Animation Tuning',
         'Custom Brand Colors & Material Themes',
         'Markdown-to-Scene AST Compiler',
-        'Full HD 1080p Embeds & Presentation Mode',
-        'Stage Drop-Off Analytics & Funnels',
+        'Full HD 1080p Embeds & Presenter Mode',
+        'Stage Drop-Off Analytics',
         'Priority Technical Support',
       ],
     },
     {
+      id: 'enterprise',
       name: 'ENTERPRISE',
       price: 'CUSTOM',
-      period: 'Custom SLA & Dedicated Infrastructure',
-      description: 'For enterprise organizations requiring custom 3D topologies, SSO, and dedicated hosting.',
-      cta: 'Contact Sales Architects',
+      period: 'Custom SLA & Infrastructure',
+      description: 'For organizations requiring custom topologies, SSO, and dedicated hosting.',
+      cta: 'Contact Sales',
       path: '/register?plan=enterprise',
-      featured: false,
+      pro: false,
       features: [
         'Everything in Pro Architect',
-        'Custom Non-Standard 3D Topologies',
+        'Custom 3D Topologies',
         'SAML / Okta Single Sign-On (SSO)',
-        'Dedicated Global Asset Storage & Custom CDN',
-        'Custom CNAME Domain Embeds',
-        'SOC2 Type II Compliance & SLA',
+        'Dedicated Asset Storage & CDN',
+        'Custom Domain Embeds',
+        'SOC2 Compliance & SLA',
         'Dedicated Solutions Architect',
       ],
     },
   ]
 
   return (
-    <section id="pricing" className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/10 text-blueprint-paper">
-      <div className="max-w-7xl mx-auto">
+    <section id="pricing" className="relative z-20 py-24 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/20 text-blueprint-paper">
+      <div className="max-w-6xl mx-auto">
         {/* Header */}
-        <div className="text-center max-w-3xl mx-auto mb-12">
-          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-2">
             TRANSPARENT PRICING TIERS
           </p>
-          <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line mb-4">
-            Start Building Your 3D Explainer Today.
+          <h2 className="font-display font-bold text-2xl md:text-4xl uppercase tracking-tight text-chalk-line mb-3">
+            Predictable Architectural Pricing.
           </h2>
-          <p className="font-body text-sm text-chalk-line/60">
-            Transparent pricing in Indian Rupees. Upgrade, downgrade, or cancel your subscription at any time.
+          <p className="font-display text-xs md:text-sm text-chalk-line/70">
+            Transparent pricing in Indian Rupees. Upgrade, downgrade, or cancel at any time.
           </p>
 
-          {/* Billing Toggle */}
-          <div className="mt-8 inline-flex items-center gap-4 rounded-full border border-chalk-line/20 bg-blueprint-ink/80 p-1.5 backdrop-blur-md">
+          {/* Billing Toggle (no backdrop blur) */}
+          <div className="mt-6 inline-flex items-center gap-2 rounded-sm border border-chalk-line/20 bg-blueprint-ink p-1">
             <button
+              type="button"
               onClick={() => setAnnual(false)}
-              className={`px-5 py-2 rounded-full font-mono text-xs uppercase tracking-widest transition-[color,background-color,border-color,opacity,transform] ${
+              className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-widest transition-colors ${
                 !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
-              Monthly Billing
+              Monthly
             </button>
             <button
+              type="button"
               onClick={() => setAnnual(true)}
-              className={`px-5 py-2 rounded-full font-mono text-xs uppercase tracking-widest transition-[color,background-color,border-color,opacity,transform] ${
+              className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-widest transition-colors ${
                 annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
-              Annual (20% Discount)
+              Annual (20% Off)
             </button>
           </div>
         </div>
 
-        {/* Pricing Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch mb-20">
+        {/* Pricing Cards Grid: No filled cards. Pro differentiated by 1px brass border ONLY. */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
           {plans.map((plan) => (
-            <SpatialCard
-              key={plan.name}
-              className={`rounded border p-8 flex flex-col justify-between relative bg-blueprint-ink/60 ${
-                plan.featured
-                  ? 'border-brass bg-brass/5 shadow-2xl ring-1 ring-brass/50'
-                  : 'border-chalk-line/15 hover:border-chalk-line/40'
+            <div
+              key={plan.id}
+              className={`rounded-sm p-6 sm:p-8 flex flex-col justify-between bg-blueprint-ink transition-colors ${
+                plan.pro
+                  ? 'border border-brass'
+                  : 'border border-chalk-line/25'
               }`}
             >
-              {plan.featured && (
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-brass text-blueprint-ink font-mono text-[9px] font-bold uppercase tracking-widest px-4 py-1 rounded">
-                  MOST POPULAR ARCHITECT CHOICE
-                </div>
-              )}
-
               <div>
                 <span className="font-mono text-xs uppercase tracking-widest text-chalk-line/60 block mb-2">
                   {plan.name}
                 </span>
 
                 <div className="mb-4">
-                  <span className="font-heading text-4xl md:text-5xl font-bold text-chalk-line">{plan.price}</span>
+                  <span className="font-display text-3xl sm:text-4xl font-bold text-chalk-line">{plan.price}</span>
                   <p className="font-mono text-[10px] text-chalk-line/50 mt-1 uppercase tracking-widest">{plan.period}</p>
                 </div>
 
-                <p className="font-body text-xs text-chalk-line/70 mb-6 leading-relaxed">{plan.description}</p>
+                <p className="font-display text-xs text-chalk-line/70 mb-6 leading-relaxed">{plan.description}</p>
 
                 {/* Features List */}
-                <div className="border-t border-chalk-line/10 pt-6 space-y-3 mb-8">
+                <div className="border-t border-chalk-line/10 pt-5 space-y-2.5 mb-8">
                   {plan.features.map((feat) => (
                     <div key={feat} className="flex items-start gap-2.5 font-mono text-xs text-chalk-line/80">
                       <span className="text-brass font-bold">✓</span>
@@ -139,15 +137,15 @@ export default function PricingSection() {
 
               <Link
                 to={plan.path}
-                className={`w-full text-center py-3 rounded font-mono text-xs uppercase tracking-widest font-bold transition-[color,background-color,border-color,opacity,transform] ${
-                  plan.featured
-                    ? 'bg-brass text-blueprint-ink hover:bg-polished-brass'
+                className={`w-full text-center py-2.5 rounded-sm font-mono text-xs uppercase tracking-widest font-bold transition-colors ${
+                  plan.pro
+                    ? 'btn-brass justify-center'
                     : 'border border-chalk-line/30 text-chalk-line hover:border-brass hover:text-brass'
                 }`}
               >
                 {plan.cta} →
               </Link>
-            </SpatialCard>
+            </div>
           ))}
         </div>
       </div>

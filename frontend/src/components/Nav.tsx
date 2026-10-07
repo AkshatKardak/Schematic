@@ -45,8 +45,8 @@ export default function Nav() {
           'fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-4 sm:px-8 md:px-10',
           'transition-all duration-300',
           scrolled
-            ? 'bg-blueprint-ink/90 backdrop-blur-md border-b border-chalk-line/15 shadow-lg'
-            : 'bg-gradient-to-b from-blueprint-ink/80 to-transparent border-b border-transparent',
+            ? 'bg-blueprint-ink/80 backdrop-blur-sm border-b border-chalk-line/15'
+            : 'bg-transparent border-b border-transparent',
         ].join(' ')}
       >
         {/* Left: Brand Logo + Sound Control */}
@@ -91,7 +91,7 @@ export default function Nav() {
 
           <Link
             to="/register"
-            className="btn-brass text-xs py-2 px-4 shadow"
+            className="btn-brass text-xs py-2 px-4"
           >
             Start Building Free →
           </Link>
@@ -118,7 +118,7 @@ export default function Nav() {
         ].join(' ')}
       >
         <div
-          className="absolute inset-0 bg-blueprint-ink/80 backdrop-blur-sm"
+          className="absolute inset-0 bg-blueprint-ink/80"
           onClick={() => setMenuOpen(false)}
         />
         <div

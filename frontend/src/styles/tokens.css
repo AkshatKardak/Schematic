@@ -1,17 +1,33 @@
 :root {
-  /* Color roles */
-  --color-bg: #060e18;
-  --color-surface: #0d1a29;
-  --color-surface-elevated: #10243a;
-  --color-border: rgba(201, 214, 227, 0.18);
-  --color-text-primary: #f4f2ec;
-  --color-text-muted: #a8b5c2;
-  --color-accent: #a67c3d;
-  --color-accent-strong: #c99a52;
-  --color-success: #6e8b5c;
-  --color-warning: #d99a3c;
-  --color-error: #b55239;
-  --color-signal: #4cb8c4;
+  /* ─── Core Design Tokens (Phase 7 Spec) ────────────────────────── */
+  --blueprint-ink:   #0E2238;   /* primary background */
+  --blueprint-paper: #F4F2EC;   /* light surfaces / contrast sections */
+  --chalk-line:      #C9D6E3;   /* secondary text, wireframe edges */
+  --graphite-text:   #1A2530;   /* body text on light backgrounds */
+  --brass-accent:    #A67C3D;   /* primary accent, CTAs, highlights */
+  --signal-cyan:     #4CB8C4;   /* system events, connection flashes, packets */
+
+  /* RGB channels for Tailwind alpha-value opacity modifier support */
+  --blueprint-ink-rgb:   14 34 56;
+  --blueprint-paper-rgb: 244 242 236;
+  --chalk-line-rgb:      201 214 227;
+  --graphite-text-rgb:   26 37 48;
+  --brass-accent-rgb:    166 124 61;
+  --signal-cyan-rgb:     76 184 196;
+
+  /* Aliases / legacy compatibility */
+  --color-bg: var(--blueprint-ink);
+  --color-surface: #0E2238;
+  --color-surface-elevated: #142E4B;
+  --color-border: rgba(201, 214, 227, 0.25);
+  --color-text-primary: var(--chalk-line);
+  --color-text-muted: #8FA2B6;
+  --color-accent: var(--brass-accent);
+  --color-accent-strong: #C99A52;
+  --color-success: #6E8B5C;
+  --color-warning: #D99A3C;
+  --color-error: #4CB8C4; /* Brand standard: signal-cyan (not red) */
+  --color-signal: var(--signal-cyan);
 
   /* Typography roles */
   --font-display: 'Space Grotesk', system-ui, sans-serif;
@@ -33,12 +49,13 @@
   --space-20: 5rem;
   --space-24: 6rem;
 
+  /* Border radius: rounded-sm only (2px). No rounded-xl. */
   --radius-sm: 0.125rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.75rem;
+  --radius-md: 0.125rem;
+  --radius-lg: 0.125rem;
 
-  --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.18);
-  --shadow-md: 0 18px 44px rgba(0, 0, 0, 0.26);
+  --shadow-sm: none;
+  --shadow-md: none;
 
   --z-base: 0;
   --z-content: 10;

@@ -1,9 +1,13 @@
 /**
- * nlCompiler.ts — Natural Language to Living System Compiler
- * ───────────────────────────────────────────────────────────
- * Parses natural-language product specs and architectural requirements
- * into a structured SystemModel with actors, services, databases,
- * queues, APIs, requirements, assumptions, and confidence provenance.
+ * nlCompiler.ts — Offline Preview / Heuristic Fallback Compiler
+ * ─────────────────────────────────────────────────────────────
+ * NOTE: The server-side generative AI pipeline (Gemini / Groq / deterministic
+ * parsers) is the primary canonical generator.
+ * This client-side compiler uses substring heuristics strictly as an
+ * offline preview or fallback when server AI is unavailable.
+ * In the UI, outputs from this compiler must be explicitly labeled:
+ * "Preview — server AI unavailable".
+ * ─────────────────────────────────────────────────────────────
  */
 
 import {
@@ -19,6 +23,8 @@ export interface CompiledSystemResult {
   model: SystemModel
   assumptions: Array<{ id: string; text: string; confirmed: boolean }>
   confidenceScore: number
+  isOfflinePreview: boolean
+  previewNotice: string
   summary: {
     nodeCount: number
     edgeCount: number
@@ -210,6 +216,35 @@ export function compileNaturalLanguageToSystem(
     })
   }
 
+  if (
+    text.includes('queue') ||
+    text.includes('kafka') ||
+    text.includes('rabbitmq') ||
+    text.includes('stream') ||
+    text.includes('event bus')
+  ) {
+    if (!nodes.some((n) => n.id === 'node-queue-bus')) {
+      nodes.push({
+        id: 'node-queue-bus',
+        type: 'queue',
+        label: 'Message Broker / Event Stream',
+        description: 'Distributed pub/sub messaging queue and event bus stream.',
+        status: 'active',
+        owner: 'Platform Team',
+        team: 'Infrastructure',
+        criticality: 'high',
+        position: [-4, 2, -18],
+        provenance: {
+          origin: 'ai',
+          confidence: 0.95,
+          explanation: 'Extracted message broker / stream from input keywords.',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+    }
+  }
+
   // 4. Persistence Database
   nodes.push({
     id: 'node-db-primary',
@@ -240,6 +275,8 @@ export function compileNaturalLanguageToSystem(
         { id: 'asm-3', text: 'Inventory updates are executed in transactional database sessions.', confirmed: true },
       ],
       confidenceScore: 0.92,
+      isOfflinePreview: true,
+      previewNotice: 'Preview — server AI unavailable',
       summary: {
         nodeCount: DEFAULT_RETAIL_SYSTEM_MODEL.nodes.length,
         edgeCount: DEFAULT_RETAIL_SYSTEM_MODEL.edges.length,
@@ -395,12 +432,14 @@ export function compileNaturalLanguageToSystem(
     model,
     assumptions,
     confidenceScore: 0.94,
+    isOfflinePreview: true,
+    previewNotice: 'Preview — server AI unavailable',
     summary: {
       nodeCount: nodes.length,
       edgeCount: edges.length,
       requirementCount: requirements.length,
       identifiedActors: nodes.filter((n) => n.type === 'user').map((n) => n.label),
-      identifiedServices: nodes.filter((n) => n.type === 'service' || n.type === 'api').map((n) => n.label),
+      identifiedServices: nodes.filter((n) => n.type === 'service' || n.type === 'api' || n.type === 'queue').map((n) => n.label),
     },
   }
 }

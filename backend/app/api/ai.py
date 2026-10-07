@@ -131,6 +131,7 @@ async def generate_scene(body: GenerateSceneRequest):
 @router.post("/generations", response_model=AiGenerationResponse, status_code=status.HTTP_201_CREATED)
 async def create_generation(
     body: AiGenerationCreate,
+    background: bool = False,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -143,8 +144,14 @@ async def create_generation(
         input_payload=body.input_payload,
         options=body.options.model_dump(),
     )
-    # Execute generation synchronously/deterministically
-    job = await run_ai_generation_job(db, job)
+    if background or body.options.run_in_background:
+        from app.tasks.queue import enqueue_ai_generation_job
+        await enqueue_ai_generation_job(job.id)
+        job.status = "pending"
+        await db.commit()
+    else:
+        # Execute generation synchronously/deterministically
+        job = await run_ai_generation_job(db, job)
     return job
 
 

@@ -98,7 +98,7 @@ function StageNodeMesh({
       {/* Floating 3D HTML Billboard Label */}
       <Html position={[0, 0.75, 0]} center distanceFactor={10}>
         <div
-          className={`pointer-events-none px-2.5 py-1 rounded border backdrop-blur-md whitespace-nowrap transition-all duration-300 ${
+          className={`pointer-events-none px-2.5 py-1 rounded border whitespace-nowrap transition-all duration-300 ${
             isHighlighted
               ? 'bg-red-950/90 border-red-500 text-red-300 shadow-[0_0_20px_rgba(217,65,93,0.8)] animate-pulse'
               : isActive
@@ -206,7 +206,7 @@ function LivePreview({
 
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
       camera={{ position: [0, 2, 7], fov: 48 }}
     >
@@ -357,7 +357,7 @@ export default function SceneBuilder() {
       <CursorLayer collaborators={collaborators} />
 
       {/* Top bar — Unified Dark Engineering Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between px-6 py-3 border-b border-chalk-line/15 bg-[#081524]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 flex items-center justify-between px-6 py-3 border-b border-chalk-line/15 bg-[#081524]/95">
         <div className="flex items-center gap-4">
           <button
             onClick={() => navigate('/dashboard')}
@@ -539,7 +539,7 @@ export default function SceneBuilder() {
               <button
                 type="button"
                 onClick={() => setShowCopilotDrawer(!showCopilotDrawer)}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs uppercase tracking-wider font-bold transition-all shadow-xl backdrop-blur-md bg-[#081524]/90 border border-signal-cyan/40 text-signal-cyan hover:bg-signal-cyan hover:text-blueprint-ink"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs uppercase tracking-wider font-bold transition-all shadow-xl bg-[#081524]/90 border border-signal-cyan/40 text-signal-cyan hover:bg-signal-cyan hover:text-blueprint-ink"
               >
                 <span>✦</span>
                 {showCopilotDrawer ? 'Close Copilot' : '✦ AI Copilot'}
@@ -547,7 +547,7 @@ export default function SceneBuilder() {
               <button
                 type="button"
                 onClick={() => setShowChaosDeck(!showChaosDeck)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs uppercase tracking-wider font-bold transition-all shadow-xl backdrop-blur-md ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs uppercase tracking-wider font-bold transition-all shadow-xl ${
                   showChaosDeck || chaosState.trafficRps > 5000 || chaosState.nodeFailed
                     ? 'bg-polished-brass text-blueprint-ink shadow-[0_0_20px_rgba(201,154,82,0.4)]'
                     : 'bg-blueprint-ink/90 border border-chalk-line/20 text-chalk-line hover:border-polished-brass hover:text-polished-brass'
@@ -572,7 +572,7 @@ export default function SceneBuilder() {
           </div>
 
           {/* Bottom Telemetry Bar */}
-          <div className="px-5 py-2.5 flex items-center justify-between border-t border-chalk-line/15 bg-[#081524]/90 backdrop-blur-sm">
+          <div className="px-5 py-2.5 flex items-center justify-between border-t border-chalk-line/15 bg-[#081524]/90">
             <div className="flex items-center gap-4">
               <span className="font-mono text-xs text-signal-cyan font-bold uppercase tracking-widest">
                 STAGE {String(activeIdx + 1).padStart(2, '0')} / {String(fields.length).padStart(2, '0')}

@@ -122,7 +122,7 @@ export default function Pricing() {
   return (
     <main className="min-h-screen bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink">
       {/* Top Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-4 border-b border-chalk-line/10 bg-blueprint-ink/90 backdrop-blur-md">
+      <nav className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-8 border-b border-chalk-line/15 bg-blueprint-ink/80">
         <Link to="/" className="font-heading font-bold text-brass text-xl tracking-widest uppercase">
           SCHEMATIC
         </Link>
@@ -159,10 +159,10 @@ export default function Pricing() {
           </p>
 
           {/* Billing Switch */}
-          <div className="inline-flex items-center gap-2 border border-chalk-line/20 rounded p-1 bg-blueprint-ink/80 backdrop-blur-sm">
+          <div className="inline-flex items-center gap-2 border border-chalk-line/20 rounded-sm p-1 bg-blueprint-ink">
             <button
               onClick={() => setAnnual(false)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-[color,background-color,border-color,opacity,transform] ${
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded-sm transition-colors ${
                 !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
@@ -170,37 +170,32 @@ export default function Pricing() {
             </button>
             <button
               onClick={() => setAnnual(true)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded transition-[color,background-color,border-color,opacity,transform] flex items-center gap-2 ${
+              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded-sm transition-colors flex items-center gap-2 ${
                 annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
               Annual Billing
-              <span className="rounded bg-blueprint-ink/30 px-2 py-0.5 text-[9px] uppercase tracking-wider">
+              <span className="rounded-sm bg-blueprint-ink/30 px-2 py-0.5 text-[9px] uppercase tracking-wider">
                 Save 20%
               </span>
             </button>
           </div>
         </div>
 
-        {/* Plan Cards with AR/VR 3D Spatial Tilt */}
+        {/* Plan Cards: Pro differentiated by 1px brass border only, no filled cards, no shadows */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-24">
           {PLANS.map((plan) => (
-            <SpatialCard
+            <div
               key={plan.id}
-              className={`rounded border p-8 flex flex-col justify-between ${
+              className={`rounded-sm p-8 flex flex-col justify-between bg-blueprint-ink ${
                 plan.featured
-                  ? 'border-brass bg-blueprint-ink/90 shadow-2xl shadow-brass/10'
-                  : 'border-chalk-line/15 bg-blueprint-ink/50 hover:border-chalk-line/40'
+                  ? 'border border-brass'
+                  : 'border border-chalk-line/25'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-brass">{plan.label}</span>
-                  {plan.featured && (
-                    <span className="rounded bg-brass px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-widest text-blueprint-ink font-bold">
-                      Recommended
-                    </span>
-                  )}
                 </div>
 
                 <h2 className="font-heading text-2xl font-bold uppercase tracking-tight text-chalk-line mb-2">
@@ -246,20 +241,20 @@ export default function Pricing() {
 
               <Link
                 to={plan.ctaHref}
-                className={`w-full py-3 text-center font-mono text-xs uppercase tracking-widest rounded font-bold transition-[color,background-color,border-color,opacity,transform] ${
+                className={`w-full py-3 text-center font-mono text-xs uppercase tracking-widest rounded-sm font-bold transition-colors ${
                   plan.featured
-                    ? 'bg-brass text-blueprint-ink hover:bg-polished-brass'
+                    ? 'btn-brass justify-center'
                     : 'border border-chalk-line/20 text-chalk-line hover:border-brass hover:text-brass'
                 }`}
               >
                 {plan.cta} →
               </Link>
-            </SpatialCard>
+            </div>
           ))}
         </div>
 
         {/* Feature Comparison Matrix */}
-        <div ref={tableRef} className="rounded border border-chalk-line/15 bg-blueprint-ink/40 p-8 backdrop-blur-sm">
+        <div ref={tableRef} className="rounded-sm border border-chalk-line/15 bg-blueprint-ink p-8">
           <h3 className="font-heading text-xl font-bold uppercase tracking-tight text-chalk-line mb-6">
             Detailed Capability Matrix
           </h3>

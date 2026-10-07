@@ -267,15 +267,7 @@ export default memo(function Loader({ onDone }: LoaderProps) {
       style={{ height: '100svh' }}
     >
       {/* ─── Ambient Glow Backdrop ─── */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background: `
-            radial-gradient(circle at 50% 50%, rgba(76, 184, 196, 0.12) 0%, rgba(6, 14, 24, 0) 55%),
-            radial-gradient(circle at 80% 20%, rgba(166, 124, 61, 0.14) 0%, rgba(6, 14, 24, 0) 50%)
-          `,
-        }}
-      />
+      
 
       {/* ─── Canvas Hologram ─── */}
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
@@ -289,7 +281,7 @@ export default memo(function Loader({ onDone }: LoaderProps) {
             toggleSound()
           }}
           aria-label={muted ? 'Enable sound' : 'Mute sound'}
-          className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 backdrop-blur-md transition-colors"
+          className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors"
         >
           <div className="flex h-3 w-3.5 items-center justify-between">
             <div
@@ -322,7 +314,7 @@ export default memo(function Loader({ onDone }: LoaderProps) {
           transition: 'transform 0.1s ease-out',
         }}
       >
-        <div className="inline-flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-signal-cyan mb-3 backdrop-blur-md">
+        <div className="inline-flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-signal-cyan mb-3">
           <span className="w-1.5 h-1.5 rounded-full bg-signal-cyan animate-pulse" />
           <span>AI-POWERED LIVING SYSTEM ARCHITECTURE</span>
         </div>
@@ -336,7 +328,7 @@ export default memo(function Loader({ onDone }: LoaderProps) {
         </p>
 
         {/* Diagnostic Checklist */}
-        <div className="w-full max-w-sm rounded border border-chalk-line/15 bg-blueprint-ink/70 p-3.5 backdrop-blur-md space-y-2 text-left font-mono text-[11px]">
+        <div className="w-full max-w-sm rounded border border-chalk-line/15 bg-blueprint-ink/70 p-3.5 space-y-2 text-left font-mono text-[11px]">
           {STAGES.map((stg, i) => {
             const isDone = stageIdx > i
             const isCurrent = stageIdx === i
@@ -366,7 +358,7 @@ export default memo(function Loader({ onDone }: LoaderProps) {
         <div className="w-full max-w-sm flex flex-col gap-1.5 font-mono text-xs">
           <div className="h-1.5 w-full bg-chalk-line/15 rounded-full overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-brass via-signal-cyan to-olive-success transition-all duration-100 ease-out"
+              className="h-full bg-brass transition-all duration-100 ease-out"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -382,7 +374,7 @@ export default memo(function Loader({ onDone }: LoaderProps) {
         <button
           type="button"
           onClick={handleComplete}
-          className="rounded border border-brass/50 bg-brass/15 px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-all shadow-lg backdrop-blur-md"
+          className="rounded border border-brass/50 bg-brass/15 px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-all shadow-lg"
         >
           {isReady ? 'ENTER WORKSPACE →' : 'SKIP INTRO ↗'}
         </button>

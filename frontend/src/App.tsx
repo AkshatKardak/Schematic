@@ -7,6 +7,8 @@ import Register from './pages/Register'
 import Examples from './pages/Examples'
 import Pricing from './pages/Pricing'
 import Dashboard from './pages/Dashboard'
+import CommandPalette from './components/CommandPalette'
+import ToastContainer from './components/ToastContainer'
 
 const Templates = lazy(() => import('./pages/Templates'))
 const SceneBuilder = lazy(() => import('./pages/SceneBuilder'))
@@ -79,6 +81,8 @@ export default function App() {
 
       <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <CommandPalette />
+      <ToastContainer />
     </Suspense>
   )
 }

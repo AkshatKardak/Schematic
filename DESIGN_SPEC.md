@@ -1065,20 +1065,22 @@ Staging          2026-03-04    Never        [Copy] [Revoke]
 
 ---
 
-# IMPLEMENTATION PRIORITY ORDER
+# IMPLEMENTATION STATUS & CODEBASE RECONCILIATION
 
-1. ✅ `HeroCanvas.tsx` — rebuilt (full-bleed, 3D depth, GSAP assembly, idle rotation)
-2. ✅ `Landing.tsx` — hero fixed (single CTA nav, scroll trigger, vignette)
-3. `Nav.tsx` — extract to standalone component
-4. `ProblemSection.tsx` — Section 3
-5. `HowItWorks.tsx` — Section 4 (sticky scroll)
-6. `TemplateGallery.tsx` — Section 5
-7. `Login.tsx` — split layout redesign
-8. `Register.tsx` — multi-step redesign
-9. `SceneBuilder.tsx` — full editor UI
-10. Remaining app pages
+1. ✅ `HeroCanvas.tsx` — full-bleed, 3D depth, GSAP assembly, idle rotation
+2. ✅ `Landing.tsx` — single CTA nav, scroll trigger, vignette, 3D vector explainer
+3. ✅ `Nav.tsx` — standalone component with dark blueprint tokens and accessible links
+4. ✅ `ProblemSection.tsx` — Section 3
+5. ✅ `HowItWorks.tsx` — Section 4 (sticky scroll)
+6. ✅ `TemplateGallery.tsx` — Section 5 (all 8 topologies)
+7. ✅ `Login.tsx` — split layout with accessible label/input bindings
+8. ✅ `Register.tsx` — multi-step redesign with accessible label/input bindings
+9. ✅ `SceneBuilder.tsx` — full dark blueprint CAD studio UI with real 3D mesh projection
+10. ✅ Design System Tokens — 6 core semantic tokens (`tokens.css`), zero purple AI styling, zero arbitrary blurs
+11. ✅ Resilient AI Pipeline — Multi-provider cascade (Gemini → Groq → Template) with structured parsers
+12. ✅ Accessibility & Chaos Simulation — Deterministic simulation lab with 12 technical & a11y modes
 
 ---
 
-*Specification authored: 2026-07-28*
+*Specification reconciled: 2026-10-07*
 *Schematic — Turn technical systems into immersive interactive stories.*

@@ -38,7 +38,7 @@ export default function VersionHistoryDrawer({ isOpen, sceneId, onClose }: Props
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex justify-end">
+    <div className="fixed inset-0 z-50 bg-blueprint-ink/70 flex justify-end">
       <div className="w-full max-w-md bg-white border-l border-steel-border h-full flex flex-col shadow-2xl">
         <div className="p-4 border-b border-steel-border flex items-center justify-between">
           <div>

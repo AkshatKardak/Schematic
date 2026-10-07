@@ -1,11 +1,6 @@
-import json
 import logging
-import urllib.request
-import urllib.error
-from typing import Optional, Dict, Any, List
+from typing import Optional, List
 from pydantic import BaseModel, Field
-
-from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -50,49 +45,6 @@ class GenerateSceneResponse(BaseModel):
     scene_config: GeneratedSceneConfig
 
 
-SYSTEM_PROMPT = """
-You are an expert 3D systems architect and schematic diagram generator.
-Convert the user's natural language system architecture prompt into a structured 3D spatial node graph with sequential stages.
-
-Return ONLY a valid, raw JSON object (no markdown fences, no explanatory text) matching this JSON Schema:
-{
-  "title": "Short descriptive title",
-  "description": "Clear 1-2 sentence description of the system flow",
-  "nodes": [
-    {
-      "id": "node_1",
-      "label": "Display Name",
-      "type": "database | service | queue | client | auth | cloud | sensor",
-      "position": [x_float, y_float, z_float],
-      "color": "#HEX"
-    }
-  ],
-  "edges": [
-    {
-      "from_node": "node_1",
-      "to_node": "node_2",
-      "label": "Action/Protocol",
-      "animated": true
-    }
-  ],
-  "stages": [
-    {
-      "id": "stage_1",
-      "title": "Stage Title",
-      "description": "Detailed explanation of what happens in this stage",
-      "order": 1,
-      "focus_node_ids": ["node_1"]
-    }
-  ]
-}
-
-Layout guidelines:
-- Space nodes across 3D coordinates (X between -15 and 15, Y between -6 and 6, Z between -30 and 0).
-- Assign contrasting architectural colors (#4CB8C4 cyan, #A67C3D brass, #6E8B5C olive, #C9D6E3 chalk, #D9415D oxide red).
-- Create 3 to 6 logical sequential stages that walk through the end-to-end data flow.
-"""
-
-
 def generate_fallback_scene_config(prompt: str) -> GeneratedSceneConfig:
     """Deterministic, high-quality fallback generator when Gemini API is unavailable or offline."""
     prompt_lower = prompt.lower()
@@ -122,7 +74,7 @@ def generate_fallback_scene_config(prompt: str) -> GeneratedSceneConfig:
         description = "Multi-factor authentication gateway with asymmetric token verification and session encryption."
         nodes = [
             GeneratedNode(id="n_client", label="Client Browser", type="client", position=[-12.0, 0.0, 0.0], color="#C9D6E3"),
-            GeneratedNode(id="n_waf", label="Edge Security WAF", type="service", position=[-5.0, 2.0, -6.0], color="#B55239"),
+            GeneratedNode(id="n_waf", label="Edge Security WAF", type="gateway", position=[-5.0, 2.0, -6.0], color="#B55239"),
             GeneratedNode(id="n_auth", label="OAuth / JWT Issuer", type="auth", position=[3.0, 0.0, -14.0], color="#A67C3D"),
             GeneratedNode(id="n_vault", label="Key Vault & Redis", type="database", position=[10.0, -2.0, -22.0], color="#4CB8C4"),
         ]
@@ -165,44 +117,6 @@ def generate_fallback_scene_config(prompt: str) -> GeneratedSceneConfig:
 
 
 async def generate_scene_from_prompt_gemini(prompt: str) -> GeneratedSceneConfig:
-    """Calls Gemini REST API or falls back gracefully to deterministic synthesis."""
-    api_key = getattr(settings, "GEMINI_API_KEY", "") or ""
-
-    if not api_key:
-        logger.info("No GEMINI_API_KEY provided; utilizing deterministic architectural generator.")
-        return generate_fallback_scene_config(prompt)
-
-    try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
-        payload = {
-            "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-            "contents": [
-                {"parts": [{"text": f"Generate a 3D schematic scene diagram for: {prompt}"}]}
-            ],
-            "generationConfig": {
-                "response_mime_type": "application/json",
-                "temperature": 0.2,
-            },
-        }
-
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-
-        with urllib.request.urlopen(req, timeout=12) as response:
-            res_data = json.loads(response.read().decode("utf-8"))
-            candidate = res_data["candidates"][0]["content"]["parts"][0]["text"]
-            cleaned_json = candidate.strip()
-            if cleaned_json.startswith("```"):
-                cleaned_json = cleaned_json.split("\n", 1)[1]
-                cleaned_json = cleaned_json.rsplit("```", 1)[0].strip()
-
-            parsed = json.loads(cleaned_json)
-            return GeneratedSceneConfig.model_validate(parsed)
-
-    except Exception as exc:
-        logger.warning("Gemini API call failed (%s); falling back to heuristic generator.", exc)
-        return generate_fallback_scene_config(prompt)
+    """Delegates to the consolidated async AI generation service."""
+    from app.services.ai.generate import generate_3d_scene_config
+    return await generate_3d_scene_config(prompt)

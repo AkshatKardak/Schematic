@@ -43,11 +43,11 @@ export default function ViewerFeedbackModal({ shareSlug, stageId, onClose }: Pro
   }
 
   return (
-    <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-[#091B2E] border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 relative">
+    <div className="fixed inset-0 bg-blueprint-ink/70 flex items-center justify-center z-50 p-4">
+      <div className="bg-blueprint-ink border border-chalk-line/25 rounded-sm max-w-[480px] w-full p-6 space-y-4 relative">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
+          className="absolute top-4 right-4 text-chalk-line/60 hover:text-white p-1 rounded-sm hover:bg-chalk-line/10 transition"
         >
           <X className="w-4 h-4" />
         </button>

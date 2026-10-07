@@ -66,6 +66,41 @@ Every topology is calculated mathematically as a 3D spatial curve:
 
 ---
 
+## 🗺️ Status & Roadmap
+
+| Capability / Feature | Status | Implementation Details |
+|---|---|---|
+| **Authentication & RBAC** | ✅ Shipped | Fast JWT authentication, password hashing with bcrypt, IDOR protection across projects/scenes |
+| **Scene & Project CRUD** | ✅ Shipped | Async SQLAlchemy 2.0 with Postgres & SQLite support; MinIO / S3 signed asset uploads & MIME validation |
+| **Multi-Provider AI Pipeline** | ✅ Shipped | Deterministic fallback cascade (Gemini → Groq → Template); real parsers for OpenAPI, Docker Compose, SQL DDL, and Mermaid; prompt-injection delimiters & strict Pydantic validation |
+| **Semantic Canvas & Entity Graph** | ✅ Shipped | Rich graph AST (nodes, edges, provenance, requirements, risks, decisions, scenarios) bridged to backend `Scene.config_json` |
+| **Resilience & Accessibility Simulation** | ✅ Shipped | 12 deterministic technical & a11y conditions (network, offline, DB failure, third-party, keyboard, screen-reader, reduced-motion); structured timeline transcripts & recommendations |
+| **Architecture Health & Risk Radar** | ✅ Shipped | Deterministic evaluation of graph topology (circular dependency cycles, SPOF terminal services, unauthenticated DB ingress, unassigned owners, unmapped requirements) |
+| **Observability & Metrics** | ✅ Shipped | Prometheus instrumentation (`/metrics` endpoint: request duration, AI latency & fallback rate, active WebSockets) + OpenTelemetry tracing |
+| **Background Task Queue** | ✅ Shipped | Async `arq` job queue with Redis for decoupled AI scene generation |
+| **Dark Blueprint CAD Design System** | ✅ Shipped | 6 semantic tokens (`--blueprint-ink`, `--blueprint-paper`, `--chalk-line`, `--graphite-text`, `--brass-accent`, `--signal-cyan`), zero purple aesthetic, zero arbitrary blurs |
+| **Testing & CI Verification** | ✅ Shipped | 60 backend pytest suites (>72% coverage), 16 Vitest unit tests, Playwright smoke tests, GitHub Actions CI with Postgres 16 container & Alembic migrations |
+| **Real-Time Collaboration** | 🔄 In Progress | WebSocket server-side token identity derivation, channel broadcasting, and heartbeat connection pruning |
+| **Distributed Telemetry Backends** | 🔄 In Progress | OTLP exporter endpoints for Jaeger / Grafana Tempo |
+| **Bidirectional Git Branching** | 📋 Planned | Native GitHub / GitLab branch sync and visual architecture pull request diffing |
+| **Automated IaC Code Generation** | 📋 Planned | One-click export of 3D blueprint architectures to Terraform, OpenTofu, and Pulumi definitions |
+
+---
+
+## 🏛️ Architecture Overview
+
+### 1. Multi-Provider AI Pipeline Abstraction
+Schematic uses a resilient multi-tier pipeline to guarantee that architecture generation never returns a blank screen or fabricated hallucination:
+- **Deterministic Parsers**: For structured inputs (OpenAPI specs, Docker Compose YAML, SQL DDL schemas, Mermaid text), dedicated deterministic parsers construct the precise node and edge topology without invoking an LLM.
+- **LLM Enrichment & Synthesis**: For natural-language descriptions or semantic labeling, requests route to `GeminiProvider` using JSON schema mode, input sanitation wrappers, and exponential retry backoff.
+- **Automatic Fallback Routing**: When Gemini encounters rate-limiting (429) or timeouts, the request automatically falls back to `GroqProvider`, and ultimately to `TemplateProvider`. Every API response explicitly sets `used_fallback: bool` and `fallback_reason: str` so the user knows exactly how the output was generated.
+
+### 2. Canonical Domain Model & Backend Bridge
+- **Frontend Rich Entity Graph**: The frontend owns the semantic graph (`SystemModel`), containing nodes with explicit physical coordinates, directed edges, provenance metadata (origin, confidence, timestamps), architecture decision records (ADRs), functional/non-functional requirements, and chaos scenarios.
+- **Backend Persistence Bridge**: The backend persists this domain graph canonically inside `Scene.config_json` (under `system_model`), while maintaining relational database entities (`Project`, `Scene`, `Stage`, `SceneVersion`) for fast querying, version diffing, and access control. Lossless bidirectional adapters (`systemModelToSceneConfig` and `sceneToSystemModel`) synchronize state between the two layers.
+
+---
+
 ## 📂 Project Folder Structure
 
 ```
@@ -102,9 +137,10 @@ product/
 │   │   │   └── recommendation_engine.py # Actionable remediation planner
 │   │   ├── models/                # SQLAlchemy ORM database models
 │   │   ├── schemas/               # Pydantic validation schemas
-│   │   ├── services/              # Business logic & AI generation
-│   │   └── main.py                # FastAPI entrypoint & static mounts
-│   ├── tests/                     # 31 Pytest test suites (100% pass)
+│   │   ├── services/              # Business logic & AI multi-provider pipeline
+│   │   ├── tasks/                 # Arq async background task queue & worker
+│   │   └── main.py                # FastAPI entrypoint, Prometheus metrics & static mounts
+│   ├── tests/                     # 60 Pytest test suites (>= 70% coverage enforced)
 │   └── requirements.txt           # Python backend dependencies
 └── frontend/
     ├── src/
@@ -145,11 +181,13 @@ product/
 - **Icons**: Lucide React
 
 ### Backend
-- **Framework**: FastAPI (Python 3.14 / 3.11+) — fully asynchronous
-- **Database**: PostgreSQL (Neon Serverless DB) + Asyncpg + SQLAlchemy ORM
+- **Framework**: FastAPI (Python 3.12) — fully asynchronous
+- **Database**: PostgreSQL (Neon Serverless / Docker Compose) + Asyncpg + SQLAlchemy ORM
 - **Migrations**: Alembic
 - **Machine Learning**: Graph Intelligence Algorithms (PageRank, Articulation Points, Brandes' Betweenness, Tarjan's SCCs)
 - **Security**: OAuth2 Password Bearer JWT + IDOR verification
+- **Observability**: Prometheus metrics (`/metrics`) + OpenTelemetry tracing
+- **Queue**: Async `arq` worker queue backed by Redis
 
 ---
 
@@ -172,11 +210,12 @@ pip install -r requirements.txt
 alembic upgrade head
 
 # Start API server
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --port 8000
 ```
 
 - **API Root**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - **Interactive Swagger Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- **Prometheus Metrics**: [http://127.0.0.1:8000/metrics](http://127.0.0.1:8000/metrics)
 
 ### 2. Frontend Setup
 
@@ -195,13 +234,21 @@ npm run dev
 ### 3. Run Tests
 
 ```bash
-# Backend test suite (31 tests)
+# Backend test suite (60 tests, >= 70% coverage enforced)
 cd backend
-python -m pytest -v
+python -m pytest -v --cov=app --cov-fail-under=70
 
-# Frontend typecheck & production build
+# Frontend unit tests (16 Vitest test suites)
+cd frontend
+npm test
+
+# Frontend typecheck & production build (tsc -b + vite build)
 cd frontend
 npm run build
+
+# Playwright E2E smoke tests
+cd frontend
+npm run test:e2e
 ```
 
 ---

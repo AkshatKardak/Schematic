@@ -19,7 +19,18 @@ class StructuredLoggingMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         start_time = time.perf_counter()
         response = await call_next(request)
-        duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        duration_s = time.perf_counter() - start_time
+        duration_ms = round(duration_s * 1000, 2)
+
+        try:
+            from app.core.metrics import REQUEST_DURATION
+            REQUEST_DURATION.labels(
+                method=request.method,
+                path=request.url.path,
+                status=response.status_code,
+            ).observe(duration_s)
+        except Exception:
+            pass
 
         if response.status_code >= 400 or request.url.path.startswith("/api/v1/auth"):
             user_id = getattr(request.state, "user_id", None)
@@ -48,6 +59,20 @@ from app.core.limiter import limiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    env_name = getattr(settings, "ENVIRONMENT", "unknown") if settings else "unknown"
+    ai_provider = getattr(settings, "AI_PROVIDER", "none") if settings else "none"
+    db_host = "unknown"
+    if settings and getattr(settings, "DATABASE_URL", None):
+        try:
+            from urllib.parse import urlsplit
+            parsed = urlsplit(settings.DATABASE_URL)
+            db_host = parsed.hostname or "unknown"
+            if parsed.port:
+                db_host = f"{db_host}:{parsed.port}"
+        except Exception:
+            db_host = "masked"
+    logger.info("Schematic API lifespan starting — env: %s, db_host: %s, ai_provider: %s", env_name, db_host, ai_provider)
+
     # Ensure local upload directory exists
     try:
         from app.services.asset_service import ensure_bucket_and_cors_exist
@@ -80,6 +105,10 @@ if settings is not None:
     if cors_origins:
         allowed_origins = cors_origins
 
+if getattr(settings, "ENVIRONMENT", "development") == "production":
+    if "*" in allowed_origins or any(o.strip() == "*" for o in allowed_origins):
+        raise RuntimeError("CRITICAL: Production startup aborted. Wildcard '*' CORS origin is not permitted in production.")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
@@ -92,6 +121,14 @@ app.add_middleware(
 @app.get("/health", tags=["health"])
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/metrics", tags=["observability"])
+async def metrics():
+    from fastapi import Response
+    from app.core.metrics import get_metrics_payload
+    content, content_type = get_metrics_payload()
+    return Response(content=content, media_type=content_type)
 
 
 # Mount unified API routers

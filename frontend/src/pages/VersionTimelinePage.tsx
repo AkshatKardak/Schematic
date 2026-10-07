@@ -49,7 +49,7 @@ export default function VersionTimelinePage() {
     <ProjectWorkspaceLayout activeTab="versions">
       <div className="p-6 max-w-7xl mx-auto w-full space-y-6">
         {/* Header Title Banner */}
-        <div className="flex items-center justify-between bg-gradient-to-r from-amber-900/20 via-slate-900/40 to-cyan-900/20 p-5 rounded-2xl border border-amber-500/20 shadow-xl">
+        <div className="flex items-center justify-between bg-blueprint-ink p-5 rounded-sm border border-chalk-line/20">
           <div className="space-y-1">
             <div className="flex items-center space-x-2">
               <History className="w-5 h-5 text-amber-400" />

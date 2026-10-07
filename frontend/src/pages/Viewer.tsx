@@ -148,7 +148,7 @@ export default function Viewer() {
       {/* Top Presence & Quick Actions Bar */}
       <div className="fixed left-6 top-6 z-50 flex items-center gap-3">
         {collaboratorCount > 1 && (
-          <div className="flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-signal-cyan shadow-lg backdrop-blur-md">
+          <div className="flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-signal-cyan shadow-lg">
             <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
             <span>{collaboratorCount} Architects Live</span>
           </div>
@@ -178,7 +178,7 @@ export default function Viewer() {
         <button
           type="button"
           onClick={() => setShowXRMode(true)}
-          className="motion-pressable rounded border border-brass/40 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-semibold transition-colors shadow-lg backdrop-blur-md"
+          className="motion-pressable rounded border border-brass/40 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-semibold transition-colors shadow-lg"
         >
           AR / VR 🥽
         </button>
@@ -186,7 +186,7 @@ export default function Viewer() {
         <button
           type="button"
           onClick={() => setShowExportModal(true)}
-          className="motion-pressable rounded border border-chalk-line/30 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-chalk-line hover:text-white transition-colors shadow-lg backdrop-blur-md"
+          className="motion-pressable rounded border border-chalk-line/30 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-chalk-line hover:text-white transition-colors shadow-lg"
         >
           Export Deck ⤓
         </button>

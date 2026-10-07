@@ -67,7 +67,7 @@ export default function Login() {
       <AuthLeftPanel type="login" />
 
       {/* Right Login Form Column */}
-      <div className="w-full lg:w-1/2 h-full flex items-center justify-center p-6 sm:p-12 relative bg-blueprint-ink/90 backdrop-blur-md overflow-y-auto">
+      <div className="w-full lg:w-1/2 h-full flex items-center justify-center p-6 sm:p-12 relative bg-blueprint-ink/90 overflow-y-auto">
         {/* Subtle background glow */}
         <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-brass/5 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-signal-cyan/5 blur-3xl" />
@@ -111,31 +111,33 @@ export default function Login() {
 
             <form onSubmit={handleSubmit} className="space-y-6">
               <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-2 font-semibold">
+                <label htmlFor="login-email" className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-2 font-semibold">
                   Email Address
                 </label>
                 <input
+                  id="login-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="architect@domain.com"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
+                  className="w-full rounded-sm border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="font-mono text-xs uppercase tracking-widest text-chalk-line/70 font-semibold">
+                  <label htmlFor="login-password" className="font-mono text-xs uppercase tracking-widest text-chalk-line/70 font-semibold">
                     Password
                   </label>
                 </div>
                 <input
+                  id="login-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
+                  className="w-full rounded-sm border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                   minLength={6}
                 />

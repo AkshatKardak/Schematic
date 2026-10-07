@@ -1,16 +1,21 @@
 /**
  * FlowPacket — a small brass-coloured faceted solid that travels
  * along a CatmullRom path defined by an array of Vector3 waypoints.
+ * Adheres to literal motion specs: constant speed, clampFrameDelta,
+ * frame-rate independent looping, idle rotation at 0.06 rad/s.
  */
 
 import { useRef, useMemo } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import useReducedMotion from '../hooks/useReducedMotion'
+import { clampFrameDelta } from '../lib/motion'
 
 export interface FlowPacketProps {
   path: THREE.Vector3[]
-  progress: number // 0 = start, 1 = end
+  progress?: number // 0 = start, 1 = end
+  speed?: number // constant speed for looping
+  loop?: boolean
   visible?: boolean
   pulse?: boolean
   scale?: number
@@ -22,15 +27,18 @@ const AMBER_GLOW = new THREE.Color('#E8A855')
 const VEC_POS = new THREE.Vector3()
 const VEC_AHEAD = new THREE.Vector3()
 
-export default function FlowPacket({
+export function FlowPacket({
   path,
   progress,
+  speed = 0.25,
+  loop = false,
   visible = true,
   pulse = false,
   scale = 1,
 }: FlowPacketProps) {
   const meshRef = useRef<THREE.Mesh>(null!)
   const lightRef = useRef<THREE.PointLight>(null!)
+  const loopProgressRef = useRef(0)
   const reducedMotion = useReducedMotion()
 
   // Build a CatmullRom spline from the waypoints
@@ -39,11 +47,18 @@ export default function FlowPacket({
     return new THREE.CatmullRomCurve3(path, false, 'catmullrom', 0.5)
   }, [path])
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, rawDelta) => {
     if (!curve || !meshRef.current) return
+    const delta = clampFrameDelta(rawDelta)
 
-    // Position along the curve
-    const t = Math.max(0, Math.min(1, progress))
+    if (loop && !reducedMotion) {
+      // Traveling at constant speed, looping with clamped delta (frame-rate independent)
+      loopProgressRef.current = (loopProgressRef.current + delta * speed) % 1
+    }
+
+    const effectiveProgress = loop ? loopProgressRef.current : (progress ?? 0)
+    const t = Math.max(0, Math.min(1, effectiveProgress))
+
     curve.getPointAt(t, VEC_POS)
     meshRef.current.position.copy(VEC_POS)
 
@@ -54,8 +69,8 @@ export default function FlowPacket({
     }
 
     if (!reducedMotion) {
-      // Gentle spin around travel axis
-      meshRef.current.rotation.z += 0.018
+      // Gentle spin around travel axis (0.06 rad/s)
+      meshRef.current.rotation.z += delta * 0.06
 
       // Pulse glow
       if (pulse && lightRef.current) {
@@ -94,3 +109,5 @@ export default function FlowPacket({
     </group>
   )
 }
+
+export default FlowPacket

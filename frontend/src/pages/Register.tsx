@@ -73,7 +73,7 @@ export default function Register() {
       <AuthLeftPanel type="register" />
 
       {/* Right Registration Form Column */}
-      <div className="w-full lg:w-1/2 h-full flex items-center justify-center p-6 sm:p-12 relative bg-blueprint-ink/90 backdrop-blur-md overflow-y-auto">
+      <div className="w-full lg:w-1/2 h-full flex items-center justify-center p-6 sm:p-12 relative bg-blueprint-ink/90 overflow-y-auto">
         {/* Subtle background glow */}
         <div className="pointer-events-none absolute -top-32 -right-32 w-96 h-96 rounded-full bg-signal-cyan/5 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-brass/5 blur-3xl" />
@@ -107,58 +107,62 @@ export default function Register() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
+                <label htmlFor="reg-name" className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
                   Architect Name
                 </label>
                 <input
+                  id="reg-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ada Lovelace"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
+                  className="w-full rounded-sm border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
+                <label htmlFor="reg-email" className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
                   Email Address
                 </label>
                 <input
+                  id="reg-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="ada@domain.com"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
+                  className="w-full rounded-sm border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>
 
               <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
+                <label htmlFor="reg-password" className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
                   Password
                 </label>
                 <input
+                  id="reg-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
+                  className="w-full rounded-sm border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                   minLength={6}
                 />
               </div>
 
               <div>
-                <label className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
+                <label htmlFor="reg-confirm-password" className="block font-mono text-xs uppercase tracking-widest text-chalk-line/70 mb-1.5 font-semibold">
                   Confirm Password
                 </label>
                 <input
+                  id="reg-confirm-password"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
+                  className="w-full rounded-sm border border-chalk-line/20 bg-blueprint-ink/60 px-4 py-2 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:ring-1 focus:ring-brass/30 focus:outline-none transition-[color,background-color,border-color,opacity,transform]"
                   required
                 />
               </div>

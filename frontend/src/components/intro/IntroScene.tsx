@@ -342,10 +342,7 @@ function StaticStageFallback({ activeStep }: { activeStep: number }) {
     <div className="h-full w-full flex items-center justify-center p-6 bg-blueprint-ink" aria-hidden="true">
       <svg viewBox="0 0 600 320" className="w-full max-w-2xl h-auto">
         <defs>
-          <radialGradient id="node-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#4CB8C4" stopOpacity="0.8" />
-            <stop offset="100%" stopColor="#060E18" stopOpacity="0" />
-          </radialGradient>
+          
         </defs>
 
         {/* Connections */}
@@ -426,7 +423,7 @@ export default memo(function IntroScene({ activeStep }: IntroSceneProps) {
     <div className="h-full w-full relative" aria-hidden="true">
       <Canvas
         camera={{ position: [0, 4, 18], fov: 50, near: 0.1, far: 400 }}
-        dpr={[1, Math.min(getPreferredDevicePixelRatio(), 1.5)]}
+        dpr={[1, 1.5]}
         resize={{ scroll: false, debounce: { resize: 120, scroll: 40 } }}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
       >

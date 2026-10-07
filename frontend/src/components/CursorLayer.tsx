@@ -49,7 +49,7 @@ export const CursorLayer: React.FC<CursorLayerProps> = React.memo(({ collaborato
             {/* Avatar / Name Tag */}
             <div
               style={{ backgroundColor: `${c.color}22`, borderColor: `${c.color}66` }}
-              className="rounded border px-2 py-0.5 font-mono text-[9px] font-semibold text-chalk-line shadow-md backdrop-blur-sm"
+              className="rounded border px-2 py-0.5 font-mono text-[9px] font-semibold text-chalk-line shadow-md"
             >
               {c.name}
             </div>

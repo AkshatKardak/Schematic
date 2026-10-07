@@ -56,7 +56,7 @@ export default function ProductSection() {
   ]
 
   return (
-    <section id="product" className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/10 backdrop-blur-lg text-blueprint-paper">
+    <section id="product" className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/10 text-blueprint-paper">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-16">

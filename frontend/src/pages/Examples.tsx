@@ -90,7 +90,7 @@ export default function Examples() {
   return (
     <main className="min-h-screen bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink">
       {/* Top Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-4 border-b border-chalk-line/10 bg-blueprint-ink/90 backdrop-blur-md">
+      <nav className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-8 py-4 border-b border-chalk-line/10 bg-blueprint-ink/90">
         <Link to="/" className="font-heading font-bold text-brass text-xl tracking-widest uppercase">
           SCHEMATIC
         </Link>
@@ -227,7 +227,7 @@ export default function Examples() {
         </div>
 
         {/* CTA Section */}
-        <div className="mt-20 rounded border border-chalk-line/20 p-10 flex flex-col md:flex-row items-center justify-between gap-8 bg-blueprint-ink/40 backdrop-blur-md">
+        <div className="mt-20 rounded border border-chalk-line/20 p-10 flex flex-col md:flex-row items-center justify-between gap-8 bg-blueprint-ink/40">
           <div>
             <p className="font-mono text-xs uppercase tracking-widest text-brass mb-2">// START STORYTELLING</p>
             <h2 className="font-heading text-2xl font-bold uppercase tracking-tight text-chalk-line">

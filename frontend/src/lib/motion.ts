@@ -14,6 +14,17 @@ export const ANIMATION_EASING = {
   linear: 'linear',
 } as const
 
+export const GSAP_MOTION = {
+  ease: 'power2.out',
+  easeExpo: 'expo.out',
+  easeSplineSegment: 'power2.inOut',
+  scrub: 1.5,
+  idleRotationSpeed: 0.06, // rad/s (spec: 0.04-0.08 rad/s)
+  minDurationMs: 400,
+  maxDurationMs: 1200,
+  dprCap: 1.5,
+} as const
+
 export const MOTION_DURATION = {
   instant: 0,
   fast: 140,

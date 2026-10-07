@@ -1,9 +1,24 @@
 /**
  * Application domain type definitions.
+ * ─────────────────────────────────────────────────────────────────────────────
+ * CANONICAL SCHEMA ARCHITECTURE & DOMAIN OWNERSHIP:
+ *
+ * 1. BACKEND OWNED (Persistence & Wire Contracts):
+ *    - Source of Truth: FastAPI Pydantic v2 schemas in `backend/app/schemas/`
+ *      (user.py, auth.py, project.py, scene.py, stage.py, asset.py,
+ *       ai_generation.py, simulation.py, analytics.py).
+ *    - Wire models in this file mirror the backend Pydantic definitions.
+ *
+ * 2. FRONTEND OWNED (Semantic System Graph, AST & 3D Projections):
+ *    - Source of Truth: `frontend/src/lib/systemModel.ts` (SystemModel,
+ *      SystemNode, SystemEdge, Requirement, SystemRisk, HealthReport).
+ *    - Stored and persisted canonically within `Scene.config_json` (SceneConfig.system_model),
+ *      providing a lossless bridge between rich semantic graph modeling and backend storage.
+ * ─────────────────────────────────────────────────────────────────────────────
  *
  * PK / FK Type conventions:
- * - User.id: number
- * - Project.id: number
+ * - User.id: number | string
+ * - Project.id: number | string
  * - Scene.id: string (UUID)
  * - Stage.id: string (UUID)
  * - Asset.id: string (UUID)
@@ -60,17 +75,18 @@ export interface AuthResponse {
 
 // ── Projects ──────────────────────────────────────────────────
 export interface Project {
-  id: number
-  owner_id: number
+  id: number | string
+  owner_id: number | string
   name: string
   description: string | null
   visibility?: 'private' | 'public' | 'link_shared'
-  created_at: string
-  updated_at: string
+  share_slug?: string | null
+  created_at?: string
+  updated_at?: string
 }
 
 export type ProjectCreate = Pick<Project, 'name'> & Partial<Pick<Project, 'description'>>
-export type ProjectUpdate = Partial<ProjectCreate>
+export type ProjectUpdate = Partial<ProjectCreate> & { visibility?: string }
 
 // ── Scenes ────────────────────────────────────────────────────
 export interface NodeConfig {
@@ -99,26 +115,29 @@ export interface SceneConfig {
   stages: StageConfig[]
   version?: number
   globals?: Record<string, unknown>
+  theme?: Record<string, unknown>
+  system_model?: unknown
 }
 
 export interface Scene {
   id: string
-  project_id: number
-  version_number: number
+  project_id: number | string
+  version_number?: number
   title?: string | null
   status: 'draft' | 'published' | 'archived'
   template_type: TemplateType
   config_json: SceneConfig
   share_slug: string | null
+  og_image_url?: string | null
   created_at: string
   updated_at: string
   stages?: Stage[]
 }
 
 export interface SceneCreate {
-  template_type: TemplateType
-  config_json: SceneConfig
-  title?: string
+  template_type?: TemplateType
+  config_json?: SceneConfig | Record<string, unknown>
+  title?: string | null
 }
 
 export type SceneUpdate = Partial<SceneCreate> & {
@@ -132,16 +151,26 @@ export interface Stage {
   order_index: number
   title: string
   description: string | null
-  camera_position: [number, number, number] | null
-  node_count: number
-  config_json: Record<string, unknown>
-  created_at: string
-  updated_at: string
+  color?: string
+  icon_asset_id?: string | null
+  media_asset_id?: string | null
+  narration_asset_id?: string | null
+  presenter_notes?: string | null
+  camera_position?: [number, number, number] | null
+  node_count?: number
+  config_json?: Record<string, unknown>
+  created_at?: string
+  updated_at?: string
 }
 
 export interface StageCreate {
   title: string
   description?: string
+  color?: string
+  icon_asset_id?: string | null
+  media_asset_id?: string | null
+  narration_asset_id?: string | null
+  presenter_notes?: string | null
   order_index?: number
   camera_position?: [number, number, number]
   config_json?: Record<string, unknown>
@@ -228,6 +257,9 @@ export interface AiIntermediateRepresentation {
   assumptions: string[]
   warnings: string[]
   confidence_score: number
+  used_fallback?: boolean
+  fallback_reason?: string | null
+  provider_used?: string
 }
 
 export interface AiGenerationOptions {
@@ -250,23 +282,28 @@ export interface AiGenerationJob {
   project_id: string | number
   user_id: string | number
   status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
-  input_type: AiInputType
-  input_payload: Record<string, any>
-  options_json: Record<string, any>
+  input_type: AiInputType | string
+  input_payload: Record<string, unknown>
+  options_json: Record<string, unknown>
   result_json: AiIntermediateRepresentation | null
   confidence_score: number
   assumptions_json: string[]
   warnings_json: string[]
   error_message?: string
+  used_fallback?: boolean
+  fallback_reason?: string | null
+  provider_used?: string | null
   source_references?: AiSourceReference[]
-  generated_schema?: Record<string, any>
+  generated_schema?: Record<string, unknown>
   created_at: string
   updated_at: string
 }
 
 export interface AiGenerationApplyRequest {
   mode?: 'create_new_scene' | 'replace_scene' | 'append_stages'
+  target_scene_id?: string | null
   scene_id?: string | null
+  selected_scene_indices?: number[]
 }
 
 // ── Time-Travel & Versioning ──────────────────────────────────
@@ -278,7 +315,7 @@ export interface SceneVersion {
   change_summary?: string | null
   is_published: boolean
   created_by_user_id: number
-  config_snapshot: Record<string, any>
+  config_snapshot: Record<string, unknown>
   created_at: string
 }
 
@@ -312,8 +349,9 @@ export interface SimulationStepConfig {
   method?: string
   path?: string
   headers?: Record<string, string>
-  input_payload?: Record<string, any>
-  mock_response?: Record<string, any>
+  input_payload?: Record<string, unknown>
+  mock_response?: Record<string, unknown>
+  illustrative_response?: Record<string, unknown>
   expected_status?: number
   duration_ms: number
   success_rate?: number
@@ -347,8 +385,8 @@ export interface SimulationEvent {
   action: string
   status: 'success' | 'failed' | 'retried'
   duration_ms: number
-  request_payload: Record<string, any>
-  response_payload: Record<string, any>
+  request_payload: Record<string, unknown>
+  response_payload: Record<string, unknown>
   error_message?: string
   timestamp: string
 }
@@ -358,12 +396,13 @@ export interface SimulationRun {
   simulation_definition_id: string
   scene_id: string
   user_id: string | number
+  mode?: 'declared' | 'replay' | string
   status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
   started_at: string
   completed_at?: string
   total_duration_ms: number
   success: boolean
-  summary: Record<string, any>
+  summary: Record<string, unknown>
   events?: SimulationEvent[]
 }
 
@@ -393,8 +432,8 @@ export interface ViewerFeedback {
   scene_id: string
   stage_id?: string | null
   session_id: string
-  rating: number
-  category: 'useful' | 'confusing' | 'too_slow' | 'missing_info' | 'too_technical'
+  rating: string | number
+  category?: 'useful' | 'confusing' | 'too_slow' | 'missing_info' | 'too_technical'
   comment?: string
   created_at: string
 }
@@ -402,8 +441,8 @@ export interface ViewerFeedback {
 export interface ViewerFeedbackCreate {
   stage_id?: string | null
   session_id?: string
-  rating: number
-  category: 'useful' | 'confusing' | 'too_slow' | 'missing_info' | 'too_technical'
+  rating: string | number
+  category?: 'useful' | 'confusing' | 'too_slow' | 'missing_info' | 'too_technical'
   comment?: string
 }
 

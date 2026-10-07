@@ -43,3 +43,10 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+
+# Testing & Coverage
+.coverage
+.coverage.*
+.pytest_cache/
+htmlcov/
+phases_*.txt

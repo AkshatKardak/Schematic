@@ -151,6 +151,7 @@ export default function XRScene({ sceneConfig, onClose }: XRSceneProps) {
       <div className="relative flex-1">
         <Canvas
           camera={{ fov: 60, position: [0, 2, 8] }}
+          dpr={[1, 1.5]}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         >
           <ambientLight intensity={0.8} />
@@ -159,7 +160,7 @@ export default function XRScene({ sceneConfig, onClose }: XRSceneProps) {
         </Canvas>
 
         {xrSupported === false && (
-          <div className="absolute bottom-6 left-6 max-w-md rounded border border-brass/30 bg-blueprint-ink/90 p-4 shadow-xl backdrop-blur-md">
+          <div className="absolute bottom-6 left-6 max-w-md rounded-sm border border-brass/30 bg-blueprint-ink p-4">
             <p className="font-mono text-xs font-bold text-brass uppercase tracking-widest">
               WebXR Not Detected
             </p>

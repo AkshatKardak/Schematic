@@ -22,7 +22,7 @@ interface IntroNarrativeProps {
  * ───────────────────────────────────────────────────────────── */
 function Step0InputCard() {
   return (
-    <div className="w-full max-w-lg rounded-lg border border-brass/40 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-2xl text-left font-mono">
+    <div className="w-full max-w-lg rounded-sm border border-brass/40 bg-blueprint-ink p-4 sm:p-5 text-left font-mono">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-3">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-brass animate-pulse" />
@@ -33,7 +33,7 @@ function Step0InputCard() {
         <span className="text-[9px] text-chalk-line/50 uppercase">SOURCE: PRODUCT SPEC</span>
       </div>
 
-      <div className="rounded border border-chalk-line/15 bg-blueprint-ink/60 p-3 text-xs text-chalk-line leading-relaxed">
+      <div className="rounded-sm border border-chalk-line/15 bg-blueprint-ink/60 p-3 text-xs text-chalk-line leading-relaxed">
         <p className="text-brass/90 font-semibold mb-1">“Requirement Spec:”</p>
         <p className="text-chalk-line/80 font-sans text-xs">
           Build a connected retail stock tracking platform with barcode checkouts, atomic inventory ledger updates, autonomous low-stock threshold alerts, and automated supplier replenishment without single points of failure.
@@ -53,7 +53,7 @@ function Step0InputCard() {
  * ───────────────────────────────────────────────────────────── */
 function Step1ParseCard() {
   return (
-    <div className="w-full max-w-lg rounded-lg border border-signal-cyan/40 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-2xl text-left font-mono">
+    <div className="w-full max-w-lg rounded-sm border border-signal-cyan/40 bg-blueprint-ink p-4 sm:p-5 text-left font-mono">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-3">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-signal-cyan animate-pulse" />
@@ -93,7 +93,7 @@ function Step1ParseCard() {
  * ───────────────────────────────────────────────────────────── */
 function Step2MapCard() {
   return (
-    <div className="w-full max-w-lg rounded-lg border border-chalk-line/25 bg-blueprint-ink/90 p-4 sm:p-5 backdrop-blur-xl shadow-2xl text-left font-mono">
+    <div className="w-full max-w-lg rounded-sm border border-chalk-line/25 bg-blueprint-ink p-4 sm:p-5 text-left font-mono">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-3">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-olive-success" />
@@ -125,7 +125,7 @@ function Step2MapCard() {
  * ───────────────────────────────────────────────────────────── */
 function Step3SimulateCard() {
   return (
-    <div className="w-full max-w-lg rounded-lg border border-oxide-red/60 bg-blueprint-ink/95 p-4 sm:p-5 backdrop-blur-xl shadow-2xl text-left font-mono animate-fade-in">
+    <div className="w-full max-w-lg rounded-sm border border-oxide-red/60 bg-blueprint-ink p-4 sm:p-5 text-left font-mono animate-fade-in">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-3">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-oxide-red animate-ping" />
@@ -142,7 +142,7 @@ function Step3SimulateCard() {
         <strong className="text-oxide-red font-mono font-bold uppercase">[Incident]</strong> Notification Service latency exceeded 5000ms. Direct synchronous calls blocked the checkout pipeline.
       </p>
 
-      <div className="rounded border border-oxide-red/30 bg-oxide-red/10 p-2.5 text-[11px] text-chalk-line/80">
+      <div className="rounded-sm border border-oxide-red/30 bg-oxide-red/10 p-2.5 text-[11px] text-chalk-line/80">
         <span className="text-brass font-bold block mb-0.5">Affected Critical Path:</span>
         Stock Service → Alert Sentry (Direct Push Failure)
       </div>
@@ -155,7 +155,7 @@ function Step3SimulateCard() {
  * ───────────────────────────────────────────────────────────── */
 function Step4HealCard() {
   return (
-    <div className="w-full max-w-lg rounded-lg border border-olive-success/50 bg-blueprint-ink/95 p-4 sm:p-5 backdrop-blur-xl shadow-2xl text-left font-mono animate-fade-in">
+    <div className="w-full max-w-lg rounded-sm border border-olive-success/50 bg-blueprint-ink p-4 sm:p-5 text-left font-mono animate-fade-in">
       <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2 mb-3">
         <div className="flex items-center gap-2">
           <span className="h-2 w-2 rounded-full bg-olive-success" />
@@ -172,7 +172,7 @@ function Step4HealCard() {
         <p>
           <strong className="text-brass font-mono">Schematic Recommendation:</strong> Decouple alert notification into an asynchronous Dead-Letter Queue with 5-day retention.
         </p>
-        <div className="rounded border border-olive-success/30 bg-olive-success/10 p-2 font-mono text-[11px] text-olive-success flex items-center gap-2">
+        <div className="rounded-sm border border-olive-success/30 bg-olive-success/10 p-2 font-mono text-[11px] text-olive-success flex items-center gap-2">
           <span>✓</span>
           <span>Async Dead-Letter Queue inserted into topology. Checkout pipeline decoupled.</span>
         </div>
@@ -194,7 +194,7 @@ function Step5ExploreCard() {
   ]
 
   return (
-    <div className="w-full max-w-lg rounded-lg border border-brass/50 bg-blueprint-ink/95 p-4 sm:p-5 backdrop-blur-xl shadow-2xl text-left font-mono animate-fade-in">
+    <div className="w-full max-w-lg rounded-sm border border-brass/50 bg-blueprint-ink p-4 sm:p-5 text-left font-mono animate-fade-in">
       <div className="flex items-center justify-between mb-3 border-b border-chalk-line/10 pb-2">
         <span className="text-[10px] uppercase tracking-widest text-brass font-bold">
           SWITCH PERSPECTIVE PROJECTION
@@ -210,9 +210,9 @@ function Step5ExploreCard() {
             key={v.id}
             type="button"
             onClick={() => setActiveView(v.id)}
-            className={`rounded px-3 py-2 text-xs uppercase tracking-wider transition-all text-left flex items-center justify-between ${
+            className={`rounded-sm px-3 py-2 text-xs uppercase tracking-wider transition-all text-left flex items-center justify-between ${
               activeView === v.id
-                ? 'bg-brass text-blueprint-ink font-bold shadow'
+                ? 'bg-brass text-blueprint-ink font-bold'
                 : 'border border-chalk-line/15 bg-blueprint-ink/60 text-chalk-line/70 hover:text-chalk-line hover:border-chalk-line/40'
             }`}
           >
@@ -225,7 +225,7 @@ function Step5ExploreCard() {
       <div className="flex items-center gap-2 pt-1 border-t border-chalk-line/10">
         <Link
           to="/register"
-          className="flex-1 rounded bg-brass py-2.5 text-center font-mono text-xs font-bold uppercase tracking-wider text-blueprint-ink hover:bg-polished-brass transition-colors shadow"
+          className="flex-1 rounded-sm bg-brass py-2.5 text-center font-mono text-xs font-bold uppercase tracking-wider text-blueprint-ink hover:bg-polished-brass transition-colors"
         >
           Open Schematic Studio →
         </Link>
@@ -250,7 +250,7 @@ export default memo(function IntroNarrative({ activeStep, onNext, onPrev }: Intr
       </p>
 
       {/* Eyebrow & Status Badge */}
-      <div className="inline-flex items-center gap-2 rounded border border-brass/30 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass backdrop-blur-md">
+      <div className="inline-flex items-center gap-2 rounded-sm border border-brass/30 bg-blueprint-ink px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass">
         <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
         <span>{chapter.eyebrow}</span>
         <span className="text-chalk-line/30">·</span>

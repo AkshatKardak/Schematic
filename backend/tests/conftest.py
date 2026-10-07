@@ -10,9 +10,17 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sess
 from app.main import app
 from app.core.deps import get_db
 from app.db.base import Base
+import os
 from app.core.limiter import limiter
 
-TEST_DB_URL = "sqlite+aiosqlite:///:memory:"
+# Read Postgres test database if configured (e.g., in CI or testcontainers), fallback to in-memory SQLite
+_db_env = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL") or "sqlite+aiosqlite:///:memory:"
+if _db_env.startswith("postgres://"):
+    _db_env = _db_env.replace("postgres://", "postgresql+asyncpg://", 1)
+elif _db_env.startswith("postgresql://") and not _db_env.startswith("postgresql+asyncpg://"):
+    _db_env = _db_env.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+TEST_DB_URL = _db_env
 
 engine = create_async_engine(TEST_DB_URL, echo=False)
 TestSession = async_sessionmaker(engine, expire_on_commit=False)

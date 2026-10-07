@@ -13,4 +13,11 @@ slowapi
 email-validator
 pyyaml
 boto3
-
+httpx
+sqlglot
+redis
+prometheus-client
+opentelemetry-api
+opentelemetry-sdk
+arq
+pytest-cov

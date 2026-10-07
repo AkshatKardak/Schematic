@@ -1,9 +1,21 @@
 /**
  * systemModel.ts — Canonical System Graph Architecture & Domain Types
  * ─────────────────────────────────────────────────────────────────────
- * The single source of truth for all semantic entities, relationships,
- * requirements, risks, decisions, source references, and graph projections.
+ * FRONTEND-OWNED DOMAIN MODEL:
+ * The frontend owns this rich semantic entity graph (nodes, edges, provenance,
+ * requirements, risks, decisions, scenarios, and health reports) for
+ * interactive graph editing, risk analysis, and 3D visual projection.
+ *
+ * BACKEND BRIDGE & PERSISTENCE:
+ * The backend (`backend/app/schemas/scene.py`) stores this graph canonically
+ * inside `Scene.config_json` (specifically under `config_json.system_model`).
+ *
+ * Bidirectional adapters (`systemModelToSceneConfig` and `sceneToSystemModel`)
+ * provide lossless translation between the rich graph AST and the backend wire entities.
+ * ─────────────────────────────────────────────────────────────────────
  */
+
+import type { SceneConfig, TemplateType, Scene, Stage } from './types'
 
 export type SystemNodeType =
   | 'requirement'
@@ -208,6 +220,11 @@ export interface DriftFinding {
 export interface DriftReport {
   driftScore: number
   findings: DriftFinding[]
+  summary: {
+    unrepresentedCount: number
+    missingCount: number
+    totalFindings: number
+  }
   lastComparedAt: string
   intendedVersion: number
   observedSource: string
@@ -546,10 +563,11 @@ export const DEFAULT_RETAIL_SYSTEM_MODEL: SystemModel = {
       id: 'scen-low-stock',
       name: 'Low Stock Alert & Auto-Replenish Flow',
       description: 'Item purchased at POS -> Stock decremented -> Threshold breached -> Async retry queue dispatched -> Supplier PO generated.',
-      criticalPathNodeIds: ['node-stock-svc', 'node-alert-sentry', 'node-retry-queue', 'node-supplier-hub'],
+      criticalPathNodeIds: ['node-stock-svc', 'node-inventory-db', 'node-alert-sentry', 'node-retry-queue', 'node-supplier-hub'],
       steps: [
         { id: 's1', nodeId: 'node-dashboard', action: 'Scan Barcode', label: 'Item Sold at POS #04', isCritical: true },
         { id: 's2', nodeId: 'node-stock-svc', action: 'Decrement SKU', label: 'Stock count drops: 16 → 14', isCritical: true },
+        { id: 's2b', nodeId: 'node-inventory-db', action: 'Commit Stock Write', label: 'Commit decrement to Inventory State DB', isCritical: true },
         { id: 's3', nodeId: 'node-alert-sentry', action: 'Threshold Check', label: 'Threshold ≤ 15 breached', isCritical: true },
         { id: 's4', nodeId: 'node-retry-queue', action: 'Enqueue Alert', label: 'Persisted to Dead-Letter Queue', isCritical: true },
         { id: 's5', nodeId: 'node-supplier-hub', action: 'Trigger PO', label: 'Purchase order EDI dispatched', isCritical: false },
@@ -663,4 +681,160 @@ export function getDownstreamDependents(nodeId: string, edges: SystemEdge[]): Se
   }
 
   return downstream
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * Canonical Model Adapters (SystemModel <-> Scene / Stage)
+ * ───────────────────────────────────────────────────────────── */
+
+/**
+ * Convert a SystemModel to a backend-compatible SceneConfig structure.
+ */
+export function systemModelToSceneConfig(
+  model: SystemModel,
+  template: TemplateType = 'linear_pipeline'
+): SceneConfig {
+  const stageConfigs =
+    model.scenarios[0]?.steps.map((step) => {
+      const node = model.nodes.find((n) => n.id === step.nodeId)
+      return {
+        title: step.label,
+        description: step.description || node?.description || '',
+        nodes: node
+          ? [
+              {
+                id: node.id,
+                label: node.label,
+                type: node.type,
+                position: node.position,
+              },
+            ]
+          : [],
+        connections: [],
+      }
+    }) ||
+    model.nodes.map((n) => ({
+      title: n.label,
+      description: n.description || '',
+      nodes: [
+        {
+          id: n.id,
+          label: n.label,
+          type: n.type,
+          position: n.position,
+        },
+      ],
+      connections: [],
+    }))
+
+  return {
+    template,
+    version: model.version,
+    stages: stageConfigs,
+    globals: {
+      modelId: model.id,
+      name: model.name,
+      description: model.description,
+    },
+    system_model: model,
+  }
+}
+
+/**
+ * Reconstruct or project a SystemModel from a backend Scene and its Stages.
+ */
+export function sceneToSystemModel(scene: Scene): SystemModel {
+  // If scene config contains embedded system_model, return it directly
+  const cfg = scene.config_json as (SceneConfig & { system_model?: SystemModel }) | undefined
+  if (cfg?.system_model && typeof cfg.system_model === 'object' && 'nodes' in (cfg.system_model as object)) {
+    return cfg.system_model as SystemModel
+  }
+
+  // Otherwise, construct a valid SystemModel projection from stages
+  const stages = scene.stages || []
+  const nodes: SystemNode[] = []
+  const edges: SystemEdge[] = []
+  const now = new Date().toISOString()
+
+  stages.forEach((stg: Stage, idx: number) => {
+    const nodeId = `node-stage-${stg.id || idx}`
+    nodes.push({
+      id: nodeId,
+      type: 'service',
+      label: stg.title,
+      description: stg.description || undefined,
+      criticality: 'medium',
+      position: [idx * 3 - ((stages.length - 1) * 3) / 2, 0, 0],
+      provenance: {
+        origin: 'imported',
+        confidence: 1.0,
+        createdAt: stg.created_at || now,
+        updatedAt: stg.updated_at || now,
+      },
+    })
+
+    if (idx > 0) {
+      const prevNodeId = `node-stage-${stages[idx - 1].id || idx - 1}`
+      edges.push({
+        id: `edge-${prevNodeId}-${nodeId}`,
+        source: prevNodeId,
+        target: nodeId,
+        type: 'calls',
+        label: 'Sequential Transition',
+        synchronous: true,
+        criticality: 'medium',
+        provenance: {
+          origin: 'imported',
+          confidence: 1.0,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+    }
+  })
+
+  return {
+    id: `model-${scene.id}`,
+    name: scene.title || 'Scene Architecture',
+    description: `System Model projection for Scene ${scene.id}`,
+    version: scene.version_number || 1,
+    nodes,
+    edges,
+    requirements: [],
+    risks: [],
+    decisions: [],
+    scenarios: [
+      {
+        id: `scen-${scene.id}`,
+        name: scene.title || 'Stage Progression',
+        description: 'Sequential walkthrough of stages',
+        criticalPathNodeIds: nodes.map((n) => n.id),
+        steps: stages.map((stg, i) => ({
+          id: `step-${stg.id || i}`,
+          nodeId: `node-stage-${stg.id || i}`,
+          action: stg.title,
+          label: stg.title,
+          description: stg.description || '',
+          isCritical: true,
+        })),
+      },
+    ],
+    documents: [],
+    health: {
+      score: 100,
+      level: 'good',
+      findings: [],
+      categoryScores: {
+        dependency: 100,
+        reliability: 100,
+        security: 100,
+        completeness: 100,
+        maintainability: 100,
+        performance: 100,
+      },
+      lastEvaluatedAt: now,
+    },
+    createdAt: scene.created_at || now,
+    updatedAt: scene.updated_at || now,
+  }
 }
