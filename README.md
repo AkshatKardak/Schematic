@@ -73,7 +73,7 @@ Every topology is calculated mathematically as a 3D spatial curve:
 |---|---|---|
 | **Authentication & RBAC** | ✅ Shipped | Fast JWT authentication, password hashing with bcrypt, IDOR protection across projects/scenes |
 | **Scene & Project CRUD** | ✅ Shipped | Async SQLAlchemy 2.0 with Postgres & SQLite support; local disk asset storage (with S3/MinIO as an optional backend via config) & magic-byte validation |
-| **Multi-Provider AI Pipeline** | ✅ Shipped | Deterministic fallback cascade (Gemini → Groq → Template); real parsers for OpenAPI, Docker Compose, SQL DDL, and Mermaid; prompt-injection delimiters & strict Pydantic validation |
+| **Multi-Provider AI Pipeline** | ✅ Shipped | Deterministic fallback cascade (Gemini + Groq → Template); real parsers for OpenAPI, Docker Compose, SQL DDL, and Mermaid; prompt-injection delimiters & strict Pydantic validation |
 | **Semantic Canvas & Entity Graph** | ✅ Shipped | Rich graph AST (nodes, edges, provenance, requirements, risks, decisions, scenarios) bridged to backend `Scene.config_json` |
 | **Resilience & Accessibility Simulation** | ✅ Shipped | 12 deterministic technical & a11y conditions (network, offline, DB failure, third-party, keyboard, screen-reader, reduced-motion); structured timeline transcripts & recommendations |
 | **Architecture Health & Risk Radar** | ✅ Shipped | Deterministic evaluation of graph topology (circular dependency cycles, SPOF terminal services, unauthenticated DB ingress, unassigned owners, unmapped requirements) |
@@ -100,6 +100,7 @@ Every topology is calculated mathematically as a 3D spatial curve:
 
 ### 1. Multi-Provider AI Pipeline Abstraction
 Schematic uses a resilient multi-tier pipeline to guarantee that architecture generation never returns a blank screen or fabricated hallucination:
+- **Supported LLM Providers**: Exactly two LLM providers are supported: Gemini (primary) and Groq (fallback).
 - **Deterministic Parsers**: For structured inputs (OpenAPI specs, Docker Compose YAML, SQL DDL schemas, Mermaid text), dedicated deterministic parsers construct the precise node and edge topology without invoking an LLM.
 - **LLM Enrichment & Synthesis**: For natural-language descriptions or semantic labeling, requests route to `GeminiProvider` using JSON schema mode, input sanitation wrappers, and exponential retry backoff.
 - **Automatic Fallback Routing**: When Gemini encounters rate-limiting (429) or timeouts, the request automatically falls back to `GroqProvider`, and ultimately to `TemplateProvider`. Every API response explicitly sets `used_fallback: bool` and `fallback_reason: str` so the user knows exactly how the output was generated.

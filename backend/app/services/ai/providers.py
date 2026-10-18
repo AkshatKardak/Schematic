@@ -1,3 +1,12 @@
+"""Multi-provider AI generation pipeline for Schematic.
+
+This project supports exactly two LLM providers:
+1. Google Gemini (primary provider) via Google Generative Language REST API.
+2. Groq (fallback provider) via Groq's native chat-completions REST API.
+
+No OpenAI SDK, client libraries, or OpenAI API keys are supported or used.
+"""
+
 import logging
 import json
 import asyncio
@@ -207,7 +216,7 @@ class GeminiProvider:
 
 
 class GroqProvider:
-    """Production Groq fallback provider (OpenAI-compatible) using httpx async client."""
+    """Production Groq fallback provider using Groq's native chat-completions REST API with httpx async client."""
 
     def __init__(self, api_key: Optional[str] = None):
         self.api_key = api_key or getattr(settings, "GROQ_API_KEY", "") or ""
