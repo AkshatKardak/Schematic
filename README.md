@@ -208,32 +208,93 @@ product/
 
 ### 1. Backend Setup
 
+> **Supported Python Version**: Python 3.11+ (Python 3.11 or 3.12 recommended).
+> **Redis is OPTIONAL**: Schematic automatically falls back to in-process memory queues if Redis is not running locally.
+
+#### Option A: One-Command Automated Setup
+
+Run the automated script from the repository root:
+- **Windows (PowerShell)**: `.\scripts\setup.ps1`
+- **macOS / Linux**: `chmod +x ./scripts/setup.sh && ./scripts/setup.sh`
+
+#### Option B: Windows (PowerShell) Manual Setup
+
+Run all commands from the **`backend`** directory:
+
+```powershell
+cd backend
+
+# 1. Create a dedicated virtual environment named 'venv'
+python -m venv venv
+
+# 2. Allow script execution in current PowerShell process (if activation is blocked)
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+# 3. Activate the virtual environment (prompt must display '(venv)')
+.\venv\Scripts\Activate.ps1
+
+# 4. Upgrade pip and install all project dependencies inside the venv
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+# 5. Configure environment variables (defaults connect to local Postgres on localhost:5432)
+Copy-Item .env.example .env
+
+# 6. Apply database migrations
+alembic upgrade head
+
+# 7. Start the API server using python -m uvicorn (guarantees venv uvicorn is used)
+python -m uvicorn app.main:app --port 8000 --reload
+```
+
+> [!IMPORTANT]
+> **Key Windows Guidelines**:
+> - Your terminal prompt **must show `(venv)`**.
+> - Always run uvicorn from **inside `backend/`** with the module path **`app.main:app`** (never `main:app`, never from the repository root).
+> - Always run **`python -m uvicorn app.main:app ...`** to guarantee the venv's Python runtime and installed dependencies are used, rather than an unconfigured system Python uvicorn.
+
+#### Option C: macOS / Linux (Bash) Manual Setup
+
 ```bash
 cd backend
 
 # Create and activate virtual environment
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1   # Windows
-# source .venv/bin/activate     # Linux / macOS
+python3 -m venv venv
+source venv/bin/activate
 
-# Install dependencies
+# Upgrade pip and install dependencies
+python3 -m pip install --upgrade pip
 pip install -r requirements.txt
 
-# Configure environment variables (copy .env.example to .env)
-# Set DATABASE_URL to a local Postgres instance (e.g. postgresql+psycopg://postgres:postgres@localhost:5432/schematic)
-# Note: Redis is OPTIONAL — Schematic automatically falls back to in-process memory when Redis is absent.
+# Configure environment variables
 cp .env.example .env
 
 # Run database migrations
 alembic upgrade head
 
 # Start API server
-uvicorn app.main:app --port 8000
+python3 -m uvicorn app.main:app --port 8000 --reload
 ```
 
 - **API Root**: [http://127.0.0.1:8000](http://127.0.0.1:8000)
 - **Interactive Swagger Docs**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
 - **Prometheus Metrics**: [http://127.0.0.1:8000/metrics](http://127.0.0.1:8000/metrics)
+
+#### 🔧 Troubleshooting
+
+- **`ModuleNotFoundError: No module named 'slowapi'` (or any other package)**:
+  This error occurs when `uvicorn` resolves to your system/global Python (e.g. `C:\Users\...\Python311\Scripts\uvicorn.exe`) where dependencies were not installed.
+  1. Ensure your virtual environment is active (prompt starts with `(venv)`). If not, run `.\venv\Scripts\Activate.ps1`.
+  2. Verify dependencies are installed: `pip install -r requirements.txt`.
+  3. Start the server using **`python -m uvicorn app.main:app --port 8000 --reload`**.
+- **`.\venv\Scripts\Activate.ps1 cannot be loaded because running scripts is disabled`**:
+  PowerShell execution policy blocks local script execution by default. Run:
+  ```powershell
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+  .\venv\Scripts\Activate.ps1
+  ```
+- **`Could not import module 'main'`**:
+  You ran uvicorn with `main:app` instead of `app.main:app`, or ran from the repository root instead of `backend/`. Ensure you are inside `backend/` and run `python -m uvicorn app.main:app --port 8000`.
 
 ### 2. Frontend Setup
 
@@ -252,11 +313,11 @@ npm run dev
 ### 3. Run Tests
 
 ```bash
-# Backend test suite (87 tests, >= 70% coverage enforced, 71.5% achieved)
+# Backend test suite (90 tests, >= 70% coverage enforced, 71.5% achieved)
 cd backend
 python -m pytest -v --cov=app --cov-fail-under=70
 
-# Frontend unit tests (16 Vitest test suites)
+# Frontend unit tests (25 Vitest tests across 7 test suites)
 cd frontend
 npm test
 
