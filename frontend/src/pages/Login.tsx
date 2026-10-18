@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useCallback } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
@@ -17,7 +17,12 @@ export default function Login() {
   const [showAuthAnimation, setShowAuthAnimation] = useState(false)
   const [authenticatedName, setAuthenticatedName] = useState('')
 
+  const handleAnimationComplete = useCallback(() => {
+    navigate('/dashboard')
+  }, [navigate])
+
   const triggerPostLoginSequence = (name: string, token: string, userEmail: string) => {
+    setIsLoading(false)
     setAuth(token, { id: 1, name, email: userEmail })
     setAuthenticatedName(name)
     setShowAuthAnimation(true)
@@ -43,9 +48,8 @@ export default function Login() {
         triggerPostLoginSequence(name, 'demo-token-123', email)
       } else {
         setError('Invalid credentials. Password must be at least 6 characters.')
+        setIsLoading(false)
       }
-    } finally {
-      setIsLoading(false)
     }
   }
 
@@ -59,7 +63,7 @@ export default function Login() {
       {showAuthAnimation && (
         <LoginAnimationOverlay
           userName={authenticatedName}
-          onComplete={() => navigate('/dashboard')}
+          onComplete={handleAnimationComplete}
         />
       )}
 

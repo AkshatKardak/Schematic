@@ -82,4 +82,19 @@ describe('LoginAnimationOverlay', () => {
 
     expect(screen.getByText('Linus')).toBeDefined()
   })
+
+  it('safely advances and calls onComplete even with rapid re-renders or unmounts', async () => {
+    const onComplete = vi.fn()
+    const { unmount } = render(<LoginAnimationOverlay onComplete={onComplete} userName="Ada" />)
+
+    // Unmount and remount (simulating React StrictMode or parent re-renders)
+    unmount()
+    const onComplete2 = vi.fn()
+    render(<LoginAnimationOverlay onComplete={onComplete2} userName="Ada" />)
+
+    // Press Escape to verify active listener and safe complete
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(onComplete2).toHaveBeenCalledTimes(1)
+  })
 })
+

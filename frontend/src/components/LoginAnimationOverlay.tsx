@@ -48,8 +48,10 @@ export default function LoginAnimationOverlay({
   const containerRef = useRef<HTMLDivElement>(null)
   const irisRef = useRef<HTMLDivElement>(null)
   const timelineRef = useRef<gsap.core.Timeline | null>(null)
-  const hasStartedRef = useRef(false)
   const hasCompletedRef = useRef(false)
+  const audioPlayedRef = useRef(false)
+  const onCompleteRef = useRef(onComplete)
+  onCompleteRef.current = onComplete
 
   const progressRef = useRef(0)
   const warpIntensityRef = useRef(0)
@@ -67,9 +69,10 @@ export default function LoginAnimationOverlay({
     hasCompletedRef.current = true
     if (timelineRef.current) {
       timelineRef.current.kill()
+      timelineRef.current = null
     }
-    onComplete()
-  }, [onComplete])
+    onCompleteRef.current?.()
+  }, [])
 
   // Escape key handler — skips intro without hijacking Space or Enter
   useEffect(() => {
@@ -93,135 +96,143 @@ export default function LoginAnimationOverlay({
       return
     }
 
-    // StrictMode double-mount protection: ensure audio & timeline start exactly once
-    if (hasStartedRef.current) return
-    hasStartedRef.current = true
+    // Audio chime on initiation (play once)
+    if (!audioPlayedRef.current) {
+      audioPlayedRef.current = true
+      playLoginSuccessSound()
+    }
 
-    // Audio chime on initiation
-    playLoginSuccessSound()
+    // Safety fallback timer: ensure the user is never stuck if GSAP stalls in inactive tabs
+    const safetyTimer = window.setTimeout(() => {
+      safeComplete()
+    }, 4500)
 
     const animState = {
       progress: 0,
       warp: 0,
     }
 
-    const tl = gsap.timeline({
-      paused: false,
-      onComplete: () => {
-        safeComplete()
-      },
-    })
-    timelineRef.current = tl
-
-    // Stage 1: CONVERGE (600ms, power2.out)
-    tl.addLabel('CONVERGE')
-    tl.call(() => {
-      setCurrentStage('CONVERGE')
-      setActiveStepIndex(0)
-      setCompletedSteps([true, false, false, false, false])
-      playStepTick(0)
-    })
-    tl.to(animState, {
-      progress: 0.25,
-      duration: 0.6,
-      ease: 'power2.out',
-      onUpdate: () => {
-        progressRef.current = animState.progress
-        setDisplayProgress(Math.round(animState.progress * 100))
-      },
-    })
-
-    // Stage 2: ASSEMBLE (700ms, power2.out)
-    tl.addLabel('ASSEMBLE')
-    tl.call(() => {
-      setCurrentStage('ASSEMBLE')
-      setActiveStepIndex(1)
-      setCompletedSteps([true, true, false, false, false])
-      playStepTick(1)
-    })
-    tl.to(animState, {
-      progress: 0.55,
-      duration: 0.7,
-      ease: 'power2.out',
-      onUpdate: () => {
-        progressRef.current = animState.progress
-        setDisplayProgress(Math.round(animState.progress * 100))
-      },
-    })
-
-    // Stage 3: SCAN (600ms, power2.out)
-    tl.addLabel('SCAN')
-    tl.call(() => {
-      setCurrentStage('SCAN')
-      setActiveStepIndex(2)
-      setCompletedSteps([true, true, true, false, false])
-      playStepTick(2)
-    })
-    tl.to(animState, {
-      progress: 0.8,
-      duration: 0.6,
-      ease: 'power2.out',
-      onUpdate: () => {
-        progressRef.current = animState.progress
-        setDisplayProgress(Math.round(animState.progress * 100))
-      },
-    })
-
-    // Stage 4: WARP (800ms, expo.out)
-    tl.addLabel('WARP')
-    tl.call(() => {
-      setCurrentStage('WARP')
-      setActiveStepIndex(3)
-      setCompletedSteps([true, true, true, true, false])
-      playWarpLaunchSound()
-      playStepTick(3)
-    })
-    tl.to(animState, {
-      progress: 0.98,
-      warp: 1.0,
-      duration: 0.8,
-      ease: 'expo.out',
-      onUpdate: () => {
-        progressRef.current = animState.progress
-        warpIntensityRef.current = animState.warp
-        setDisplayProgress(Math.round(animState.progress * 100))
-      },
-    })
-
-    // Stage 5: HANDOFF & Iris Transition (400ms, power2.out)
-    tl.addLabel('HANDOFF')
-    tl.call(() => {
-      setCurrentStage('HANDOFF')
-      setActiveStepIndex(4)
-      setCompletedSteps([true, true, true, true, true])
-      playStepTick(4)
-    })
-    if (irisRef.current) {
-      tl.to(
-        irisRef.current,
-        {
-          opacity: 1,
-          scale: 1.2,
-          duration: 0.4,
-          ease: 'power2.out',
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        paused: false,
+        onComplete: () => {
+          window.clearTimeout(safetyTimer)
+          safeComplete()
         },
-        'HANDOFF'
-      )
-    }
-    if (containerRef.current) {
-      tl.to(
-        containerRef.current,
-        {
-          opacity: 0,
-          duration: 0.35,
-          ease: 'power2.out',
+      })
+      timelineRef.current = tl
+
+      // Stage 1: CONVERGE (600ms, power2.out)
+      tl.addLabel('CONVERGE')
+      tl.call(() => {
+        setCurrentStage('CONVERGE')
+        setActiveStepIndex(0)
+        setCompletedSteps([true, false, false, false, false])
+        playStepTick(0)
+      })
+      tl.to(animState, {
+        progress: 0.25,
+        duration: 0.6,
+        ease: 'power2.out',
+        onUpdate: () => {
+          progressRef.current = animState.progress
+          setDisplayProgress(Math.round(animState.progress * 100))
         },
-        'HANDOFF+=0.1'
-      )
-    }
+      })
+
+      // Stage 2: ASSEMBLE (700ms, power2.out)
+      tl.addLabel('ASSEMBLE')
+      tl.call(() => {
+        setCurrentStage('ASSEMBLE')
+        setActiveStepIndex(1)
+        setCompletedSteps([true, true, false, false, false])
+        playStepTick(1)
+      })
+      tl.to(animState, {
+        progress: 0.55,
+        duration: 0.7,
+        ease: 'power2.out',
+        onUpdate: () => {
+          progressRef.current = animState.progress
+          setDisplayProgress(Math.round(animState.progress * 100))
+        },
+      })
+
+      // Stage 3: SCAN (600ms, power2.out)
+      tl.addLabel('SCAN')
+      tl.call(() => {
+        setCurrentStage('SCAN')
+        setActiveStepIndex(2)
+        setCompletedSteps([true, true, true, false, false])
+        playStepTick(2)
+      })
+      tl.to(animState, {
+        progress: 0.8,
+        duration: 0.6,
+        ease: 'power2.out',
+        onUpdate: () => {
+          progressRef.current = animState.progress
+          setDisplayProgress(Math.round(animState.progress * 100))
+        },
+      })
+
+      // Stage 4: WARP (800ms, expo.out)
+      tl.addLabel('WARP')
+      tl.call(() => {
+        setCurrentStage('WARP')
+        setActiveStepIndex(3)
+        setCompletedSteps([true, true, true, true, false])
+        playWarpLaunchSound()
+        playStepTick(3)
+      })
+      tl.to(animState, {
+        progress: 0.98,
+        warp: 1.0,
+        duration: 0.8,
+        ease: 'expo.out',
+        onUpdate: () => {
+          progressRef.current = animState.progress
+          warpIntensityRef.current = animState.warp
+          setDisplayProgress(Math.round(animState.progress * 100))
+        },
+      })
+
+      // Stage 5: HANDOFF & Iris Transition (400ms, power2.out)
+      tl.addLabel('HANDOFF')
+      tl.call(() => {
+        setCurrentStage('HANDOFF')
+        setActiveStepIndex(4)
+        setCompletedSteps([true, true, true, true, true])
+        playStepTick(4)
+      })
+      if (irisRef.current) {
+        tl.to(
+          irisRef.current,
+          {
+            opacity: 1,
+            scale: 1.2,
+            duration: 0.4,
+            ease: 'power2.out',
+          },
+          'HANDOFF'
+        )
+      }
+      if (containerRef.current) {
+        tl.to(
+          containerRef.current,
+          {
+            opacity: 0,
+            duration: 0.35,
+            ease: 'power2.out',
+          },
+          'HANDOFF+=0.1'
+        )
+      }
+    }, containerRef)
 
     return () => {
-      tl.kill()
+      window.clearTimeout(safetyTimer)
+      ctx.revert()
     }
   }, [reducedMotion, safeComplete])
 
@@ -264,64 +275,106 @@ export default function LoginAnimationOverlay({
       </div>
 
       {/* Central Blueprint HUD Status Panel */}
-      <div className="relative z-20 w-full max-w-md mx-4 rounded-xl border border-brass/40 bg-blueprint-ink/90 p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.8),0_0_40px_rgba(166,124,61,0.2)] backdrop-blur-sm">
+      <div className="relative z-20 w-full max-w-md mx-4 rounded-xl border border-brass/40 bg-blueprint-ink/90 p-8 text-center shadow-[0_20px_60px_rgba(0,0,0,0.8),0_0_40px_rgba(166,124,61,0.2)] backdrop-blur-sm overflow-hidden">
+        {/* CAD Corner Crosshairs */}
+        <span className="absolute top-1.5 left-2 font-mono text-[10px] text-brass/60 select-none">+</span>
+        <span className="absolute top-1.5 right-2 font-mono text-[10px] text-brass/60 select-none">+</span>
+        <span className="absolute bottom-1.5 left-2 font-mono text-[10px] text-brass/60 select-none">+</span>
+        <span className="absolute bottom-1.5 right-2 font-mono text-[10px] text-brass/60 select-none">+</span>
+
+        {/* Dynamic Laser Scanning Light Beam */}
+        <div
+          className="pointer-events-none absolute inset-x-0 h-16 bg-gradient-to-b from-transparent via-signal-cyan/10 to-transparent transition-all duration-500 ease-out"
+          style={{
+            top: `${15 + (activeStepIndex / 4) * 65}%`,
+          }}
+        />
+
         {/* Security Badge */}
-        <div className="inline-flex items-center gap-2 rounded border border-olive-success/40 bg-olive-success/10 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-olive-success font-bold mb-4">
-          <span className="h-2 w-2 rounded-full bg-olive-success animate-pulse" />
+        <div className="inline-flex items-center gap-2 rounded border border-olive-success/40 bg-olive-success/10 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-olive-success font-bold mb-4 shadow-[0_0_15px_rgba(110,139,92,0.25)]">
+          <span className="relative flex h-2 w-2">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-olive-success opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-olive-success" />
+          </span>
           <span>SESSION AUTHENTICATED</span>
         </div>
 
         <h2 className="font-heading text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-chalk-line leading-tight">
           Welcome, <span className="text-brass">{userName}</span>
         </h2>
-        <p className="font-mono text-xs text-chalk-line/60 mt-1 uppercase tracking-widest">
+        <p className="font-mono text-xs text-signal-cyan mt-1 uppercase tracking-widest font-medium transition-all duration-300">
           {STAGES[activeStepIndex]?.detail}
         </p>
 
         {/* Verification Checklist */}
-        <div className="my-6 space-y-2 text-left font-mono text-xs">
+        <div className="my-6 space-y-2.5 text-left font-mono text-xs relative z-10">
           {STAGES.map((step, idx) => {
             const isDone = completedSteps[idx]
             const isCurrent = activeStepIndex === idx
             return (
               <div
                 key={step.id}
-                className={`flex items-center gap-2.5 transition-all duration-200 ${
-                  isDone || isCurrent ? 'opacity-100 translate-x-0' : 'opacity-25 -translate-x-2'
+                className={`flex items-center gap-3 transition-all duration-300 ${
+                  isDone
+                    ? 'opacity-100 translate-x-0'
+                    : isCurrent
+                    ? 'opacity-100 translate-x-1'
+                    : 'opacity-30 translate-x-0'
                 }`}
               >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isDone
-                      ? 'bg-olive-success shadow-[0_0_6px_#6E8B5C]'
-                      : isCurrent
-                      ? 'bg-brass animate-ping'
-                      : 'bg-chalk-line/20'
-                  }`}
-                />
-                <span
-                  className={`${
-                    isDone ? 'text-olive-success font-semibold' : isCurrent ? 'text-chalk-line font-medium' : 'text-chalk-line/40'
-                  } text-[11px]`}
-                >
-                  {isDone ? '✓ ' : '› '} {step.label}
-                </span>
+                <div className="w-4 h-4 flex items-center justify-center shrink-0">
+                  {isDone ? (
+                    <span className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-olive-success/20 text-olive-success text-[10px] font-bold border border-olive-success/50 shadow-[0_0_8px_rgba(110,139,92,0.6)]">
+                      ✓
+                    </span>
+                  ) : isCurrent ? (
+                    <span className="relative flex h-3 w-3 items-center justify-center">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brass opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-brass" />
+                    </span>
+                  ) : (
+                    <span className="h-1.5 w-1.5 rounded-full bg-chalk-line/20" />
+                  )}
+                </div>
+
+                <div className="flex-1 flex items-center">
+                  <span
+                    className={`${
+                      isDone
+                        ? 'text-olive-success font-semibold'
+                        : isCurrent
+                        ? 'text-chalk-line font-bold'
+                        : 'text-chalk-line/40'
+                    } text-[11px] transition-colors duration-200`}
+                  >
+                    {step.label}
+                  </span>
+                  {isCurrent && (
+                    <span className="inline-block w-1.5 h-3 bg-brass ml-1.5 animate-pulse" />
+                  )}
+                </div>
               </div>
             )
           })}
         </div>
 
-        {/* Progress Bar */}
-        <div className="h-1.5 w-full rounded-full bg-chalk-line/10 overflow-hidden relative mb-3">
+        {/* Progress Bar Track */}
+        <div className="relative h-2 w-full rounded-full bg-chalk-line/10 overflow-hidden mb-3 border border-chalk-line/15">
           <div
-            className="h-full bg-brass transition-all duration-75"
-            style={{ width: `${displayProgress}%` }}
-          />
+            className="h-full bg-gradient-to-r from-brass via-polished-brass to-signal-cyan transition-all duration-100 relative"
+            style={{ width: `${Math.max(displayProgress, 2)}%` }}
+          >
+            {/* Glowing leading pip */}
+            <span className="absolute right-0 top-0 bottom-0 w-2 bg-white shadow-[0_0_12px_#4CB8C4] animate-pulse" />
+          </div>
         </div>
 
         <div className="flex items-center justify-between font-mono text-[10px] text-chalk-line/50 uppercase tracking-widest">
           <span className="text-brass font-bold">{displayProgress}%</span>
-          <span>CALIBRATING v2.5</span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
+            CALIBRATING v2.5
+          </span>
         </div>
       </div>
 
