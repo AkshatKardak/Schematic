@@ -3,11 +3,16 @@ import logging
 import time
 import asyncio
 from typing import Optional, List, Dict
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status, Depends
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.websocket_server import collab_manager
 from app.core.security import decode_token
+from app.core.deps import get_current_user, get_db
+from app.models.user import User
+from app.db.session import async_session_factory
+from app.core.auth_deps import get_scene_for_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -27,8 +32,13 @@ class SceneCollaborationState(BaseModel):
 
 
 @router.get("/scenes/{scene_id}/collaborators", response_model=SceneCollaborationState)
-async def get_collaborators(scene_id: str):
+async def get_collaborators(
+    scene_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Retrieve active collaborators for a given 3D scene room."""
+    await get_scene_for_user(db, scene_id, current_user.id)
     collabs = collab_manager.get_collaborators_for_scene(scene_id)
     return SceneCollaborationState(
         scene_id=scene_id,
@@ -38,8 +48,13 @@ async def get_collaborators(scene_id: str):
 
 
 @router.post("/scenes/{scene_id}/collaborate")
-async def join_collaboration_room(scene_id: str):
+async def join_collaboration_room(
+    scene_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Signals intention to join real-time collaboration session."""
+    await get_scene_for_user(db, scene_id, current_user.id)
     return {"status": "ok", "scene_id": scene_id, "websocket_url": f"/api/v1/ws/scenes/{scene_id}"}
 
 
@@ -74,12 +89,23 @@ async def websocket_scene_collaboration(
 
     try:
         payload = decode_token(auth_token)
-        user_id = str(payload.get("sub", "")).strip()
-        if not user_id:
+        raw_sub = payload.get("sub", "")
+        if raw_sub is None or not str(raw_sub).strip():
             raise ValueError("Token missing sub claim")
+        user_id = str(raw_sub).strip()
+        uid_int = int(user_id)
     except Exception as exc:
         logger.warning("WebSocket authentication rejected for scene %s: %s", scene_id, exc)
         await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid authentication token")
+        return
+
+    # Enforce scene ownership before accepting into collaboration room
+    try:
+        async with async_session_factory() as session:
+            await get_scene_for_user(session, scene_id, uid_int)
+    except Exception as exc:
+        logger.warning("WebSocket authorization rejected for user %s on scene %s: %s", user_id, scene_id, exc)
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Not authorized for this scene")
         return
 
     # Derive identity server-side; do not trust client-supplied name or color
