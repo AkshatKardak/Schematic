@@ -313,11 +313,11 @@ npm run dev
 ### 3. Run Tests
 
 ```bash
-# Backend test suite (90 tests, >= 70% coverage enforced, 71.5% achieved)
+# Backend test suite (92 tests, >= 70% coverage enforced, 71.5% achieved)
 cd backend
 python -m pytest -v --cov=app --cov-fail-under=70
 
-# Frontend unit tests (25 Vitest tests across 7 test suites)
+# Frontend unit tests (28 Vitest tests across 8 test suites)
 cd frontend
 npm test
 
