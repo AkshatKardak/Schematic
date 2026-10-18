@@ -31,6 +31,7 @@ from app.services.ai_scene_generation import (
 from pydantic import BaseModel, Field
 from typing import Any
 from app.ml import analyze_architecture
+from app.services.ai.copilot import answer_copilot_query
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -85,71 +86,7 @@ async def query_copilot_endpoint(
     current_user: User = Depends(get_current_user),
 ):
     """Conversational 3D Copilot: Answers questions, pinpoints nodes in 3D, and suggests architectural fixes."""
-    analysis = analyze_architecture(body.stages, body.connections)
-    q = body.query.lower().strip()
-
-    highlight_node_ids: list[str] = []
-    answer_parts: list[str] = []
-
-    if any(w in q for w in ("spof", "single point", "failure", "fail", "fragile")):
-        if analysis["spof_nodes"]:
-            highlight_node_ids = [n["node_id"] for n in analysis["spof_nodes"]]
-            spof_names = ", ".join(f"**{n['title']}**" for n in analysis["spof_nodes"])
-            answer_parts.append(
-                f"🚨 **Single Point of Failure (SPOF) Identified:** {spof_names}. "
-                f"These nodes lack failover redundancy. If any of them crash, downstream processing will halt."
-            )
-        else:
-            answer_parts.append("✅ **No Single Points of Failure detected.** All critical nodes have redundancy or distributed fan-out.")
-
-    elif any(w in q for w in ("bottleneck", "slow", "latency", "choke")):
-        if analysis["bottleneck_nodes"]:
-            highlight_node_ids = [n["node_id"] for n in analysis["bottleneck_nodes"]]
-            bn_names = ", ".join(f"**{n['title']}**" for n in analysis["bottleneck_nodes"])
-            answer_parts.append(
-                f"⚠️ **Throughput Bottlenecks Detected:** {bn_names}. "
-                f"These nodes have disproportionate fan-in/fan-out ratios and should be protected with caching or read replicas."
-            )
-        else:
-            answer_parts.append("✅ **No throughput bottlenecks detected.** Traffic distribution across nodes is balanced.")
-
-    elif any(w in q for w in ("security", "auth", "leak", "vulnerab", "hack", "protect")):
-        if analysis["security_violations"]:
-            highlight_node_ids = [n["node_id"] for n in analysis["security_violations"]]
-            sec_details = "; ".join(f"{v['title']}: {v['explanation']}" for v in analysis["security_violations"])
-            answer_parts.append(
-                f"🛡️ **Security Audit Findings ({len(analysis['security_violations'])} issues):** {sec_details}."
-            )
-        else:
-            answer_parts.append("✅ **Security boundaries are intact.** All ingress conduits enforce authentication and databases are isolated.")
-
-    elif any(w in q for w in ("recommend", "improve", "optimize", "advice", "fix")):
-        if analysis["recommendations"]:
-            rec_titles = [f"• {r['title']} ({r['severity'].upper()}): {r['actionable_step']}" for r in analysis["recommendations"][:3]]
-            answer_parts.append("💡 **AI Architectural Recommendations:**\n" + "\n".join(rec_titles))
-        else:
-            answer_parts.append("✅ **Architecture is well-optimized.** Current reliability and security scores are high.")
-
-    else:
-        answer_parts.append(
-            f"📊 **Architecture Status:** Overall Health Score: **{analysis['overall_health_score']}/100** "
-            f"(Reliability: {analysis['reliability_score']}, Security: {analysis['security_score']}, Scalability: {analysis['scalability_score']}). "
-            f"You have {analysis['node_count']} stages and {analysis['edge_count']} connections in this schematic."
-        )
-
-    return {
-        "query": body.query,
-        "answer": "\n\n".join(answer_parts),
-        "highlight_node_ids": highlight_node_ids,
-        "analysis_summary": {
-            "reliability_score": analysis["reliability_score"],
-            "security_score": analysis["security_score"],
-            "scalability_score": analysis["scalability_score"],
-            "spof_count": len(analysis["spof_nodes"]),
-            "bottleneck_count": len(analysis["bottleneck_nodes"]),
-            "security_violations_count": len(analysis["security_violations"]),
-        },
-    }
+    return await answer_copilot_query(body.query, body.stages, body.connections)
 
 
 @router.post("/generate-scene", response_model=GenerateSceneResponse)

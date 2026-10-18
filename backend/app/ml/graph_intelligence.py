@@ -243,6 +243,7 @@ class TopologyGraphAnalyzer:
             if source.is_public and target.role in ("database", "storage"):
                 violations.append({
                     "node_id": target.id,
+                    "title": target.title,
                     "source_id": source.id,
                     "category": "boundary_leak",
                     "severity": "critical",
@@ -253,6 +254,7 @@ class TopologyGraphAnalyzer:
             if not edge.encrypted and edge.protocol in ("http", "tcp"):
                 violations.append({
                     "node_id": target.id,
+                    "title": target.title,
                     "source_id": source.id,
                     "category": "encryption",
                     "severity": "medium",

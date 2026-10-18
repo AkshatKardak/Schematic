@@ -41,7 +41,7 @@ class RecommendationEngine:
                 "id": f"rec_{rec_id}",
                 "category": "security",
                 "severity": sec["severity"],
-                "title": f"Isolate Security Boundary on '{sec['title']}'",
+                "title": f"Isolate Security Boundary on '{sec.get('title', sec.get('node_id', 'Target'))}'",
                 "target_node_id": sec["node_id"],
                 "description": sec["explanation"],
                 "actionable_step": (

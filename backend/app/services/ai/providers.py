@@ -173,6 +173,42 @@ class GeminiProvider:
 
         raise RuntimeError(f"Gemini generation failed: {last_error}")
 
+    async def generate_text(self, system_instruction: str, prompt: str) -> str:
+        """Generate conversational text using Gemini with grounded system instructions."""
+        if not self.api_key:
+            raise ValueError("GEMINI_API_KEY is not configured.")
+
+        model_name = getattr(settings, "AI_MODEL", "gemini-2.5-flash")
+        timeout_sec = float(getattr(settings, "AI_TIMEOUT_SECONDS", 30))
+        max_retries = int(getattr(settings, "AI_MAX_RETRIES", 3))
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={self.api_key}"
+        payload = {
+            "system_instruction": {"parts": [{"text": system_instruction}]},
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.2,
+            },
+        }
+
+        last_error = None
+        for attempt in range(max_retries + 1):
+            try:
+                async with httpx.AsyncClient(timeout=timeout_sec) as client:
+                    resp = await client.post(url, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
+                last_error = exc
+                if attempt < max_retries:
+                    backoff = 0.5 * (2 ** attempt)
+                    await asyncio.sleep(backoff)
+                else:
+                    logger.error("Gemini text generation exhausted retries: %s", exc)
+
+        raise RuntimeError(f"Gemini text generation failed: {last_error}")
+
 
 class GroqProvider:
     """Production Groq fallback provider (OpenAI-compatible) using httpx async client."""
@@ -232,6 +268,46 @@ class GroqProvider:
                     await asyncio.sleep(backoff)
 
         raise RuntimeError(f"Groq fallback generation failed: {last_error}")
+
+    async def generate_text(self, system_instruction: str, prompt: str) -> str:
+        """Generate conversational text using Groq with grounded system instructions."""
+        if not self.api_key:
+            raise ValueError("GROQ_API_KEY is not configured.")
+
+        timeout_sec = float(getattr(settings, "AI_TIMEOUT_SECONDS", 30))
+        max_retries = int(getattr(settings, "AI_MAX_RETRIES", 3))
+
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": "llama-3.3-70b-versatile",
+            "messages": [
+                {"role": "system", "content": system_instruction},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.2,
+        }
+
+        last_error = None
+        for attempt in range(max_retries + 1):
+            try:
+                async with httpx.AsyncClient(timeout=timeout_sec) as client:
+                    resp = await client.post(url, headers=headers, json=payload)
+                    resp.raise_for_status()
+                    data = resp.json()
+                    return data["choices"][0]["message"]["content"].strip()
+            except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
+                last_error = exc
+                if attempt < max_retries:
+                    backoff = 0.5 * (2 ** attempt)
+                    await asyncio.sleep(backoff)
+                else:
+                    logger.error("Groq text generation exhausted retries: %s", exc)
+
+        raise RuntimeError(f"Groq text generation failed: {last_error}")
 
 
 class TemplateProvider:
@@ -463,3 +539,33 @@ class CompositeAIProvider:
         res.fallback_reason = "no_llm_keys_configured"
         res.provider_used = "template"
         return res
+
+    async def generate_text(self, system_instruction: str, prompt: str) -> tuple[str, str, bool]:
+        """
+        Attempts text generation via Gemini primary, falls back to Groq.
+        Returns (generated_text, provider_name, used_fallback).
+        Raises RuntimeError if all available LLM providers fail or no keys are configured.
+        """
+        gemini_key = getattr(settings, "GEMINI_API_KEY", "")
+        if gemini_key:
+            try:
+                text = await self.gemini.generate_text(system_instruction, prompt)
+                return text, "gemini", False
+            except Exception as gemini_err:
+                logger.warning("Gemini primary text generation failed (%s); attempting Groq fallback.", gemini_err)
+                groq_key = getattr(settings, "GROQ_API_KEY", "")
+                if groq_key:
+                    try:
+                        text = await self.groq.generate_text(system_instruction, prompt)
+                        return text, "groq", True
+                    except Exception as groq_err:
+                        logger.warning("Groq fallback text generation failed (%s).", groq_err)
+                        raise RuntimeError(f"Both Gemini ({gemini_err}) and Groq ({groq_err}) failed.")
+                raise RuntimeError(f"Gemini text generation failed: {gemini_err}")
+
+        groq_key = getattr(settings, "GROQ_API_KEY", "")
+        if groq_key:
+            text = await self.groq.generate_text(system_instruction, prompt)
+            return text, "groq", False
+
+        raise RuntimeError("No LLM API keys configured for conversational generation.")
