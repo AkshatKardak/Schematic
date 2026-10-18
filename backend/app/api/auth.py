@@ -4,7 +4,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from app.core.limiter import limiter
 from app.core.deps import get_db, get_current_user
-from app.core.security import hash_password, verify_password, create_access_token, create_refresh_token, decode_token
+from app.core.security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    create_refresh_token,
+    decode_refresh_token,
+    is_refresh_token_revoked,
+    revoke_refresh_token,
+)
 from app.models.user import User
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, RefreshRequest
 from app.schemas.user import UserOut
@@ -46,11 +54,14 @@ async def login(request: Request, body: LoginRequest, db: AsyncSession = Depends
 @router.post("/refresh", response_model=TokenResponse)
 async def refresh(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
     try:
-        payload = decode_token(body.refresh_token)
+        payload = decode_refresh_token(body.refresh_token)
     except ValueError:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
-    if payload.get("type") != "refresh":
-        raise HTTPException(status_code=401, detail="Not a refresh token")
+
+    jti = payload.get("jti")
+    if not jti or await is_refresh_token_revoked(jti):
+        raise HTTPException(status_code=401, detail="Refresh token has been revoked or is invalid")
+
     user_id_raw = payload.get("sub")
     try:
         user_id = int(user_id_raw)
@@ -59,6 +70,10 @@ async def refresh(body: RefreshRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.id == user_id))
     if not result.scalar_one_or_none():
         raise HTTPException(status_code=401, detail="User not found")
+
+    # Invalidate old refresh token (rotation)
+    await revoke_refresh_token(jti)
+
     return TokenResponse(
         access_token=create_access_token({"sub": str(user_id)}),
         refresh_token=create_refresh_token({"sub": str(user_id)}),

@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.websocket_server import collab_manager
-from app.core.security import decode_token
+from app.core.security import decode_token, decode_access_token
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
 from app.db.session import async_session_factory
@@ -88,7 +88,7 @@ async def websocket_scene_collaboration(
             return
 
     try:
-        payload = decode_token(auth_token)
+        payload = decode_access_token(auth_token)
         raw_sub = payload.get("sub", "")
         if raw_sub is None or not str(raw_sub).strip():
             raise ValueError("Token missing sub claim")

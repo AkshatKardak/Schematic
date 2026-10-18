@@ -3,7 +3,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import async_session_factory
-from app.core.security import decode_token
+from app.core.security import decode_access_token
 from app.models.user import User
 from sqlalchemy import select
 import logging
@@ -32,7 +32,7 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = decode_token(token)
+        payload = decode_access_token(token)
         raw_sub = payload.get("sub")
         if raw_sub is None:
             raise credentials_exc
