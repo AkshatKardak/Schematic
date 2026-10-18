@@ -90,10 +90,9 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Mount local uploads static directory
-upload_path = Path(getattr(settings, "UPLOAD_DIR", "uploads"))
-upload_path.mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=str(upload_path)), name="uploads")
+# Authenticated asset downloads (do not serve uploads directory statically for unconfirmed/anonymous access)
+from app.api.assets import download_asset_by_key
+app.add_api_route("/uploads/{s3_key:path}", download_asset_by_key, methods=["GET"], tags=["assets"])
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

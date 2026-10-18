@@ -161,7 +161,11 @@ theme:
     upload_url = asset_info["upload_url"]
 
     # Upload local bytes
-    put_file = await client.put(upload_url, content=b"icon-png-binary-stream")
+    put_file = await client.put(
+        upload_url,
+        content=b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4",
+        headers=headers,
+    )
     assert put_file.status_code == 200
 
     # Confirm asset

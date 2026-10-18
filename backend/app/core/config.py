@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     # Asset & File Storage (Local disk storage directory / S3 compatible)
     UPLOAD_DIR: str = "uploads"
+    MAX_UPLOAD_BYTES: int = 25 * 1024 * 1024  # 25 MB default limit
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""
     AWS_ENDPOINT_URL: str = "http://minio:9000"

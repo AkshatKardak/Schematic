@@ -171,7 +171,12 @@ theme:
     upload_url = asset_req_data["upload_url"]
 
     # Direct upload
-    await client.put(upload_url, content=b"test-bytes")
+    put_res = await client.put(
+        upload_url,
+        content=b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4",
+        headers=headers,
+    )
+    assert put_res.status_code == 200
 
     confirm_res = await client.post(f"/api/v1/assets/{asset_id}/confirm", headers=headers)
     assert confirm_res.status_code == 200

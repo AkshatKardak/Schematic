@@ -51,8 +51,8 @@ async def test_full_asset_lifecycle_with_real_upload(client: AsyncClient):
     assert s3_key.startswith(f"{proj_id}/")
 
     # 3. Direct upload bytes via local endpoint
-    test_payload = b"schematic-local-storage-test-payload"
-    put_resp = await client.put(upload_url, content=test_payload)
+    test_payload = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4"
+    put_resp = await client.put(upload_url, content=test_payload, headers=headers)
     assert put_resp.status_code == 200
 
     # 4. Confirm Asset
@@ -60,7 +60,12 @@ async def test_full_asset_lifecycle_with_real_upload(client: AsyncClient):
     assert conf.status_code == 200
     assert conf.json()["confirmed"] is True
 
-    # 5. Delete Asset
+    # 5. Download Confirmed Asset (authenticated)
+    dl_resp = await client.get(f"/uploads/{s3_key}", headers=headers)
+    assert dl_resp.status_code == 200
+    assert dl_resp.content == test_payload
+
+    # 6. Delete Asset
     dele = await client.delete(f"/api/v1/assets/{asset_id}", headers=headers)
     assert dele.status_code == 204
 
