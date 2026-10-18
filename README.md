@@ -195,12 +195,12 @@ product/
 
 ### Backend
 - **Framework**: FastAPI (Python 3.12) — fully asynchronous
-- **Database**: PostgreSQL (Neon Serverless / Docker Compose) + Asyncpg + SQLAlchemy ORM
+- **Database**: PostgreSQL (Local / Neon Serverless) + Asyncpg + SQLAlchemy ORM
 - **Migrations**: Alembic
 - **Machine Learning**: Gradient-Boosted Decision Trees (`scikit-learn`, `joblib`) for failure-critical node prediction + Graph Intelligence Algorithms (PageRank, Articulation Points, Brandes' Betweenness, Tarjan's SCCs)
 - **Security**: OAuth2 Password Bearer JWT + IDOR verification
 - **Observability**: Prometheus metrics (`/metrics`) + OpenTelemetry tracing
-- **Queue**: Async `arq` worker queue backed by Redis
+- **Queue**: Async `arq` worker queue backed by Redis (optional, with in-process memory fallback)
 
 ---
 
@@ -219,7 +219,12 @@ python -m venv .venv
 # Install dependencies
 pip install -r requirements.txt
 
-# Run migrations
+# Configure environment variables (copy .env.example to .env)
+# Set DATABASE_URL to a local Postgres instance (e.g. postgresql+psycopg://postgres:postgres@localhost:5432/schematic)
+# Note: Redis is OPTIONAL — Schematic automatically falls back to in-process memory when Redis is absent.
+cp .env.example .env
+
+# Run database migrations
 alembic upgrade head
 
 # Start API server

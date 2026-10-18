@@ -1,4 +1,4 @@
-"""Asset service — Local disk storage and asset management (Zero AWS / Docker required)."""
+"""Asset service — Local disk storage and asset management (Zero external cloud required)."""
 import os
 import uuid
 import asyncio
