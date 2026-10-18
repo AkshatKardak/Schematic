@@ -220,7 +220,6 @@ async def download_asset_by_id(
 
 
 @router.get("/assets/download/{s3_key:path}")
-@router.get("/uploads/{s3_key:path}")
 async def download_asset_by_key(
     s3_key: str,
     current_user: User = Depends(get_current_user),

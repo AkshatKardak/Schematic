@@ -32,7 +32,7 @@ class StructuredLoggingMiddleware(BaseHTTPMiddleware):
         except Exception:
             pass
 
-        if response.status_code >= 400 or request.url.path.startswith("/api/v1/auth"):
+        if response.status_code >= 400 or request.url.path.startswith("/api/auth") or request.url.path.startswith("/api/v1/auth"):
             user_id = getattr(request.state, "user_id", None)
             logger.info(
                 '{"path": "%s", "method": "%s", "status": %d, "duration_ms": %.2f, "user_id": "%s"}',
@@ -43,6 +43,28 @@ class StructuredLoggingMiddleware(BaseHTTPMiddleware):
                 user_id or "anonymous",
             )
         return response
+
+
+class ApiV1RedirectMiddleware(BaseHTTPMiddleware):
+    """Transparently redirects legacy /api/v1/* calls to /api/* via 307 Temporary Redirect."""
+
+    async def dispatch(self, request: Request, call_next):
+        path = request.url.path
+        raw_path = request.scope.get("raw_path", b"").decode("latin1")
+        if ".." in path or "%2e%2e" in raw_path.lower():
+            from fastapi.responses import JSONResponse
+            return JSONResponse(status_code=400, content={"detail": "Path traversal detected"})
+
+        if path == "/api/v1":
+            from fastapi.responses import RedirectResponse
+            target_url = request.url.replace(path="/api")
+            return RedirectResponse(url=str(target_url), status_code=307)
+        elif path.startswith("/api/v1/"):
+            from fastapi.responses import RedirectResponse
+            new_path = "/api" + path[len("/api/v1"):]
+            target_url = request.url.replace(path=new_path)
+            return RedirectResponse(url=str(target_url), status_code=307)
+        return await call_next(request)
 
 
 import os
@@ -96,6 +118,7 @@ app.add_api_route("/uploads/{s3_key:path}", download_asset_by_key, methods=["GET
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(ApiV1RedirectMiddleware)
 app.add_middleware(StructuredLoggingMiddleware)
 
 allowed_origins = ["http://localhost:5173"]
@@ -130,10 +153,13 @@ async def metrics():
     return Response(content=content, media_type=content_type)
 
 
-# Mount unified API routers
+# Mount unified API router (single /api mount)
 from app.api import api_router
+from app.api.collaboration import websocket_scene_collaboration
 
-app.include_router(api_router, prefix="/api/v1")
 app.include_router(api_router, prefix="/api")
+
+# Backward compatibility alias for WebSocket connections (WebSockets bypass HTTP redirect middleware)
+app.add_api_websocket_route("/api/v1/ws/scenes/{scene_id}", websocket_scene_collaboration)
 
 logger.info("Schematic API started")
