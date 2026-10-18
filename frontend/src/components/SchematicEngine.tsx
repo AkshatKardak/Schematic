@@ -425,7 +425,12 @@ function useEngineViewport(containerRef: RefObject<HTMLDivElement | null>): bool
 }
 
 // Mobile static fallback (6 nodes simplified)
-function MobileStaticTopology() {
+// Mobile static fallback (6 nodes simplified)
+function MobileStaticTopology({ onReady }: { onReady?: () => void }) {
+  useEffect(() => {
+    onReady?.()
+  }, [onReady])
+
   return (
     <div className="fixed inset-0 z-0 flex items-center justify-center p-6 bg-[#060E18]">
       <svg viewBox="0 0 320 200" className="w-full max-w-sm h-auto opacity-70" role="img" aria-label="Simplified system topology">
@@ -456,11 +461,16 @@ function MobileStaticTopology() {
 // ─────────────────────────────────────────────────────────────
 // Public SchematicEngine Component
 // ─────────────────────────────────────────────────────────────
+export interface SchematicEngineProps {
+  onReady?: () => void
+}
+
 export interface SchematicEngineHandle {
   progress: React.MutableRefObject<number>
 }
 
-const SchematicEngine = forwardRef<SchematicEngineHandle>((_, ref) => {
+const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>((props, ref) => {
+  const { onReady } = props
   const progressRef = useRef(0)
   const containerRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion()
@@ -505,7 +515,7 @@ const SchematicEngine = forwardRef<SchematicEngineHandle>((_, ref) => {
   }, [reducedMotion])
 
   if (isMobile) {
-    return <MobileStaticTopology />
+    return <MobileStaticTopology onReady={onReady} />
   }
 
   return (
@@ -516,6 +526,7 @@ const SchematicEngine = forwardRef<SchematicEngineHandle>((_, ref) => {
         frameloop={active ? 'always' : 'demand'}
         resize={{ scroll: false, debounce: { resize: 120, scroll: 40 } }}
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+        onCreated={() => onReady?.()}
       >
         <MasterScene progress={progressRef} />
       </Canvas>

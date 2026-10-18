@@ -35,12 +35,13 @@ const TOTAL_SCREENS = 8
 export default function Landing() {
   const engineRef = useRef<SchematicEngineHandle>(null)
   const [loaded, setLoaded] = useState(false)
+  const [canvasReady, setCanvasReady] = useState(false)
   const reducedMotion = useReducedMotion()
 
   return (
     <div className="bg-blueprint-ink text-blueprint-paper min-h-screen overflow-x-hidden selection:bg-brass/30 selection:text-blueprint-paper">
       {/* ─── 1. Cinematic Staged Loader ─── */}
-      {!loaded && <Loader onDone={() => setLoaded(true)} />}
+      {!loaded && <Loader canvasReady={canvasReady} onDone={() => setLoaded(true)} />}
 
       {/* ─── 2. Top Navigation Bar ─── */}
       <Nav />
@@ -53,7 +54,7 @@ export default function Landing() {
           transition: 'opacity 1200ms cubic-bezier(0.16,1,0.3,1)',
         }}
       >
-        <SchematicEngine ref={engineRef} />
+        <SchematicEngine ref={engineRef} onReady={() => setCanvasReady(true)} />
         {/* Vignette overlay transparent center -> rgba(14,34,56,0.55) edges */}
         <div className="absolute inset-0 pointer-events-none hero-vignette" />
       </div>

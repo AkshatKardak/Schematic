@@ -1,9 +1,13 @@
 /**
  * Loader.tsx — Cinematic Product Initialization & Story Transition
  * ─────────────────────────────────────────────────────────────────
- * Implements a controlled 5-stage deterministic readiness lifecycle:
- * INITIALIZING (0-20%) ↓ LOADING ASSETS (20-45%) ↓ SCENE INIT (45-70%)
- * ↓ TELEMETRY SYNC (70-90%) ↓ READY TO ENTER (90-100%) ↓ INTRO STORY TRANSITION
+ * Implements a genuine weighted readiness lifecycle based on real milestones:
+ * - Font loading via document.fonts.ready (Weight: 35%)
+ * - 3D Spatial R3F Canvas compilation & mount (Weight: 40%)
+ * - Workspace data & session synchronization (Weight: 25%)
+ *
+ * Guarantees a minimum 600ms display hold before smooth fade out.
+ * Provides accessible Skip Intro CTA after 500ms and Escape-only key shortcut.
  */
 
 import { useEffect, useState, useRef, useCallback, memo } from 'react'
@@ -16,30 +20,40 @@ import {
   playWarpLaunchSound,
 } from '../lib/soundEngine'
 import useReducedMotion from '../hooks/useReducedMotion'
+import { useAuthStore } from '../stores/authStore'
+import { auth } from '../lib/api'
 
-interface LoaderProps {
+export interface LoaderProps {
   onDone: () => void
+  canvasReady?: boolean
+  dataReady?: boolean
 }
 
 const STAGES = [
-  { pct: 20, label: 'INITIALIZING WORKSPACE KERNEL' },
-  { pct: 45, label: 'CALIBRATING DESIGN TOKENS & FONTS' },
-  { pct: 70, label: 'COMPILING 3D SPATIAL SCENE TOPOLOGY' },
-  { pct: 90, label: 'MAPPING LIVING SYSTEM RELATIONSHIPS' },
-  { pct: 100, label: 'READY TO EXPLORE — LAUNCHING' },
+  { pct: 35, label: 'CALIBRATING DESIGN TOKENS & TYPOGRAPHY' },
+  { pct: 75, label: 'COMPILING 3D SPATIAL R3F CANVAS' },
+  { pct: 100, label: 'SYNCHRONIZING WORKSPACE DATA & READY' },
 ]
 
-export default memo(function Loader({ onDone }: LoaderProps) {
+export default memo(function Loader({ onDone, canvasReady, dataReady }: LoaderProps) {
   const reducedMotion = useReducedMotion()
   const [progress, setProgress] = useState(0)
   const [stageIdx, setStageIdx] = useState(0)
   const [isReady, setIsReady] = useState(false)
+  const [canSkip, setCanSkip] = useState(false)
   const [exiting, setExiting] = useState(false)
   const [muted, setMuted] = useState(isSoundMuted())
+
+  // Real Milestone Signals
+  const [fontsReady, setFontsReady] = useState(false)
+  const [internalCanvasReady, setInternalCanvasReady] = useState(false)
+  const [internalDataReady, setInternalDataReady] = useState(false)
 
   const { rotateX, rotateY, px, py } = useSpatialPointer(0.12)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const isDoneRef = useRef(false)
+  const mountTimeRef = useRef(performance.now())
+  const hasTriggeredCompleteRef = useRef(false)
   const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Listen to sound mute state
@@ -67,10 +81,64 @@ export default memo(function Loader({ onDone }: LoaderProps) {
     }
   }, [])
 
-  // Keyboard shortcut (Escape, Space, Enter) for instant skip
+  // Milestone 1: Document Fonts Ready (Weight: 35%)
+  useEffect(() => {
+    if (typeof document !== 'undefined' && document.fonts) {
+      document.fonts.ready
+        .then(() => setFontsReady(true))
+        .catch(() => setFontsReady(true))
+    } else {
+      setFontsReady(true)
+    }
+  }, [])
+
+  // Milestone 2: 3D Canvas Mount (Weight: 40%)
+  useEffect(() => {
+    if (canvasReady !== undefined) return
+    // Standalone fallback: wait for local canvas mount
+    const id = requestAnimationFrame(() => setInternalCanvasReady(true))
+    return () => cancelAnimationFrame(id)
+  }, [canvasReady])
+  const effectiveCanvasReady = canvasReady !== undefined ? canvasReady : internalCanvasReady
+
+  // Milestone 3: Initial Data & Session Check (Weight: 25%)
+  useEffect(() => {
+    if (dataReady !== undefined) return
+    let active = true
+    const checkSession = async () => {
+      try {
+        const token = useAuthStore.getState().accessToken
+        if (token) {
+          await auth.me()
+        }
+      } catch {
+        // Guest or expired session is valid
+      } finally {
+        if (active) setInternalDataReady(true)
+      }
+    }
+    checkSession()
+    return () => {
+      active = false
+    }
+  }, [dataReady])
+  const effectiveDataReady = dataReady !== undefined ? dataReady : internalDataReady
+
+  // Weighted progress calculation
+  const targetPct = (fontsReady ? 35 : 0) + (effectiveCanvasReady ? 40 : 0) + (effectiveDataReady ? 25 : 0)
+
+  // Skip button appears after 500ms
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCanSkip(true)
+    }, 500)
+    return () => clearTimeout(timer)
+  }, [])
+
+  // Keyboard shortcut: Escape ONLY (no Space or Enter to avoid form collisions)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['Space', 'Enter', 'Escape'].includes(e.code)) {
+      if (e.key === 'Escape' || e.code === 'Escape') {
         e.preventDefault()
         handleComplete()
       }
@@ -79,7 +147,7 @@ export default memo(function Loader({ onDone }: LoaderProps) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleComplete])
 
-  // Deterministic Honest Progress Cycle with real font & asset check
+  // Smooth interpolation towards weighted milestone percentage
   useEffect(() => {
     if (reducedMotion) {
       setProgress(100)
@@ -88,66 +156,48 @@ export default memo(function Loader({ onDone }: LoaderProps) {
       return
     }
 
-    let currentPct = 0
-    let lastTime = performance.now()
-    let frameId: number
-
-    // Check if fonts are ready
-    let fontsReady = false
-    if (document.fonts) {
-      document.fonts.ready.then(() => {
-        fontsReady = true
+    let animId: number
+    const step = () => {
+      setProgress((prev) => {
+        if (prev >= targetPct) return prev
+        const diff = targetPct - prev
+        const increment = Math.max(0.4, diff * 0.14)
+        return Math.min(targetPct, prev + increment)
       })
-    } else {
-      fontsReady = true
+      animId = requestAnimationFrame(step)
     }
 
-    const step = (now: number) => {
-      const delta = now - lastTime
-      lastTime = now
+    animId = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(animId)
+  }, [targetPct, reducedMotion, handleComplete])
 
-      // Staged progression
-      if (currentPct < 20) {
-        currentPct += delta * 0.05 // 0-20%: Kernel boot
-      } else if (currentPct < 45) {
-        currentPct += fontsReady ? delta * 0.045 : delta * 0.02 // 20-45%: Fonts & tokens
-      } else if (currentPct < 70) {
-        currentPct += delta * 0.04 // 45-70%: 3D Scene setup
-      } else if (currentPct < 90) {
-        currentPct += delta * 0.035 // 70-90%: Relationship mesh
-      } else if (currentPct < 100) {
-        currentPct += delta * 0.03 // 90-100%: Readiness lock
-      } else {
-        currentPct = 100
+  // Sync diagnostic stage index & step tick sound
+  useEffect(() => {
+    const nextStage = STAGES.findIndex((s) => progress <= s.pct)
+    const resolvedStage = nextStage === -1 ? STAGES.length - 1 : nextStage
+    setStageIdx((prev) => {
+      if (resolvedStage !== prev) {
+        playStepTick(resolvedStage)
       }
+      return resolvedStage
+    })
+  }, [progress])
 
-      currentPct = Math.min(100, currentPct)
-      setProgress(currentPct)
+  // Minimum 600ms display hold before triggering complete transition
+  useEffect(() => {
+    if (targetPct < 100 || progress < 99.5 || hasTriggeredCompleteRef.current) return
 
-      // Active stage sync
-      const nextStage = STAGES.findIndex((s) => currentPct <= s.pct)
-      const resolvedStage = nextStage === -1 ? STAGES.length - 1 : nextStage
-      setStageIdx((prev) => {
-        if (resolvedStage !== prev) {
-          playStepTick(resolvedStage)
-        }
-        return resolvedStage
-      })
+    setIsReady(true)
+    hasTriggeredCompleteRef.current = true
 
-      if (currentPct >= 100) {
-        setIsReady(true)
-        const readyHoldTimer = setTimeout(() => {
-          handleComplete()
-        }, 280)
-        return () => clearTimeout(readyHoldTimer)
-      } else {
-        frameId = requestAnimationFrame(step)
-      }
-    }
+    const elapsed = performance.now() - mountTimeRef.current
+    const minHoldRemaining = Math.max(0, 600 - elapsed)
+    const holdTimer = setTimeout(() => {
+      handleComplete()
+    }, minHoldRemaining + 200)
 
-    frameId = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(frameId)
-  }, [reducedMotion, handleComplete])
+    return () => clearTimeout(holdTimer)
+  }, [targetPct, progress, handleComplete])
 
   // 3D Geometric Hologram Centerpiece
   useEffect(() => {
@@ -260,15 +310,11 @@ export default memo(function Loader({ onDone }: LoaderProps) {
       role="dialog"
       aria-label="Schematic Workspace Initialization"
       aria-live="polite"
-      onClick={handleComplete}
-      className={`fixed inset-0 z-50 flex flex-col justify-between p-4 sm:p-8 bg-[#060E18] select-none cursor-pointer transition-all duration-500 overflow-hidden ${
+      className={`fixed inset-0 z-50 flex flex-col justify-between p-4 sm:p-8 bg-[#060E18] select-none transition-all duration-500 overflow-hidden ${
         exiting ? 'opacity-0 scale-105 blur-sm pointer-events-none' : 'opacity-100 scale-100'
       }`}
       style={{ height: '100svh' }}
     >
-      {/* ─── Ambient Glow Backdrop ─── */}
-      
-
       {/* ─── Canvas Hologram ─── */}
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full pointer-events-none" />
 
@@ -276,12 +322,9 @@ export default memo(function Loader({ onDone }: LoaderProps) {
       <header className="w-full flex items-center justify-between pointer-events-auto z-10">
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            toggleSound()
-          }}
+          onClick={toggleSound}
           aria-label={muted ? 'Enable sound' : 'Mute sound'}
-          className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors"
+          className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors cursor-pointer"
         >
           <div className="flex h-3 w-3.5 items-center justify-between">
             <div
@@ -330,8 +373,8 @@ export default memo(function Loader({ onDone }: LoaderProps) {
         {/* Diagnostic Checklist */}
         <div className="w-full max-w-sm rounded border border-chalk-line/15 bg-blueprint-ink/70 p-3.5 space-y-2 text-left font-mono text-[11px]">
           {STAGES.map((stg, i) => {
-            const isDone = stageIdx > i
-            const isCurrent = stageIdx === i
+            const isDone = stageIdx > i || progress >= stg.pct
+            const isCurrent = stageIdx === i && progress < stg.pct
             return (
               <div
                 key={stg.pct}
@@ -367,17 +410,20 @@ export default memo(function Loader({ onDone }: LoaderProps) {
             <span className="text-signal-cyan font-bold">
               {isReady ? 'CALIBRATION 100%' : `CALIBRATING: ${Math.round(progress)}%`}
             </span>
-            <span>PRESS SPACE / ESC TO ENTER</span>
+            <span>PRESS ESC TO SKIP</span>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handleComplete}
-          className="rounded border border-brass/50 bg-brass/15 px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-all shadow-lg"
-        >
-          {isReady ? 'ENTER WORKSPACE →' : 'SKIP INTRO ↗'}
-        </button>
+        {canSkip && (
+          <button
+            type="button"
+            onClick={handleComplete}
+            aria-label="Skip intro"
+            className="rounded border border-brass/50 bg-brass/15 px-6 py-2.5 font-mono text-xs font-bold uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-all shadow-lg cursor-pointer"
+          >
+            {isReady ? 'ENTER WORKSPACE →' : 'SKIP INTRO ↗'}
+          </button>
+        )}
       </footer>
     </div>
   )
