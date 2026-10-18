@@ -1,7 +1,8 @@
 """Schematic Machine Learning & Architecture Intelligence Package.
 
-Provides graph-theoretic, topological, and anomaly-detection intelligence
-for 3D living architecture schematics.
+Combines trained Gradient-Boosted Decision Tree (GBDT via scikit-learn) failure prediction
+with graph-theoretic topological algorithms (PageRank, Tarjan SCC, Articulation Points,
+Brandes Betweenness) and multivariate anomaly detection for 3D living architecture schematics.
 """
 from typing import Any
 from app.ml.graph_intelligence import (
@@ -12,6 +13,7 @@ from app.ml.graph_intelligence import (
 )
 from app.ml.anomaly_detector import AnomalyDetector, TelemetryDataPoint, AnomalyReport
 from app.ml.recommendation_engine import RecommendationEngine
+from app.ml.classifier import predict_node_criticality
 
 
 def analyze_architecture(
@@ -81,6 +83,7 @@ def analyze_architecture(
     analyzer = TopologyGraphAnalyzer(nodes, edges)
     analysis = analyzer.analyze()
     recommendations = RecommendationEngine.generate_recommendations(analysis)
+    ml_failure_predictions = predict_node_criticality(nodes, analysis)
 
     return {
         "reliability_score": analysis.reliability_score,
@@ -96,6 +99,7 @@ def analyze_architecture(
         "security_violations": analysis.security_violations,
         "blast_radii": analysis.blast_radii,
         "recommendations": recommendations,
+        "ml_failure_predictions": ml_failure_predictions,
         "node_count": len(nodes),
         "edge_count": len(edges),
     }
@@ -110,5 +114,6 @@ __all__ = [
     "TelemetryDataPoint",
     "AnomalyReport",
     "RecommendationEngine",
+    "predict_node_criticality",
     "analyze_architecture",
 ]

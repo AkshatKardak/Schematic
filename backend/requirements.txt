@@ -21,3 +21,5 @@ opentelemetry-api
 opentelemetry-sdk
 arq
 pytest-cov
+scikit-learn
+joblib

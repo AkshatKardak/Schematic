@@ -1,0 +1,24 @@
+{
+  "model_type": "GradientBoostingClassifier",
+  "library": "scikit-learn",
+  "feature_names": [
+    "in_degree",
+    "out_degree",
+    "betweenness",
+    "pagerank",
+    "redundancy",
+    "is_public",
+    "has_auth",
+    "blast_radius_pct"
+  ],
+  "n_samples": 1500,
+  "test_size": 300,
+  "metrics": {
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0
+  },
+  "target": "is_failure_critical",
+  "description": "Predicts whether an architecture node is a high-risk single point of failure based on topological graph features."
+}
