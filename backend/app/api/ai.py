@@ -1,8 +1,10 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from app.core.limiter import limiter
+from app.core.security import decode_access_token
 from app.core.deps import get_db, get_current_user
 from app.core.auth_deps import get_project_for_user, get_generation_for_user
 from app.models.user import User
@@ -34,6 +36,25 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def get_user_id_key(request: Request) -> str:
+    """Extract authenticated user ID from Authorization header or request state for per-user rate limiting."""
+    auth = request.headers.get("authorization")
+    if auth and auth.startswith("Bearer "):
+        token = auth.split(" ", 1)[1].strip()
+        try:
+            payload = decode_access_token(token)
+            sub = payload.get("sub")
+            if sub:
+                return f"user:{sub}"
+        except Exception:
+            pass
+    user = getattr(request.state, "user", None)
+    if user and hasattr(user, "id"):
+        return f"user:{user.id}"
+    from slowapi.util import get_remote_address
+    return get_remote_address(request)
+
+
 class TopologyAnalysisRequest(BaseModel):
     stages: list[dict[str, Any]] = Field(default_factory=list)
     connections: list[dict[str, Any]] | None = None
@@ -46,13 +67,23 @@ class ArchitectureQueryRequest(BaseModel):
 
 
 @router.post("/analyze-topology")
-async def analyze_topology_endpoint(body: TopologyAnalysisRequest):
+@limiter.limit("20/minute")
+async def analyze_topology_endpoint(
+    request: Request,
+    body: TopologyAnalysisRequest,
+    current_user: User = Depends(get_current_user),
+):
     """Run graph-theoretic topological risk and anomaly audit on architecture stages."""
     return analyze_architecture(body.stages, body.connections)
 
 
 @router.post("/query-copilot")
-async def query_copilot_endpoint(body: ArchitectureQueryRequest):
+@limiter.limit("20/minute")
+async def query_copilot_endpoint(
+    request: Request,
+    body: ArchitectureQueryRequest,
+    current_user: User = Depends(get_current_user),
+):
     """Conversational 3D Copilot: Answers questions, pinpoints nodes in 3D, and suggests architectural fixes."""
     analysis = analyze_architecture(body.stages, body.connections)
     q = body.query.lower().strip()
@@ -122,7 +153,12 @@ async def query_copilot_endpoint(body: ArchitectureQueryRequest):
 
 
 @router.post("/generate-scene", response_model=GenerateSceneResponse)
-async def generate_scene(body: GenerateSceneRequest):
+@limiter.limit("5/minute", key_func=get_user_id_key)
+async def generate_scene(
+    request: Request,
+    body: GenerateSceneRequest,
+    current_user: User = Depends(get_current_user),
+):
     """Generate a 3D spatial scene graph configuration from a natural language prompt via Gemini."""
     scene_config = await generate_scene_from_prompt_gemini(body.prompt)
     return GenerateSceneResponse(scene_config=scene_config)

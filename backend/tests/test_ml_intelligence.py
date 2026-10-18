@@ -45,6 +45,14 @@ def test_topology_security_audit():
 
 @pytest.mark.asyncio
 async def test_ml_api_endpoints(client: AsyncClient):
+    reg = await client.post("/api/v1/auth/register", json={
+        "email": "ml_test_user@example.com",
+        "password": "password123",
+        "name": "ML Tester",
+    })
+    token = reg.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
     stages = [
         {"id": "s1", "title": "Anycast Edge Ingress", "icon": "shield"},
         {"id": "s2", "title": "Kafka Message Broker", "icon": "layers", "redundancy": 1},
@@ -54,6 +62,7 @@ async def test_ml_api_endpoints(client: AsyncClient):
     # 1. Test /api/ai/analyze-topology
     res = await client.post(
         "/api/ai/analyze-topology",
+        headers=headers,
         json={"stages": stages},
     )
     assert res.status_code == 200
@@ -66,6 +75,7 @@ async def test_ml_api_endpoints(client: AsyncClient):
     # 2. Test /api/ai/query-copilot
     query_res = await client.post(
         "/api/ai/query-copilot",
+        headers=headers,
         json={"query": "Where are the single points of failure in this architecture?", "stages": stages},
     )
     assert query_res.status_code == 200
