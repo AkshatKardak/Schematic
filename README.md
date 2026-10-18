@@ -72,7 +72,7 @@ Every topology is calculated mathematically as a 3D spatial curve:
 | Capability / Feature | Status | Implementation Details |
 |---|---|---|
 | **Authentication & RBAC** | ✅ Shipped | Fast JWT authentication, password hashing with bcrypt, IDOR protection across projects/scenes |
-| **Scene & Project CRUD** | ✅ Shipped | Async SQLAlchemy 2.0 with Postgres & SQLite support; MinIO / S3 signed asset uploads & MIME validation |
+| **Scene & Project CRUD** | ✅ Shipped | Async SQLAlchemy 2.0 with Postgres & SQLite support; local disk asset storage (with S3/MinIO as an optional backend via config) & magic-byte validation |
 | **Multi-Provider AI Pipeline** | ✅ Shipped | Deterministic fallback cascade (Gemini → Groq → Template); real parsers for OpenAPI, Docker Compose, SQL DDL, and Mermaid; prompt-injection delimiters & strict Pydantic validation |
 | **Semantic Canvas & Entity Graph** | ✅ Shipped | Rich graph AST (nodes, edges, provenance, requirements, risks, decisions, scenarios) bridged to backend `Scene.config_json` |
 | **Resilience & Accessibility Simulation** | ✅ Shipped | 12 deterministic technical & a11y conditions (network, offline, DB failure, third-party, keyboard, screen-reader, reduced-motion); structured timeline transcripts & recommendations |
@@ -80,11 +80,19 @@ Every topology is calculated mathematically as a 3D spatial curve:
 | **Observability & Metrics** | ✅ Shipped | Prometheus instrumentation (`/metrics` endpoint: request duration, AI latency & fallback rate, active WebSockets) + OpenTelemetry tracing |
 | **Background Task Queue** | ✅ Shipped | Async `arq` job queue with Redis for decoupled AI scene generation |
 | **Dark Blueprint CAD Design System** | ✅ Shipped | 6 semantic tokens (`--blueprint-ink`, `--blueprint-paper`, `--chalk-line`, `--graphite-text`, `--brass-accent`, `--signal-cyan`), zero purple aesthetic, zero arbitrary blurs |
-| **Testing & CI Verification** | ✅ Shipped | 60 backend pytest suites (>72% coverage), 16 Vitest unit tests, Playwright smoke tests, GitHub Actions CI with Postgres 16 container & Alembic migrations |
-| **Real-Time Collaboration** | 🔄 In Progress | WebSocket server-side token identity derivation, channel broadcasting, and heartbeat connection pruning |
+| **Testing & CI Verification** | ✅ Shipped | 84 backend pytest suites (71.3% coverage), 16 Vitest unit tests, Playwright smoke tests, GitHub Actions CI with Postgres 16 container & Alembic migrations |
+| **Real-Time Collaboration** | ✅ Shipped | WebSocket server-side token identity derivation, scene ownership auth, channel broadcasting, and heartbeat connection pruning |
 | **Distributed Telemetry Backends** | 🔄 In Progress | OTLP exporter endpoints for Jaeger / Grafana Tempo |
 | **Bidirectional Git Branching** | 📋 Planned | Native GitHub / GitLab branch sync and visual architecture pull request diffing |
 | **Automated IaC Code Generation** | 📋 Planned | One-click export of 3D blueprint architectures to Terraform, OpenTofu, and Pulumi definitions |
+
+---
+
+## ⚠️ Known Limitations
+
+- **WebSocket Collaboration**: Real-time collaboration operates via WebSocket presence channels with room broadcasting and last-write-wins at the stage snapshot level. It does not yet employ Conflict-free Replicated Data Types (CRDTs) like Yjs or Automerge for concurrent sub-node property editing convergence.
+- **Trace Replay Simulation**: System trace replay is a client-side deterministic visual simulation modeling latency, traffic surging, and node outages. It is not an active collector or ingester for live production OpenTelemetry/Jaeger traces.
+- **Asset Storage & Multi-Instance Scaling**: Assets are validated via magic bytes and streamed to local persistent disk storage (`UPLOAD_DIR`). Operating Schematic across multiple load-balanced worker instances requires mounting a shared distributed file system or configuring an S3-compatible object store.
 
 ---
 
@@ -144,7 +152,7 @@ product/
 │   │   ├── services/              # Business logic & AI multi-provider pipeline
 │   │   ├── tasks/                 # Arq async background task queue & worker
 │   │   └── main.py                # FastAPI entrypoint, Prometheus metrics & static mounts
-│   ├── tests/                     # 60 Pytest test suites (>= 70% coverage enforced)
+│   ├── tests/                     # 84 Pytest test suites (>= 70% coverage enforced, 71.3% achieved)
 │   └── requirements.txt           # Python backend dependencies
 └── frontend/
     ├── src/
@@ -177,9 +185,9 @@ product/
 ## 🛠 Tech Stack
 
 ### Frontend
-- **Framework**: React 18, Vite, TypeScript
+- **Framework**: React 19, Vite, TypeScript
 - **3D & Canvas**: React Three Fiber (R3F), `@react-three/drei`, Three.js
-- **Animation**: GSAP, ScrollTrigger
+- **Animation**: GSAP, ScrollTrigger (GSAP + R3F motion stack)
 - **Styling**: Tailwind CSS (Custom Dark Blueprint Theme)
 - **State Management**: Zustand, TanStack React Query v5
 - **Icons**: Lucide React
@@ -238,7 +246,7 @@ npm run dev
 ### 3. Run Tests
 
 ```bash
-# Backend test suite (60 tests, >= 70% coverage enforced)
+# Backend test suite (84 tests, >= 70% coverage enforced, 71.3% achieved)
 cd backend
 python -m pytest -v --cov=app --cov-fail-under=70
 

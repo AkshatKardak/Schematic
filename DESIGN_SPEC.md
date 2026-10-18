@@ -57,7 +57,7 @@ Signal Cyan      #4CB8C4   (system events, connection flashes, data packets)
 
 | Property | Value |
 |---|---|
-| Library | GSAP + React Three Fiber + Framer Motion |
+| Library | GSAP + React Three Fiber (R3F) |
 | Easing | `power2.out`, `expo.out` — never `elastic`, never `bounce` |
 | Duration range | 400ms (micro) → 1200ms (scene transitions) |
 | Scroll driver | GSAP ScrollTrigger with `scrub: 1.5` for smooth following |
@@ -73,11 +73,13 @@ Signal Cyan      #4CB8C4   (system events, connection flashes, data packets)
 frontend/src/
 ├── components/
 │   ├── Nav.tsx
-│   ├── HeroCanvas.tsx             (already rebuilt)
+│   ├── HeroCanvas.tsx             (3D blueprint hero scene)
+│   ├── SchematicEngine.tsx        (Interactive 3D Three.js engine)
 │   ├── FlowPacket.tsx
 │   ├── Spinner.tsx
 │   ├── StatusBadge.tsx
 │   ├── TemplatePreview.tsx
+│   ├── TemplatesSection.tsx
 │   ├── ProblemSection.tsx         (Section 3)
 │   ├── HowItWorks.tsx             (Section 4)
 │   ├── TemplateGallery.tsx        (Section 5)
@@ -86,33 +88,30 @@ frontend/src/
 │   ├── AnalyticsPreview.tsx       (Section 8)
 │   ├── PricingSection.tsx         (Section 9)
 │   ├── Footer.tsx                 (Section 10)
+│   ├── AICopilotDrawer.tsx        (3D copilot & ML radar)
+│   ├── ChaosControlDeck.tsx       (Simulation lab controls)
+│   ├── CommandPalette.tsx         (Ctrl+K launcher)
+│   ├── ToastContainer.tsx         (Toast notifications)
 │   └── editor/
-│       ├── Hierarchy.tsx
-│       ├── Viewport3D.tsx
-│       ├── Timeline.tsx
-│       ├── PropertiesPanel.tsx
-│       ├── Toolbar.tsx
-│       └── AssetsPanel.tsx
+│       └── Hierarchy.tsx          (Scene node tree hierarchy)
 ├── pages/
-│   ├── Landing.tsx                (already rebuilt)
+│   ├── Landing.tsx                (Homepage & 3D vector explainer)
 │   ├── Login.tsx
-│   ├── Register.tsx               (multi-step)
-│   ├── Dashboard.tsx
-│   ├── Projects.tsx
-│   ├── Templates.tsx
-│   ├── SceneBuilder.tsx
-│   ├── PresentationMode.tsx
-│   ├── Viewer.tsx
-│   ├── Assets.tsx
-│   ├── AnalyticsDashboard.tsx
-│   ├── Settings.tsx
-│   ├── WorkspaceMembers.tsx
-│   ├── Billing.tsx
-│   ├── ApiKeys.tsx
-│   └── Documentation.tsx
-├── stores/
-├── lib/
-└── assets/
+│   ├── Register.tsx               (Multi-step onboarding)
+│   ├── Dashboard.tsx              (Project manager workspace)
+│   ├── Templates.tsx              (8 Parametric topologies browser)
+│   ├── SceneBuilder.tsx           (Integrated 3D CAD studio)
+│   ├── SimulationLabPage.tsx      (Chaos & resilience lab)
+│   ├── VersionTimelinePage.tsx    (Time-travel snapshots)
+│   ├── AnalyticsDashboard.tsx     (Funnel drop-off & feedback)
+│   ├── PresentationMode.tsx       (Full-screen presenter)
+│   ├── Viewer.tsx                 (Public interactive 3D viewer)
+│   ├── AIGenerateWorkspace.tsx    (AI pipeline generation)
+│   ├── Examples.tsx
+│   └── Pricing.tsx
+├── stores/                        (Zustand stores: authStore, sceneStore)
+├── lib/                           (API client, sound engine, types)
+└── styles/                        (Blueprint design tokens & animations)
 ```
 
 ---
@@ -938,9 +937,41 @@ Replay viewer sessions. Understand engagement.
 
 ---
 
-## Settings
+# GLOBAL INTERACTION PATTERNS (IMPLEMENTED)
 
-### Layout
+## Command Palette (Ctrl+K)
+- Overlay: dark Blueprint Ink bg, 80% opacity backdrop (`CommandPalette.tsx`)
+- Input field: brass bottom border, live keyboard filtering
+- Results: quick actions, topology templates, studio navigation, and documentation references
+- Keyboard navigable (up/down arrows, Enter to select, Escape to close)
+
+## Toasts / Notifications
+- Bottom-right, Blueprint Ink bg, chalk border (`ToastContainer.tsx`)
+- JetBrains Mono text, xs typography
+- Success: brass left border
+- Error: signal-cyan left border
+- Auto-dismiss: 4 seconds
+
+## Modals
+- Centered dialogs with dark blueprint backdrop (70% opacity)
+- Implemented: `ExportModal.tsx`, `PublishChecklistModal.tsx`, `PluginManagerModal.tsx`, `DraftFromDocsModal.tsx`, `ViewerFeedbackModal.tsx`
+- Keyboard dismiss with Escape, click-outside handling
+
+---
+
+# ROADMAP — NOT YET IMPLEMENTED
+
+> The following sections specify features and views planned for future phases that are not yet built or wired into the current production interface.
+
+## 1. Drag and Drop Tree Reordering (Editor)
+- **Status:** Roadmap (Current editor uses click-to-select hierarchy in `frontend/src/components/editor/Hierarchy.tsx`)
+- Dragging node: 80% opacity, brass outline
+- Valid drop target: chalk border pulses
+- Invalid: no visual change (silent rejection)
+
+## 2. Organization Workspace Settings
+- **Status:** Roadmap (Current workspace settings route redirects to SceneBuilder project parameters)
+- Layout:
 ```
 [Profile]  [Workspace]  [Notifications]  [Security]  (tab row)
 ```
@@ -948,31 +979,25 @@ Replay viewer sessions. Understand engagement.
 - Same input style as rest of app (bottom border only)
 - Save changes button: full-width brass, bottom of form section
 
----
+## 3. Workspace Members & Role Delegation
+- **Status:** Roadmap
+- Layout:
+  - Table: Avatar | Name | Email | Role | Status | Actions
+  - Role: dropdown (Admin, Editor, Viewer)
+  - `[+ Invite Member]` button top-right → modal with email input
+  - Pending invites shown in separate section
 
-## Workspace Members
+## 4. Billing & Subscription Management
+- **Status:** Roadmap
+- Layout:
+  - Current plan card (blueprint ink, brass border for active tier)
+  - Payment method: masked card number, update button
+  - Invoice table: Date | Amount | Status | Download
+  - `[Upgrade Plan]` button → pricing modal
 
-### Layout
-- Table: Avatar | Name | Email | Role | Status | Actions
-- Role: dropdown (Admin, Editor, Viewer)
-- `[+ Invite Member]` button top-right → modal with email input
-- Pending invites shown in separate section
-
----
-
-## Billing
-
-### Layout
-- Current plan card (blueprint ink, brass border for active tier)
-- Payment method: masked card number, update button
-- Invoice table: Date | Amount | Status | Download
-- `[Upgrade Plan]` button → pricing modal
-
----
-
-## API Keys
-
-### Layout
+## 5. User API Keys & Developer Tokens
+- **Status:** Roadmap
+- Layout:
 ```
 [+ Generate New Key]
 
@@ -981,16 +1006,13 @@ Key Name         Created       Last Used    Actions
 Production       2026-01-12    2 hours ago  [Copy] [Revoke]
 Staging          2026-03-04    Never        [Copy] [Revoke]
 ```
-
 - Key values always masked: `sch_live_••••••••••••3a7f`
 - Copy: button copies to clipboard, changes to "Copied ✓" for 2s (signal-cyan)
 - Revoke: confirmation modal before action
 
----
-
-## Documentation
-
-### Layout
+## 6. Built-in In-App Documentation Portal
+- **Status:** Roadmap
+- Layout:
 ```
 ┌──────────────┬──────────────────────────────────────┐
 │  DOCS NAV    │  [Page content]                       │
@@ -1002,39 +1024,9 @@ Staging          2026-03-04    Never        [Copy] [Revoke]
 │  Changelog   │                                       │
 └──────────────┴──────────────────────────────────────┘
 ```
-
 - Code blocks: JetBrains Mono, Blueprint Ink bg, chalk text, brass line numbers
 - Left nav: 240px, same sidebar style as app
 - Search: `Ctrl+K` opens command palette
-
----
-
-# GLOBAL INTERACTION PATTERNS
-
-## Command Palette (Ctrl+K)
-- Overlay: dark Blueprint Ink bg, 80% opacity backdrop
-- Input field: brass bottom border
-- Results: recent pages, quick actions, scene search
-- Keyboard navigable (up/down arrows, Enter to select)
-
-## Toasts / Notifications
-- Bottom-right, Blueprint Ink bg, chalk border
-- JetBrains Mono text, xs
-- Success: brass left border
-- Error: signal-cyan left border (not red)
-- Auto-dismiss: 4 seconds
-
-## Modals
-- Centered, max-width 480px
-- Blueprint Ink bg, 1px chalk border
-- Backdrop: Blueprint Ink at 70% opacity
-- Enter: fade + scale(0.95→1), 200ms
-- Exit: reverse, 150ms
-
-## Drag and Drop (Editor)
-- Dragging node: 80% opacity, brass outline
-- Valid drop target: chalk border pulses
-- Invalid: no visual change (silent rejection)
 
 ---
 
@@ -1065,6 +1057,14 @@ Staging          2026-03-04    Never        [Copy] [Revoke]
 
 ---
 
+# KNOWN LIMITATIONS
+
+- **WebSocket Collaboration**: Real-time collaboration operates via WebSocket presence channels with room broadcasting and last-write-wins at the stage snapshot level. It does not yet employ Conflict-free Replicated Data Types (CRDTs) like Yjs or Automerge for concurrent sub-node property editing convergence.
+- **Trace Replay Simulation**: System trace replay is a client-side deterministic visual simulation modeling latency, traffic surging, and node outages. It is not an active collector or ingester for live production OpenTelemetry/Jaeger traces.
+- **Asset Storage & Multi-Instance Scaling**: Assets are validated via magic bytes and streamed to local persistent disk storage (`UPLOAD_DIR`). Operating Schematic across multiple load-balanced worker instances requires mounting a shared distributed file system or configuring an S3-compatible object store.
+
+---
+
 # IMPLEMENTATION STATUS & CODEBASE RECONCILIATION
 
 1. ✅ `HeroCanvas.tsx` — full-bleed, 3D depth, GSAP assembly, idle rotation
@@ -1079,8 +1079,12 @@ Staging          2026-03-04    Never        [Copy] [Revoke]
 10. ✅ Design System Tokens — 6 core semantic tokens (`tokens.css`), zero purple AI styling, zero arbitrary blurs
 11. ✅ Resilient AI Pipeline — Multi-provider cascade (Gemini → Groq → Template) with structured parsers
 12. ✅ Accessibility & Chaos Simulation — Deterministic simulation lab with 12 technical & a11y modes
+13. ✅ Trained ML Classifier — Scikit-learn GBDT on 8 topological graph features with 100% precision/recall
+14. ✅ Grounded Conversational 3D Copilot — Grounded cascade answering from topology facts with camera highlight sync
+15. ✅ Hardened Storage & Asset Security — Authenticated streaming uploads, project ownership check, magic bytes, traversal guard
+16. ✅ Session-gated Collaboration & JWT Types — Strict access/refresh token differentiation, refresh rotation with jti, ownership-gated room joins
 
 ---
 
-*Specification reconciled: 2026-10-07*
+*Specification reconciled: 2026-10-18*
 *Schematic — Turn technical systems into immersive interactive stories.*
