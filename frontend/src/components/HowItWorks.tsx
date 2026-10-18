@@ -119,6 +119,8 @@ export default function HowItWorks() {
   const [scrollProgress, setScrollProgress] = useState(0)
   const reducedMotion = useReducedMotion()
 
+  const runwayHeightVh = Math.max(100, STAGES.length * 70) // 4 stages = 280vh
+
   useEffect(() => {
     if (reducedMotion) return
 
@@ -127,7 +129,10 @@ export default function HowItWorks() {
       if (!el) return
       const rect = el.getBoundingClientRect()
       const scrollableDistance = el.offsetHeight - window.innerHeight
-      if (scrollableDistance <= 0) return
+      if (scrollableDistance <= 0) {
+        setScrollProgress(0)
+        return
+      }
 
       const progress = Math.min(Math.max(-rect.top / scrollableDistance, 0), 1)
       setScrollProgress(progress)
@@ -147,22 +152,46 @@ export default function HowItWorks() {
       id="how-it-works"
       className="relative z-20 bg-blueprint-ink border-t border-chalk-line/20 text-chalk-line"
       style={{
-        minHeight: reducedMotion ? 'auto' : '400vh',
+        minHeight: reducedMotion ? 'auto' : `${runwayHeightVh}vh`,
       }}
       aria-label="How Schematic Works"
     >
-      {/* Sticky Viewport Stage */}
+      {/* Sticky Viewport Stage (no trailing gap, overflow hidden) */}
       <div className="sticky top-0 h-screen w-full flex flex-col justify-center px-6 md:px-16 lg:px-24 overflow-hidden">
+        {/* Right-Side Intentional Progress Rail Affordance */}
+        {!reducedMotion && (
+          <aside
+            className="hidden md:flex absolute right-4 lg:right-8 top-1/2 -translate-y-1/2 flex-col items-center gap-2 z-10 pointer-events-none select-none"
+            aria-hidden="true"
+          >
+            <span className="font-mono text-[11px] text-brass font-bold tracking-widest">
+              {activeStage.num}
+              <span className="text-chalk-line/30 ml-0.5">/ 04</span>
+            </span>
+            <div className="h-24 w-0.5 bg-chalk-line/15 rounded-full relative overflow-hidden">
+              <div
+                className="absolute top-0 left-0 w-full bg-brass rounded-full transition-all duration-75"
+                style={{
+                  height: `${Math.min(100, Math.max(10, scrollProgress * 100))}%`,
+                }}
+              />
+            </div>
+            <span className="font-mono text-[8px] uppercase tracking-widest text-chalk-line/40 rotate-90 mt-2">
+              SCROLL
+            </span>
+          </aside>
+        )}
+
         <div className="max-w-6xl mx-auto w-full">
-          {/* Section Header */}
-          <div className="mb-8 border-b border-chalk-line/10 pb-4">
-            <div className="flex items-center gap-2 mb-2">
+          {/* Section Header (compact margins to prevent vertical overflow) */}
+          <div className="mb-4 md:mb-6 border-b border-chalk-line/10 pb-3">
+            <div className="flex items-center gap-2 mb-1.5">
               <span className="h-2 w-2 rounded-full bg-brass" />
               <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
                 PROCESS &amp; WORKFLOW
               </span>
             </div>
-            <h2 className="font-display font-bold text-2xl md:text-4xl uppercase tracking-tight text-chalk-line">
+            <h2 className="font-display font-bold text-2xl md:text-3xl lg:text-4xl uppercase tracking-tight text-chalk-line">
               How Schematic Works.
             </h2>
             <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-1 max-w-xl">
@@ -171,9 +200,9 @@ export default function HowItWorks() {
           </div>
 
           {/* Interactive Stepper with Thin Brass Vertical Connector */}
-          <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-8 md:gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 md:gap-10 items-center">
             {/* Left: Stages List with Vertical Connector that grows downward */}
-            <div className="relative pl-6 py-2">
+            <div className="relative pl-6 py-1">
               {/* Background connector track */}
               <div className="absolute left-2 top-3 bottom-3 w-px bg-chalk-line/15" />
               {/* Thin brass vertical connector that grows downward on scroll */}
@@ -184,7 +213,7 @@ export default function HowItWorks() {
                 }}
               />
 
-              <div className="space-y-6">
+              <div className="space-y-5">
                 {STAGES.map((s, idx) => {
                   const isCurrent = activeIdx === idx
                   const isPassed = activeIdx >= idx
@@ -215,8 +244,8 @@ export default function HowItWorks() {
             </div>
 
             {/* Right: Active Stage Display Card */}
-            <div className="rounded-sm border border-chalk-line/25 bg-blueprint-ink p-6 md:p-8">
-              <div className="flex items-center justify-between border-b border-chalk-line/10 pb-3 mb-4">
+            <div className="rounded-sm border border-chalk-line/25 bg-blueprint-ink p-5 md:p-7 shadow-lg">
+              <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2.5 mb-3">
                 <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
                   STAGE {activeStage.num} // {activeStage.label}
                 </span>
@@ -226,21 +255,21 @@ export default function HowItWorks() {
               </div>
 
               {/* Stage Diagram Graphic */}
-              <div className="rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 p-3 mb-6">
+              <div className="rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 p-2.5 mb-4 max-h-36 flex items-center justify-center">
                 <StageDiagram index={activeIdx} />
               </div>
 
               {/* Title & Body (concise, <= 2 sentences) */}
-              <h3 className="font-display font-bold text-lg md:text-xl uppercase tracking-tight text-blueprint-paper mb-2">
+              <h3 className="font-display font-bold text-base md:text-lg uppercase tracking-tight text-blueprint-paper mb-1.5">
                 {activeStage.title}
               </h3>
-              <p className="font-display text-xs md:text-sm text-chalk-line/80 leading-relaxed mb-4">
+              <p className="font-display text-xs md:text-sm text-chalk-line/80 leading-relaxed mb-3">
                 {activeStage.body}
               </p>
 
               {/* Technical Detail */}
-              <div className="border-t border-chalk-line/10 pt-3 font-mono text-[11px] text-chalk-line/60 leading-relaxed">
-                <span className="text-brass font-bold block mb-1">EXECUTION TRACE:</span>
+              <div className="border-t border-chalk-line/10 pt-2.5 font-mono text-[11px] text-chalk-line/60 leading-relaxed">
+                <span className="text-brass font-bold block mb-0.5">EXECUTION TRACE:</span>
                 {activeStage.detail}
               </div>
             </div>
