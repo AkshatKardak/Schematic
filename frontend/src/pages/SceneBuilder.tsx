@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback, useRef } from 'react'
+import { useMemo, useState, useCallback, useRef, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm, useFieldArray } from 'react-hook-form'
@@ -8,6 +8,7 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Line, OrbitControls, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import api from '../lib/api'
+import { useUIStore } from '../stores/uiStore'
 import type { Scene, TemplateType, HealthScore } from '../lib/types'
 import StatusBadge from '../components/StatusBadge'
 import InlinePulse from '../components/Spinner'
@@ -301,15 +302,35 @@ export default function SceneBuilder() {
     [sendCursor]
   )
 
-  const { data: scene, isLoading } = useQuery<Scene>({
+  const showToast = useUIStore((s) => s.showToast)
+
+  const { data: scene, isLoading, isError, error } = useQuery<Scene>({
     queryKey: ['scene', id],
-    queryFn: () => api.get(`/projects/${id}/scenes`),
+    queryFn: async () => {
+      const res = await api.get(`/projects/${id}/scenes`)
+      const list = res.data
+      return Array.isArray(list) ? list[0] : list
+    },
     enabled: !!id,
+    retry: (failureCount, err: any) => {
+      if (err?.response?.status === 404 || err?.status === 404) return false
+      return failureCount < 1
+    },
   })
+
+  useEffect(() => {
+    if (isError && error) {
+      const status = (error as any)?.response?.status || (error as any)?.status
+      if (status === 404) {
+        showToast('Project not found', 'error')
+        navigate('/dashboard', { replace: true })
+      }
+    }
+  }, [isError, error, navigate, showToast])
 
   const { data: healthData, isLoading: isHealthLoading } = useQuery<HealthScore>({
     queryKey: ['scene-health', scene?.id],
-    queryFn: () => api.get(`/scenes/${scene?.id}/health`),
+    queryFn: () => api.get(`/scenes/${scene?.id}/health`).then((r) => r.data),
     enabled: !!scene?.id,
   })
 
@@ -338,6 +359,16 @@ export default function SceneBuilder() {
     newStages.forEach((s) => {
       append({ title: s.title, description: s.description, color: '#4CB8C4', presenter_notes: '' })
     })
+  }
+
+  if (isError && ((error as any)?.response?.status === 404 || (error as any)?.status === 404)) {
+    return (
+      <div className="min-h-screen bg-blueprint-ink flex items-center justify-center">
+        <p className="font-mono text-xs uppercase tracking-widest text-chalk-line/60">
+          Project not found. Redirecting to dashboard…
+        </p>
+      </div>
+    )
   }
 
   if (isLoading) {

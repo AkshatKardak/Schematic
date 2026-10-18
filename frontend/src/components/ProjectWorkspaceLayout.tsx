@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { Link, useLocation, useParams, useNavigate } from 'react-router-dom'
 import {
   Folder,
@@ -16,6 +16,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import { useProject, useScenesForProject, usePublishScene } from '../lib/hooks'
+import { useUIStore } from '../stores/uiStore'
 
 interface Props {
   children: React.ReactNode
@@ -26,11 +27,38 @@ export default function ProjectWorkspaceLayout({ children, activeTab }: Props) {
   const { id } = useParams<{ id: string }>()
   const location = useLocation()
   const navigate = useNavigate()
+  const showToast = useUIStore((s) => s.showToast)
 
   const projectId = id || '1'
-  const { data: project, isLoading: projLoading } = useProject(projectId)
-  const { data: scenes = [] } = useScenesForProject(projectId)
+  const { data: project, isLoading: projLoading, isError: projError, error: projErr } = useProject(projectId)
+  const { data: scenes = [], isError: scenesError, error: scenesErr } = useScenesForProject(projectId)
   const publishMutation = usePublishScene()
+
+  useEffect(() => {
+    const err = projErr || scenesErr
+    const isErr = projError || scenesError
+    if (isErr && err) {
+      const status = (err as any)?.response?.status || (err as any)?.status
+      if (status === 404) {
+        showToast('Project not found', 'error')
+        navigate('/dashboard', { replace: true })
+      }
+    }
+  }, [projError, scenesError, projErr, scenesErr, navigate, showToast])
+
+  const is404 =
+    (projError && ((projErr as any)?.response?.status === 404 || (projErr as any)?.status === 404)) ||
+    (scenesError && ((scenesErr as any)?.response?.status === 404 || (scenesErr as any)?.status === 404))
+
+  if (is404) {
+    return (
+      <div className="min-h-screen bg-blueprint-ink flex items-center justify-center">
+        <p className="font-mono text-xs uppercase tracking-widest text-chalk-line/60">
+          Project not found. Redirecting to dashboard…
+        </p>
+      </div>
+    )
+  }
 
   const currentScene = scenes[0]
   const isPublished = currentScene?.status === 'published'

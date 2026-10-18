@@ -33,6 +33,10 @@ export function useProject(id: string | number) {
     queryKey: ['project', id],
     queryFn: () => projects.get(id),
     enabled: Boolean(id),
+    retry: (failureCount, error: any) => {
+      if (error?.response?.status === 404 || error?.status === 404) return false
+      return failureCount < 1
+    },
   })
 }
 
@@ -69,6 +73,10 @@ export function useScenesForProject(projectId: string | number) {
     queryKey: ['scenes', projectId],
     queryFn: () => scenes.listForProject(projectId),
     enabled: Boolean(projectId),
+    retry: (failureCount, error: any) => {
+      if (error?.response?.status === 404 || error?.status === 404) return false
+      return failureCount < 1
+    },
   })
 }
 

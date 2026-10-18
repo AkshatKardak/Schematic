@@ -4,42 +4,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { api } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
+import { useUIStore } from '../stores/uiStore'
 import type { Project } from '../lib/types'
 import InlinePulse from '../components/Spinner'
 import SpatialCard from '../components/SpatialCard'
 import AISceneGeneratorModal from '../components/AISceneGeneratorModal'
 import PluginManagerModal from '../components/PluginManagerModal'
 import LoginAnimationOverlay from '../components/LoginAnimationOverlay'
-
-const MOCK_PROJECTS: Project[] = [
-  {
-    id: 101,
-    owner_id: 1,
-    name: 'Quantum Payment Flow Explainer',
-    description: 'Interactive 3D visualization of multi-step cryptographic transaction processing.',
-    visibility: 'private',
-    created_at: new Date(Date.now() - 86400000 * 3).toISOString(),
-    updated_at: new Date(Date.now() - 3600000 * 4).toISOString(),
-  },
-  {
-    id: 102,
-    owner_id: 1,
-    name: 'High-Frequency Order Matching Engine',
-    description: 'Real-time telemetry and order execution pipeline animation.',
-    visibility: 'public',
-    created_at: new Date(Date.now() - 86400000 * 7).toISOString(),
-    updated_at: new Date(Date.now() - 86400000 * 1).toISOString(),
-  },
-  {
-    id: 103,
-    owner_id: 1,
-    name: 'AI Agent Swarm Architecture',
-    description: 'Decentralized autonomous node communication and consensus flow.',
-    visibility: 'private',
-    created_at: new Date(Date.now() - 86400000 * 12).toISOString(),
-    updated_at: new Date(Date.now() - 86400000 * 2).toISOString(),
-  },
-]
 
 const PAGE_SIZE = 20
 
@@ -48,12 +19,12 @@ export default function Dashboard() {
   const queryClient = useQueryClient()
   const user = useAuthStore((state) => state.user)
   const clearAuth = useAuthStore((state) => state.clearAuth)
+  const showToast = useUIStore((state) => state.showToast)
 
   const [rawSearch, setRawSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filter, setFilter] = useState<'all' | 'private' | 'link_shared'>('all')
   const [currentPage, setCurrentPage] = useState(1)
-  const [localProjects, setLocalProjects] = useState<Project[]>(MOCK_PROJECTS)
   const [isCreating, setIsCreating] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
   const [isAIModalOpen, setIsAIModalOpen] = useState(false)
@@ -70,9 +41,11 @@ export default function Dashboard() {
   }, [rawSearch])
 
   const {
-    data: fetchedProjects = [],
+    data: projects = [],
     isLoading,
     isError,
+    error,
+    refetch,
   } = useQuery<Project[]>({
     queryKey: ['projects'],
     queryFn: async () => {
@@ -82,35 +55,23 @@ export default function Dashboard() {
     retry: 1,
   })
 
-  const projects = !isError && fetchedProjects.length > 0 ? fetchedProjects : localProjects
-
   const createProjectMutation = useMutation({
     mutationFn: async (name: string) => {
-      try {
-        const response = await api.post<Project>('/projects', {
-          name: name || 'Untitled Project',
-          description: '3D Schematic Flow Explainer',
-        })
-        return response.data
-      } catch (e) {
-        const newProj: Project = {
-          id: Date.now(),
-          owner_id: Number(user?.id || 1),
-          name: name || 'Untitled Project',
-          description: '3D Schematic Flow Explainer',
-          visibility: 'private',
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }
-        setLocalProjects((prev) => [newProj, ...prev])
-        return newProj
-      }
+      const response = await api.post<Project>('/projects', {
+        name: name || 'Untitled Project',
+        description: '3D Schematic Flow Explainer',
+      })
+      return response.data
     },
     onSuccess: (project) => {
       queryClient.invalidateQueries({ queryKey: ['projects'] })
       setIsCreating(false)
       setNewProjectName('')
       navigate(`/projects/${project.id}/edit`)
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.detail || err?.message || 'Failed to create project'
+      showToast(typeof msg === 'string' ? msg : 'Failed to create project', 'error')
     },
   })
 
@@ -119,8 +80,10 @@ export default function Dashboard() {
     try {
       await api.delete(`/projects/${id}`)
       queryClient.invalidateQueries({ queryKey: ['projects'] })
-    } catch {
-      setLocalProjects((prev) => prev.filter((p) => String(p.id) !== id))
+      showToast('Project deleted', 'info')
+    } catch (err: any) {
+      const msg = err?.response?.data?.detail || err?.message || 'Failed to delete project'
+      showToast(typeof msg === 'string' ? msg : 'Failed to delete project', 'error')
     }
   }
 
@@ -340,7 +303,7 @@ export default function Dashboard() {
 
         {/* Loading Skeleton */}
         {isLoading && (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div data-testid="projects-loading-skeleton" className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3, 4, 5, 6].map((item) => (
               <div
                 key={item}
@@ -354,8 +317,69 @@ export default function Dashboard() {
           </div>
         )}
 
+        {/* Error State with Retry */}
+        {!isLoading && isError && (
+          <div data-testid="projects-error-state" className="flex flex-col items-center justify-center rounded border border-oxide-red/30 bg-blueprint-ink/60 p-12 text-center my-8">
+            <div className="h-2.5 w-2.5 rounded-full bg-oxide-red mb-3" />
+            <h3 className="font-heading text-base font-bold uppercase tracking-tight text-chalk-line mb-1">
+              Failed to load schematics
+            </h3>
+            <p className="font-body text-xs text-chalk-line/60 max-w-sm mb-5">
+              {(error as any)?.response?.data?.detail || (error as any)?.message || 'An error occurred while fetching your projects.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="rounded border border-brass/50 bg-brass/10 px-5 py-2 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-colors font-bold"
+            >
+              ↻ Retry
+            </button>
+          </div>
+        )}
+
+        {/* Empty State when zero projects exist */}
+        {!isLoading && !isError && projects.length === 0 && (
+          <div data-testid="empty-projects-state" className="flex flex-col items-center justify-center rounded border border-chalk-line/15 bg-blueprint-ink/40 p-12 text-center my-8">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-brass/30 bg-brass/10 text-brass mb-4">
+              <span className="text-xl">✦</span>
+            </div>
+            <h3 className="font-heading text-lg font-bold uppercase tracking-tight text-chalk-line mb-2">
+              No projects yet
+            </h3>
+            <p className="font-body text-xs text-chalk-line/60 max-w-sm mb-6">
+              Get started by creating your first 3D spatial schematic or generate one from documentation using AI.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsCreating(true)}
+              className="rounded bg-brass px-6 py-2.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-colors"
+            >
+              + Create Schematic
+            </button>
+          </div>
+        )}
+
+        {/* Filter Mismatch State */}
+        {!isLoading && !isError && projects.length > 0 && paginatedProjects.length === 0 && (
+          <div className="rounded border border-chalk-line/15 bg-blueprint-ink/30 p-10 text-center my-8">
+            <p className="font-mono text-xs uppercase tracking-widest text-chalk-line/60">
+              No schematics match the filter criteria
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setRawSearch('')
+                setFilter('all')
+              }}
+              className="mt-4 font-mono text-xs text-brass hover:underline uppercase tracking-wider"
+            >
+              Clear Filters
+            </button>
+          </div>
+        )}
+
         {/* Grid of Projects */}
-        {!isLoading && paginatedProjects.length > 0 && (
+        {!isLoading && !isError && paginatedProjects.length > 0 && (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {paginatedProjects.map((project) => (
               <SpatialCard
