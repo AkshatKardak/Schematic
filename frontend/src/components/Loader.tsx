@@ -13,9 +13,6 @@
 import { useEffect, useState, useRef, useCallback, memo } from 'react'
 import { useSpatialPointer } from '../lib/useSpatialPointer'
 import {
-  isSoundMuted,
-  toggleSound,
-  subscribeToSound,
   playStepTick,
   playWarpLaunchSound,
 } from '../lib/soundEngine'
@@ -42,7 +39,6 @@ export default memo(function Loader({ onDone, canvasReady, dataReady }: LoaderPr
   const [isReady, setIsReady] = useState(false)
   const [canSkip, setCanSkip] = useState(false)
   const [exiting, setExiting] = useState(false)
-  const [muted, setMuted] = useState(isSoundMuted())
 
   // Real Milestone Signals
   const [fontsReady, setFontsReady] = useState(false)
@@ -56,10 +52,6 @@ export default memo(function Loader({ onDone, canvasReady, dataReady }: LoaderPr
   const hasTriggeredCompleteRef = useRef(false)
   const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  // Listen to sound mute state
-  useEffect(() => {
-    return subscribeToSound((m) => setMuted(m))
-  }, [])
 
   // Complete & Transition handler
   const handleComplete = useCallback(() => {
@@ -320,32 +312,14 @@ export default memo(function Loader({ onDone, canvasReady, dataReady }: LoaderPr
 
       {/* ─── Top Telemetry Bar ─── */}
       <header className="w-full flex items-center justify-between pointer-events-auto z-10">
-        <button
-          type="button"
-          onClick={toggleSound}
-          aria-label={muted ? 'Enable sound' : 'Mute sound'}
-          className="flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors cursor-pointer"
-        >
-          <div className="flex h-3 w-3.5 items-center justify-between">
-            <div
-              className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`}
-              style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.9)' }}
-            />
-            <div
-              className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`}
-              style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.5)' }}
-            />
-            <div
-              className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`}
-              style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(1.0)' }}
-            />
-          </div>
-          <span>Sound: {muted ? 'locked' : 'live'}</span>
-        </button>
+        <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
+          <span className="h-2 w-2 rounded-full bg-brass animate-pulse" />
+          <span>SCHEMATIC // INITIALIZATION</span>
+        </div>
 
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-chalk-line/60">
           <span className="w-2 h-2 rounded-full bg-olive-success animate-pulse" />
-          <span>SCHEMATIC CORE v2.4</span>
+          <span>SPATIAL CORE v2.5</span>
         </div>
       </header>
 

@@ -16,7 +16,7 @@
  * 12. FooterSection (Footer & platform telemetry)
  */
 
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import Nav from '../components/Nav'
 import Loader from '../components/Loader'
 import SchematicEngine, { type SchematicEngineHandle } from '../components/SchematicEngine'
@@ -29,6 +29,7 @@ import PricingSection from '../components/PricingSection'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
 import useReducedMotion from '../hooks/useReducedMotion'
+import { useUIStore } from '../stores/uiStore'
 
 const TOTAL_SCREENS = 8
 
@@ -37,14 +38,19 @@ export default function Landing() {
   const [loaded, setLoaded] = useState(false)
   const [canvasReady, setCanvasReady] = useState(false)
   const reducedMotion = useReducedMotion()
+  const setIntroActive = useUIStore((s) => s.setIntroActive)
+
+  useEffect(() => {
+    setIntroActive(!loaded)
+  }, [loaded, setIntroActive])
 
   return (
     <div className="bg-blueprint-ink text-blueprint-paper min-h-screen overflow-x-hidden selection:bg-brass/30 selection:text-blueprint-paper">
       {/* ─── 1. Cinematic Staged Loader ─── */}
       {!loaded && <Loader canvasReady={canvasReady} onDone={() => setLoaded(true)} />}
 
-      {/* ─── 2. Top Navigation Bar ─── */}
-      <Nav />
+      {/* ─── 2. Top Navigation Bar (Sound toggle visible only after intro completes) ─── */}
+      <Nav hideSoundToggle={!loaded} />
 
       {/* ─── 3. Persistent 3D Canvas (Fixed, Behind everything) ─── */}
       <div

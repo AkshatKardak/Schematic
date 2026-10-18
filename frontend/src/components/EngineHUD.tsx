@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState, useEffect } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { engineProgress, subscribeToEngineProgress } from '../lib/engineProgress'
-import { isSoundMuted, toggleSound, subscribeToSound, playUiClick } from '../lib/soundEngine'
+import { playUiClick } from '../lib/soundEngine'
+import SoundToggle from './SoundToggle'
 import ChaosControlDeck from './ChaosControlDeck'
 
 interface StoryChapter {
@@ -334,7 +335,11 @@ function PresentationInteractiveCard() {
  * Master EngineHUD Component
  * ───────────────────────────────────────────────────────────── */
 
-export default function EngineHUD() {
+export interface EngineHUDProps {
+  showSoundControl?: boolean
+}
+
+export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) {
   const navigate = useNavigate()
   const progress = useEngineProgress()
   const narrativeVisible = useLandingNarrativeVisible()
@@ -353,12 +358,6 @@ export default function EngineHUD() {
       return () => clearTimeout(timer)
     }
   }, [activeRange, displayedRange])
-
-  const [muted, setMuted] = useState(isSoundMuted())
-
-  useEffect(() => {
-    return subscribeToSound((m) => setMuted(m))
-  }, [])
 
   const isHeroState = progress < 0.05
   const isLast = activeIndex === STORY_CHAPTERS.length - 1
@@ -393,11 +392,6 @@ export default function EngineHUD() {
     }
   }
 
-  const handleSoundToggle = (e: React.MouseEvent) => {
-    e.stopPropagation()
-    toggleSound()
-  }
-
   if (!narrativeVisible) return null
 
   return (
@@ -408,21 +402,8 @@ export default function EngineHUD() {
       {/* ─── Top Header HUD Status ─── */}
       <div className="flex items-center justify-between pointer-events-auto pt-14 md:pt-14 shrink-0">
         <div className="flex items-center gap-2 sm:gap-3">
-          {/* Sound Toggle */}
-          <button
-            type="button"
-            onClick={handleSoundToggle}
-            aria-label={muted ? 'Enable sound' : 'Mute sound'}
-            className="flex items-center gap-2 rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors"
-          >
-            <div className="flex h-3 w-4 items-center justify-between">
-              <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.9)' }} />
-              <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.5)' }} />
-              <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(1.0)' }} />
-              <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.6)' }} />
-            </div>
-            <span className="hidden sm:inline">Sound: {muted ? 'locked' : 'live'}</span>
-          </button>
+          {/* Sound Toggle (opt-in, default false to avoid duplication) */}
+          {showSoundControl && <SoundToggle />}
 
           {/* Active Story Step Pill */}
           <div className="flex items-center gap-1.5 rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 px-2.5 py-1">

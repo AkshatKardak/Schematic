@@ -26,8 +26,12 @@ interface UIState {
   // Toast queue
   toasts: Toast[]
 
+  // Intro overlay active state
+  isIntroActive: boolean
+
   // --- Actions ---
   setLoading: (v: boolean) => void
+  setIntroActive: (v: boolean) => void
   toggleSidebar: () => void
   setSidebarOpen: (v: boolean) => void
 
@@ -43,9 +47,11 @@ interface UIState {
 export const useUIStore = create<UIState>((set) => ({
   isLoading: false,
   isSidebarOpen: false,
+  isIntroActive: true,
   toasts: [],
 
   setLoading: (v) => set({ isLoading: v }),
+  setIntroActive: (v) => set({ isIntroActive: v }),
 
   toggleSidebar: () => set((s) => ({ isSidebarOpen: !s.isSidebarOpen })),
   setSidebarOpen: (v) => set({ isSidebarOpen: v }),

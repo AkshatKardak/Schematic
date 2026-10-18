@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { isSoundMuted, toggleSound, subscribeToSound } from '../lib/soundEngine'
+import SoundToggle from './SoundToggle'
+import { useUIStore } from '../stores/uiStore'
 
 const NAV_LINKS = [
   { label: 'Story',      href: '#engine-scroll-spacer' },
@@ -11,16 +12,17 @@ const NAV_LINKS = [
   { label: 'Pricing',    href: '#pricing' },
 ]
 
-export default function Nav() {
+interface NavProps {
+  hideSoundToggle?: boolean
+}
+
+export default function Nav({ hideSoundToggle = false }: NavProps) {
+  const isIntroActive = useUIStore((s) => s.isIntroActive)
+  const shouldHideSoundToggle = hideSoundToggle || isIntroActive
   const [scrolled, setScrolled]   = useState(false)
   const [menuOpen, setMenuOpen]   = useState(false)
-  const [muted, setMuted]         = useState(isSoundMuted())
   const location = useLocation()
   const navRef   = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    return subscribeToSound((m) => setMuted(m))
-  }, [])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20)
@@ -30,10 +32,6 @@ export default function Nav() {
 
   // Close drawer on route change
   useEffect(() => setMenuOpen(false), [location])
-
-  const handleSoundToggle = () => {
-    toggleSound()
-  }
 
   return (
     <>
@@ -55,20 +53,10 @@ export default function Nav() {
             <img src="/Navbar.png" alt="Logo" className="h-7 sm:h-8 w-auto object-contain" />
           </Link>
 
-          {/* Sound Toggle (Sazabi style) */}
-          <button
-            type="button"
-            onClick={handleSoundToggle}
-            aria-label={muted ? 'Enable sound' : 'Mute sound'}
-            className="hidden sm:flex items-center gap-2 rounded border border-chalk-line/15 bg-blueprint-ink/60 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-brass hover:border-brass/40 transition-colors"
-          >
-            <div className="flex h-3 w-3.5 items-center justify-between">
-              <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.9)' }} />
-              <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(0.5)' }} />
-              <div className={`w-0.5 bg-current transition-transform duration-300 ${!muted ? 'animate-pulse' : ''}`} style={{ height: '100%', transform: muted ? 'scaleY(0.2)' : 'scaleY(1.0)' }} />
-            </div>
-            <span className="text-[9px]">Sound: {muted ? 'locked' : 'live'}</span>
-          </button>
+          {/* Single Shared Sound Toggle */}
+          {!shouldHideSoundToggle && (
+            <SoundToggle className="hidden sm:flex" />
+          )}
         </div>
 
         {/* Center Desktop Links */}
