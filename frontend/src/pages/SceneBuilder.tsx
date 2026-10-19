@@ -1006,8 +1006,46 @@ export default function SceneBuilder() {
         isOpen={showAIModal}
         onClose={() => setShowAIModal(false)}
         projectId={id}
+        sceneId={scene?.id}
+        onApplied={(updatedScene) => {
+          if (updatedScene) {
+            const nextStages =
+              updatedScene.stages && updatedScene.stages.length > 0
+                ? updatedScene.stages.map((s: any) => ({
+                    title: s.title || 'Stage',
+                    description: s.description || '',
+                    color: s.color || '#4CB8C4',
+                    presenter_notes: s.presenter_notes || '',
+                    narration_asset_id: s.narration_asset_id || null,
+                  }))
+                : updatedScene.config_json?.stages && updatedScene.config_json.stages.length > 0
+                ? updatedScene.config_json.stages.map((s: any) => ({
+                    title: s.title || 'Stage',
+                    description: s.description || '',
+                    color: s.color || '#4CB8C4',
+                    presenter_notes: s.presenter_notes || '',
+                    narration_asset_id: null,
+                  }))
+                : null
+            if (nextStages) {
+              reset({ stages: nextStages })
+              if (updatedScene.template_type) {
+                setSelectedTemplate(updatedScene.template_type as TemplateType)
+              }
+              if (updatedScene.config_json?.edges) {
+                setCustomConnections(
+                  updatedScene.config_json.edges.map((e: any) => ({ from: e.from_node, to: e.to_node }))
+                )
+              }
+              setActiveIdx(0)
+            }
+          }
+          qc.invalidateQueries({ queryKey: ['scene', id] })
+          qc.invalidateQueries({ queryKey: ['scenes', id] })
+        }}
         onSceneCreated={() => {
           qc.invalidateQueries({ queryKey: ['scene', id] })
+          qc.invalidateQueries({ queryKey: ['scenes', id] })
         }}
       />
     </div>

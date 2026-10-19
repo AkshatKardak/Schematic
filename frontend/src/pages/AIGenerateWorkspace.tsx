@@ -16,8 +16,14 @@ import {
   HelpCircle,
 } from 'lucide-react'
 import ProjectWorkspaceLayout from '../components/ProjectWorkspaceLayout'
+import { api } from '../lib/api'
 import { useCreateAiGeneration, useAiGeneration, useApplyAiGeneration, useScenesForProject } from '../lib/hooks'
 import { compileNaturalLanguageToSystem, type CompiledSystemResult } from '../lib/nlCompiler'
+import {
+  convertGeneratedConfigToSceneConfig,
+  appendStagesToConfig,
+  type ConvertedSceneConfig,
+} from '../lib/sceneConfigConverter'
 import { useProjectStore } from '../stores/projectStore'
 
 const FORMAT_OPTIONS = [
@@ -78,23 +84,64 @@ export default function AIGenerateWorkspace() {
     )
   }
 
-  const handleApply = (mode: 'replace_scene' | 'create_new_scene' | 'append_stages') => {
+  const applyClientConverted = async (
+    mode: 'replace_scene' | 'create_new_scene' | 'append_stages',
+    converted: ConvertedSceneConfig
+  ) => {
+    try {
+      if (currentScene?.id && mode === 'replace_scene') {
+        await api.patch(`/scenes/${currentScene.id}`, {
+          template_type: converted.template,
+          config_json: converted,
+        })
+      } else if (currentScene?.id && mode === 'append_stages') {
+        const merged = appendStagesToConfig(currentScene.config_json, converted)
+        await api.patch(`/scenes/${currentScene.id}`, {
+          config_json: merged,
+        })
+      } else {
+        await api.post(`/projects/${projectId}/scenes`, {
+          template_type: converted.template,
+          config_json: converted,
+        })
+      }
+    } catch {
+      // non-blocking fallback
+    }
+  }
+
+  const handleApply = async (mode: 'replace_scene' | 'create_new_scene' | 'append_stages') => {
     if (compiledResult) {
       setSystemModel(compiledResult.model)
     }
 
-    if (activeJobId) {
+    const converted = compiledResult ? convertGeneratedConfigToSceneConfig(compiledResult) : null
+
+    if (activeJobId && jobData?.status === 'completed') {
       applyAiMutation.mutate(
         {
           id: activeJobId,
-          payload: { mode, scene_id: mode === 'replace_scene' ? currentScene?.id : null },
+          payload: {
+            mode,
+            target_scene_id: mode === 'replace_scene' || mode === 'append_stages' ? currentScene?.id : null,
+            scene_id: mode === 'replace_scene' || mode === 'append_stages' ? currentScene?.id : null,
+          },
         },
         {
           onSuccess: () => {
             navigate(`/projects/${projectId}/builder`)
           },
+          onError: async () => {
+            if (converted) {
+              await applyClientConverted(mode, converted)
+            }
+            navigate(`/projects/${projectId}/builder`)
+          },
         }
       )
+    } else if (converted) {
+      await applyClientConverted(mode, converted)
+      navigate(`/projects/${projectId}/builder`)
     } else {
       navigate(`/projects/${projectId}/builder`)
     }
@@ -317,27 +364,47 @@ export default function AIGenerateWorkspace() {
                 )}
               </div>
 
-              {/* Bottom Apply Action Buttons */}
+              {/* Bottom Apply Action Buttons: 3 Consistent Modes */}
               {compiledResult && (
-                <div className="pt-4 border-t border-slate-800 grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleApply('replace_scene')}
-                    disabled={applyAiMutation.isPending}
-                    className="py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5 shadow"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Apply to Workspace</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleApply('create_new_scene')}
-                    disabled={applyAiMutation.isPending}
-                    className="py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5"
-                  >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>Save as New Model</span>
-                  </button>
+                <div className="pt-4 border-t border-slate-800 space-y-2">
+                  <div className="text-[10px] uppercase tracking-wider font-mono text-slate-400 font-semibold">
+                    Select Apply Mode
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      data-testid="apply-replace-scene-btn"
+                      onClick={() => handleApply('replace_scene')}
+                      disabled={applyAiMutation.isPending}
+                      className="py-2 px-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5 shadow"
+                      title="Replace current scene design with this generated architecture"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Replace Current</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="apply-append-stages-btn"
+                      onClick={() => handleApply('append_stages')}
+                      disabled={applyAiMutation.isPending}
+                      className="py-2 px-2 bg-brass/20 border border-brass/50 hover:bg-brass/30 text-brass text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5"
+                      title="Append these generated stages onto the existing scene"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      <span>Append Stages</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="apply-new-scene-btn"
+                      onClick={() => handleApply('create_new_scene')}
+                      disabled={applyAiMutation.isPending}
+                      className="py-2 px-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition flex items-center justify-center space-x-1.5"
+                      title="Add as a new scene model within this project"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Add as New Scene</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

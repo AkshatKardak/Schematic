@@ -457,7 +457,9 @@ export default function Dashboard() {
         onClose={() => setIsAIModalOpen(false)}
         onSceneCreated={(proj) => {
           queryClient.invalidateQueries({ queryKey: ['projects'] })
-          navigate(`/projects/${proj.id}/edit`)
+          if (proj) {
+            navigate(`/projects/${proj.id}/edit`)
+          }
         }}
       />
 

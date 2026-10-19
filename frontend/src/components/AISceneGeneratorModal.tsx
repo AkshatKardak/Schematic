@@ -2,19 +2,25 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Project } from '../lib/types'
+import {
+  convertGeneratedConfigToSceneConfig,
+  appendStagesToConfig,
+} from '../lib/sceneConfigConverter'
 
-interface AISceneGeneratorModalProps {
+export interface AISceneGeneratorModalProps {
   isOpen: boolean
   onClose: () => void
   projectId?: string
-  onSceneCreated?: (project: Project) => void
+  sceneId?: string
+  onSceneCreated?: (project?: Project, scene?: any) => void
+  onApplied?: (scene: any) => void
 }
 
 interface GeneratedNode {
   id: string
   label: string
   type: string
-  position: [number, number, number]
+  position?: [number, number, number]
   color?: string
 }
 
@@ -22,23 +28,24 @@ interface GeneratedEdge {
   from_node: string
   to_node: string
   label?: string
-  animated: boolean
+  animated?: boolean
 }
 
 interface GeneratedStage {
   id: string
   title: string
   description: string
-  order: number
-  focus_node_ids: string[]
+  order?: number
+  focus_node_ids?: string[]
 }
 
-interface GeneratedSceneConfig {
+export interface GeneratedSceneConfig {
   title: string
   description: string
   nodes: GeneratedNode[]
   edges: GeneratedEdge[]
   stages: GeneratedStage[]
+  template?: string
 }
 
 const EXAMPLE_PROMPTS = [
@@ -64,14 +71,39 @@ export default function AISceneGeneratorModal({
   isOpen,
   onClose,
   projectId,
+  sceneId,
   onSceneCreated,
+  onApplied,
 }: AISceneGeneratorModalProps) {
   const navigate = useNavigate()
   const [prompt, setPrompt] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
-  const [isCreating, setIsCreating] = useState(false)
+  const [isApplying, setIsApplying] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [preview, setPreview] = useState<GeneratedSceneConfig | null>(null)
+  const [applyMode, setApplyMode] = useState<'replace_scene' | 'append_stages' | 'create_new_scene'>('replace_scene')
+  const [activeSceneId, setActiveSceneId] = useState<string | null>(sceneId || null)
+
+  // Track / resolve active scene id when inside a project context
+  useEffect(() => {
+    if (sceneId) {
+      setActiveSceneId(sceneId)
+    } else if (projectId && isOpen) {
+      api
+        .get(`/projects/${projectId}/scenes`)
+        .then((res) => {
+          const list = Array.isArray(res.data) ? res.data : []
+          if (list.length > 0) {
+            setActiveSceneId(list[0].id)
+          } else {
+            setActiveSceneId(null)
+          }
+        })
+        .catch(() => {
+          setActiveSceneId(null)
+        })
+    }
+  }, [projectId, sceneId, isOpen])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -119,36 +151,83 @@ export default function AISceneGeneratorModal({
     }
   }
 
-  const handleCreateScene = async () => {
+  const handleApplyScene = async () => {
     if (!preview) return
-    setIsCreating(true)
+    setIsApplying(true)
+    setError(null)
+
     try {
-      const res = await api.post<Project>('/projects', {
-        name: preview.title,
-        description: preview.description,
+      const converted = convertGeneratedConfigToSceneConfig(preview)
+
+      // ── Scenario 1: Inside an existing project (SceneBuilder or project page) ──
+      if (projectId) {
+        let resultScene: any = null
+
+        if (activeSceneId && applyMode === 'replace_scene') {
+          // Replace current scene
+          const res = await api.patch(`/scenes/${activeSceneId}`, {
+            template_type: converted.template,
+            config_json: converted,
+          })
+          resultScene = res.data
+        } else if (activeSceneId && applyMode === 'append_stages') {
+          // Append stages to current scene
+          let currentConfig: any = null
+          try {
+            const currentRes = await api.get(`/scenes/${activeSceneId}`)
+            currentConfig = currentRes.data?.config_json
+          } catch {
+            currentConfig = null
+          }
+          const merged = appendStagesToConfig(currentConfig, converted)
+          const res = await api.patch(`/scenes/${activeSceneId}`, {
+            config_json: merged,
+          })
+          resultScene = res.data
+        } else {
+          // Add as new scene in THAT project (or no scene existed yet)
+          const res = await api.post(`/projects/${projectId}/scenes`, {
+            template_type: converted.template,
+            config_json: converted,
+          })
+          resultScene = res.data
+        }
+
+        if (onApplied) onApplied(resultScene)
+        if (onSceneCreated) onSceneCreated(undefined, resultScene)
+        onClose()
+        return
+      }
+
+      // ── Scenario 2: Launched without project context (from Dashboard) ──
+      // Requirement 4: create the project AND its scene, then navigate to /projects/{projectId}/edit with the real id
+      const projRes = await api.post<Project>('/projects', {
+        name: preview.title || 'AI Generated Architecture',
+        description: preview.description || 'System architecture generated by AI',
       })
+      const newProject = projRes.data
+
+      const sceneRes = await api.post(`/projects/${newProject.id}/scenes`, {
+        template_type: converted.template,
+        config_json: converted,
+      })
+      const newScene = sceneRes.data
+
       if (onSceneCreated) {
-        onSceneCreated(res.data)
+        onSceneCreated(newProject, newScene)
       } else {
-        navigate(`/projects/${res.data.id}/edit`)
+        navigate(`/projects/${newProject.id}/edit`)
       }
       onClose()
-    } catch (err) {
-      // Local fallback project creation
-      const localProject: Project = {
-        id: Date.now(),
-        owner_id: 1,
-        name: preview.title,
-        description: preview.description,
-        visibility: 'private',
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      }
-      if (onSceneCreated) onSceneCreated(localProject)
-      navigate(`/projects/${localProject.id}/edit`)
-      onClose()
+    } catch (err: any) {
+      // Requirement 3: Remove the Date.now() local-project fallback. On failure, show an error and do not navigate.
+      setError(
+        err?.response?.data?.detail ||
+          err?.message ||
+          'Failed to apply generated scene to project. Please verify connection and retry.'
+      )
     } finally {
-      setIsCreating(false)
+      setIsApplying(false)
     }
   }
 
@@ -161,7 +240,7 @@ export default function AISceneGeneratorModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[480px] rounded-sm border border-chalk-line/25 bg-blueprint-ink p-6 text-blueprint-paper animate-scale-in"
+        className="w-full max-w-[520px] rounded-sm border border-chalk-line/25 bg-blueprint-ink p-6 text-blueprint-paper animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -215,6 +294,7 @@ export default function AISceneGeneratorModal({
           </label>
           <textarea
             id="ai-prompt-input"
+            data-testid="ai-prompt-input"
             rows={3}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
@@ -269,6 +349,53 @@ export default function AISceneGeneratorModal({
                 <span className="font-mono text-[9px] uppercase text-chalk-line/50">Story Stages</span>
               </div>
             </div>
+
+            {/* Apply Mode Selector if inside project context */}
+            {projectId && (
+              <div className="mt-4 pt-3 border-t border-chalk-line/10 space-y-1.5">
+                <label className="block font-mono text-[10px] uppercase tracking-widest text-chalk-line/60">
+                  Select Apply Mode
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    data-testid="modal-mode-replace"
+                    onClick={() => setApplyMode('replace_scene')}
+                    className={`px-2 py-1.5 rounded border text-[11px] font-mono transition-colors text-center ${
+                      applyMode === 'replace_scene'
+                        ? 'border-brass bg-brass/15 text-brass font-bold shadow-sm'
+                        : 'border-chalk-line/15 bg-blueprint-ink/40 text-chalk-line/70 hover:border-chalk-line/30'
+                    }`}
+                  >
+                    Replace Scene
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="modal-mode-append"
+                    onClick={() => setApplyMode('append_stages')}
+                    className={`px-2 py-1.5 rounded border text-[11px] font-mono transition-colors text-center ${
+                      applyMode === 'append_stages'
+                        ? 'border-brass bg-brass/15 text-brass font-bold shadow-sm'
+                        : 'border-chalk-line/15 bg-blueprint-ink/40 text-chalk-line/70 hover:border-chalk-line/30'
+                    }`}
+                  >
+                    Append Stages
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="modal-mode-new"
+                    onClick={() => setApplyMode('create_new_scene')}
+                    className={`px-2 py-1.5 rounded border text-[11px] font-mono transition-colors text-center ${
+                      applyMode === 'create_new_scene'
+                        ? 'border-brass bg-brass/15 text-brass font-bold shadow-sm'
+                        : 'border-chalk-line/15 bg-blueprint-ink/40 text-chalk-line/70 hover:border-chalk-line/30'
+                    }`}
+                  >
+                    Add as New Scene
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -284,6 +411,7 @@ export default function AISceneGeneratorModal({
           {!preview ? (
             <button
               type="button"
+              data-testid="generate-btn"
               disabled={isGenerating || !prompt.trim()}
               onClick={handleGenerate}
               className="btn-brass text-xs disabled:opacity-50"
@@ -293,11 +421,20 @@ export default function AISceneGeneratorModal({
           ) : (
             <button
               type="button"
-              disabled={isCreating}
-              onClick={handleCreateScene}
-              className="btn-brass text-xs"
+              data-testid="apply-scene-btn"
+              disabled={isApplying}
+              onClick={handleApplyScene}
+              className="btn-brass text-xs font-bold"
             >
-              {isCreating ? 'Creating Project...' : 'Create & Open in Builder →'}
+              {isApplying
+                ? 'Applying Architecture...'
+                : projectId
+                ? applyMode === 'replace_scene'
+                  ? '✦ Replace Current Scene →'
+                  : applyMode === 'append_stages'
+                  ? '✦ Append Stages →'
+                  : '✦ Add as New Scene →'
+                : 'Create Project & Open in Builder →'}
             </button>
           )}
         </div>

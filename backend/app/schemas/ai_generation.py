@@ -153,3 +153,11 @@ class AiGenerationApplyRequest(BaseModel):
     selected_scene_indices: Optional[List[int]] = None
     target_scene_id: Optional[str] = None
     mode: str = "create_new_scene"  # create_new_scene | replace_scene | append_stages
+
+    @model_validator(mode="before")
+    @classmethod
+    def normalize_fields(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if "scene_id" in data and not data.get("target_scene_id"):
+                data["target_scene_id"] = data["scene_id"]
+        return data
