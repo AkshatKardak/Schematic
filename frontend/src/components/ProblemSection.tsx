@@ -1,7 +1,5 @@
-// Section 3 — The Problem
-// Sazabi inspiration: each failure block is a full-height "statement",
-// brass rule draws in from left, text fades in with translateX.
 import { useEffect, useRef, useState } from 'react'
+import useReducedMotion from '../hooks/useReducedMotion'
 
 const PROBLEMS = [
   {
@@ -23,10 +21,16 @@ const PROBLEMS = [
 ]
 
 export default function ProblemSection() {
-  const refs    = useRef<(HTMLDivElement | null)[]>([])
-  const [visible, setVisible] = useState<boolean[]>(PROBLEMS.map(() => false))
+  const refs = useRef<(HTMLDivElement | null)[]>([])
+  const reducedMotion = useReducedMotion()
+  const [visible, setVisible] = useState<boolean[]>(PROBLEMS.map(() => reducedMotion))
 
   useEffect(() => {
+    if (reducedMotion || typeof IntersectionObserver === 'undefined') {
+      setVisible(PROBLEMS.map(() => true))
+      return
+    }
+
     const obs = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
@@ -38,7 +42,7 @@ export default function ProblemSection() {
     )
     refs.current.forEach((el) => el && obs.observe(el))
     return () => obs.disconnect()
-  }, [])
+  }, [reducedMotion])
 
   return (
     <section
@@ -47,13 +51,10 @@ export default function ProblemSection() {
     >
       {/* Section header */}
       <div className="flex items-center gap-6 mb-16">
-        <p
-          className="font-mono uppercase whitespace-nowrap"
-          style={{ fontSize: '0.6875rem', color: '#6C7785', letterSpacing: '0.18em' }}
-        >
-          Context
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
+          01 // CONTEXT &amp; MOTIVATION
         </p>
-        <span className="flex-1 h-px bg-graphite-text/10" />
+        <span className="flex-1 h-px bg-graphite-text/15" />
       </div>
 
       <h2
@@ -78,20 +79,20 @@ export default function ProblemSection() {
               <div
                 style={{
                   height: '1px',
-                  width: visible[i] ? '32px' : '0px',
+                  width: visible[i] || reducedMotion ? '32px' : '0px',
                   background: '#A67C3D',
                   flexShrink: 0,
-                  transition: `width 500ms ${i * 80}ms cubic-bezier(0.25,0.46,0.45,0.94)`,
+                  transition: reducedMotion ? 'none' : `width 500ms ${i * 80}ms cubic-bezier(0.25,0.46,0.45,0.94)`,
                 }}
               />
               <p
-                className="font-mono uppercase"
+                className="font-mono uppercase font-semibold"
                 style={{
                   fontSize: '0.6875rem',
                   letterSpacing: '0.14em',
                   color: '#6C7785',
-                  opacity:    visible[i] ? 1 : 0,
-                  transition: `opacity 500ms ${i * 80 + 200}ms`,
+                  opacity: visible[i] || reducedMotion ? 1 : 0,
+                  transition: reducedMotion ? 'none' : `opacity 500ms ${i * 80 + 200}ms`,
                 }}
               >
                 {rule}
@@ -104,10 +105,11 @@ export default function ProblemSection() {
               style={{
                 fontSize: 'clamp(1.125rem, 2vw, 1.5rem)',
                 lineHeight: 1.25,
-                opacity:    visible[i] ? 1 : 0,
-                transform:  visible[i] ? 'translateX(0)' : 'translateX(-20px)',
-                transition: `opacity 600ms ${i * 80 + 100}ms cubic-bezier(0.16,1,0.3,1),
-                             transform 600ms ${i * 80 + 100}ms cubic-bezier(0.16,1,0.3,1)`,
+                opacity: visible[i] || reducedMotion ? 1 : 0,
+                transform: visible[i] || reducedMotion ? 'translateX(0)' : 'translateX(-20px)',
+                transition: reducedMotion
+                  ? 'none'
+                  : `opacity 600ms ${i * 80 + 100}ms cubic-bezier(0.16,1,0.3,1), transform 600ms ${i * 80 + 100}ms cubic-bezier(0.16,1,0.3,1)`,
               }}
             >
               {body}

@@ -64,40 +64,51 @@ export default function PricingSection() {
   ]
 
   return (
-    <section id="pricing" className="relative z-20 py-24 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/20 text-blueprint-paper">
+    <section
+      id="pricing"
+      aria-label="Transparent Architectural Pricing"
+      className="relative z-20 py-24 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/15 text-blueprint-paper"
+    >
       <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-2">
-            TRANSPARENT PRICING TIERS
-          </p>
-          <h2 className="font-display font-bold text-2xl md:text-4xl uppercase tracking-tight text-chalk-line mb-3">
-            Predictable Architectural Pricing.
-          </h2>
-          <p className="font-display text-xs md:text-sm text-chalk-line/70">
-            Transparent pricing in Indian Rupees. Upgrade, downgrade, or cancel at any time.
-          </p>
+        {/* Header with consistent section grammar */}
+        <div className="mb-12">
+          <div className="flex items-center gap-6 mb-4">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
+              09 // TRANSPARENT PRICING
+            </p>
+            <span className="flex-1 h-px bg-chalk-line/15" />
+          </div>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <h2 className="font-display font-bold text-2xl md:text-4xl uppercase tracking-tight text-chalk-line">
+                Predictable Architectural Pricing.
+              </h2>
+              <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-2 max-w-xl">
+                Transparent pricing in Indian Rupees. Upgrade, downgrade, or cancel at any time.
+              </p>
+            </div>
 
-          {/* Billing Toggle (no backdrop blur) */}
-          <div className="mt-6 inline-flex items-center gap-2 rounded-sm border border-chalk-line/20 bg-blueprint-ink p-1">
-            <button
-              type="button"
-              onClick={() => setAnnual(false)}
-              className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-widest transition-colors ${
-                !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
-              }`}
-            >
-              Monthly
-            </button>
-            <button
-              type="button"
-              onClick={() => setAnnual(true)}
-              className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-widest transition-colors ${
-                annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
-              }`}
-            >
-              Annual (20% Off)
-            </button>
+            {/* Billing Toggle (no backdrop blur) */}
+            <div className="inline-flex items-center gap-2 rounded-sm border border-chalk-line/20 bg-blueprint-ink p-1">
+              <button
+                type="button"
+                onClick={() => setAnnual(false)}
+                className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-widest transition-colors ${
+                  !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setAnnual(true)}
+                className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-widest transition-colors ${
+                  annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
+                }`}
+              >
+                Annual (20% Off)
+              </button>
+            </div>
           </div>
         </div>
 

@@ -117,6 +117,11 @@ function useLandingNarrativeVisible(): boolean {
       const spacer = document.getElementById('engine-scroll-spacer')
       if (!spacer) return
       const rect = spacer.getBoundingClientRect()
+      // In JSDOM / headless test runners, getBoundingClientRect returns 0 for all properties
+      if (rect.bottom === 0 && rect.top === 0 && rect.height === 0) {
+        setVisible(true)
+        return
+      }
       const isVisible = rect.bottom > 40 && rect.top < window.innerHeight
       setVisible(isVisible)
     }
@@ -450,11 +455,12 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
               className="font-heading font-extrabold uppercase tracking-tight text-chalk-line leading-[1.06]"
               style={{ fontSize: 'clamp(1.75rem, 4vw, 3.25rem)' }}
             >
-              Turn complex systems into <span className="text-brass">3D stories</span> people scroll through.
+              YOUR PRODUCT IS A SYSTEM.{' '}
+              <span className="text-brass">SHOW PEOPLE HOW IT WORKS.</span>
             </h1>
 
             <p className="font-body text-xs sm:text-sm text-chalk-line/80 max-w-lg mx-auto leading-relaxed">
-              Autonomous alerts, conversational debugging, and coding agent integrations built for teams who ship fast.
+              Turn complex software architecture into interactive, spatial 3D explainers your team and stakeholders can explore.
             </p>
 
             <div className="flex flex-row items-center justify-center gap-3 pt-1">
@@ -522,7 +528,7 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
             <rect x="5" y="2" width="14" height="20" rx="7" />
             <line x1="12" y1="6" x2="12" y2="10" />
           </svg>
-          <span>{isHeroState ? 'SCROLL DOWN TO EXPLORE 3D STORY' : 'SCROLL TO NAVIGATE 3D TOPOLOGY'}</span>
+          <span>{isHeroState ? 'SCROLL TO EXPLORE ARCHITECTURE ↓' : 'SCROLL TO NAVIGATE 3D TOPOLOGY'}</span>
         </div>
 
         {/* Global Progress Bar */}

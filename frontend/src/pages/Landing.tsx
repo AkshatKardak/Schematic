@@ -1,19 +1,20 @@
 /**
- * Landing.tsx — Unified Schematic Landing Page & 3D Interactive Story Flow
- * ───────────────────────────────────────────────────────────────────────
- * Orchestrates the full product narrative:
- * 1. Global Loader (Deterministic readiness)
- * 2. Nav (Global brand bar & sound controller)
- * 3. SchematicEngine (Fixed 3D R3F vector topology engine)
- * 4. EngineHUD (Interactive 6-chapter scroll story overlay)
- * 5. #engine-scroll-spacer (Scroll track for 3D camera travel)
- * 6. ProductSection (Living system capabilities & radar)
- * 7. HowItWorks (4-stage process workflow)
- * 8. ExamplesSection (Interactive production flow showcases with live simulation)
- * 9. TemplatesSection (3D topologies & parametric curves)
- * 10. PricingSection (Transparent pricing tiers)
- * 11. AuthCTASection (Start building call-to-action)
- * 12. FooterSection (Footer & platform telemetry)
+ * Landing.tsx — Unified Schematic Landing Page & Continuous 3D Narrative Flow
+ * ───────────────────────────────────────────────────────────────────────────
+ * Required Section Order:
+ *  1. Nav (keep) — brand bar, anchor navigation, and sound controller
+ *  2. Hero — 3D SchematicEngine + EngineHUD chapter story + #engine-scroll-spacer
+ *  3. The Problem — ProblemSection on blueprint-paper for immediate contrast
+ *  4. How It Works — HowItWorks 4-stage stepper with tightened scroll runway
+ *  5. Product / Capabilities — ProductSection living system capabilities & radar
+ *  6. Template Gallery — TemplateGallery (8 parametric topologies with interactive previews)
+ *  7. Scene Builder Preview — SceneBuilderPreview CAD studio stage list + viewport
+ *  8. Presentation Mode Preview — PresentationModePreview walkthrough deck & talking notes
+ *  9. Analytics Preview — AnalyticsPreview views, completion rate, & drop-off telemetry
+ * 10. Examples — ExamplesSection production flow showcases with live simulation
+ * 11. Pricing — PricingSection transparent architectural tiers
+ * 12. Auth CTA — AuthCTASection start building call-to-action
+ * 13. Footer — FooterSection platform status & navigation telemetry
  */
 
 import { useRef, useState, useEffect } from 'react'
@@ -21,10 +22,14 @@ import Nav from '../components/Nav'
 import Loader from '../components/Loader'
 import SchematicEngine, { type SchematicEngineHandle } from '../components/SchematicEngine'
 import EngineHUD from '../components/EngineHUD'
-import ProductSection from '../components/ProductSection'
+import ProblemSection from '../components/ProblemSection'
 import HowItWorks from '../components/HowItWorks'
+import ProductSection from '../components/ProductSection'
+import TemplateGallery from '../components/TemplateGallery'
+import SceneBuilderPreview from '../components/SceneBuilderPreview'
+import PresentationModePreview from '../components/PresentationModePreview'
+import AnalyticsPreview from '../components/AnalyticsPreview'
 import ExamplesSection from '../components/ExamplesSection'
-import TemplatesSection from '../components/TemplatesSection'
 import PricingSection from '../components/PricingSection'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
@@ -46,13 +51,13 @@ export default function Landing() {
 
   return (
     <div className="bg-blueprint-ink text-blueprint-paper min-h-screen overflow-x-hidden selection:bg-brass/30 selection:text-blueprint-paper">
-      {/* ─── 1. Cinematic Staged Loader ─── */}
+      {/* ─── 0. Cinematic Staged Loader ─── */}
       {!loaded && <Loader canvasReady={canvasReady} onDone={() => setLoaded(true)} />}
 
-      {/* ─── 2. Top Navigation Bar (Sound toggle visible only after intro completes) ─── */}
+      {/* ─── 1. Nav: Global brand bar, sound controller, and anchor links ─── */}
       <Nav hideSoundToggle={!loaded} />
 
-      {/* ─── 3. Persistent 3D Canvas (Fixed, Behind everything) ─── */}
+      {/* ─── 2. Hero: Persistent 3D Vector Engine + Interactive EngineHUD Story ─── */}
       <div
         className="fixed inset-0 z-0 pointer-events-none"
         style={{
@@ -61,14 +66,14 @@ export default function Landing() {
         }}
       >
         <SchematicEngine ref={engineRef} onReady={() => setCanvasReady(true)} />
-        {/* Vignette overlay transparent center -> rgba(14,34,56,0.55) edges */}
+        {/* Vignette overlay */}
         <div className="absolute inset-0 pointer-events-none hero-vignette" />
       </div>
 
-      {/* ─── 4. Fixed HTML HUD Overlay (Driven by 3D Scroll Progress) ─── */}
+      {/* Fixed HTML HUD Overlay Driven by 3D Scroll Progress */}
       <EngineHUD />
 
-      {/* ─── 5. Scroll Spacer for 3D Camera Track ─── */}
+      {/* Scroll Track Spacer for 3D Camera Path */}
       <div
         id="engine-scroll-spacer"
         className="relative w-full pointer-events-none"
@@ -77,17 +82,40 @@ export default function Landing() {
         }}
       />
 
-      {/* ─── 6. Full Product Sections Following Narrative ─── */}
+      {/* ─── Continuous Scroll Sections in Exact Required Order (3 through 12) ─── */}
       <main id="main-content" className="relative z-20">
-        <ProductSection />
+        {/* 3. The Problem: "Why X fails" statements on light blueprint-paper */}
+        <ProblemSection />
+
+        {/* 4. How It Works: 4-stage stepper with tightened runway & rail */}
         <HowItWorks />
+
+        {/* 5. Product / Capabilities: Living system graph & risk radar */}
+        <ProductSection />
+
+        {/* 6. Template Gallery: 8 parametric topologies & interactive previews */}
+        <TemplateGallery />
+
+        {/* 7. Scene Builder Preview: Real CAD studio stage list + viewport */}
+        <SceneBuilderPreview />
+
+        {/* 8. Presentation Mode Preview: Presenter walkthrough & talking notes */}
+        <PresentationModePreview />
+
+        {/* 9. Analytics Preview: Audience views, completion, & drop-off telemetry */}
+        <AnalyticsPreview />
+
+        {/* 10. Examples: Production flow showcases with live simulation */}
         <ExamplesSection />
-        <TemplatesSection />
+
+        {/* 11. Pricing: Predictable architectural pricing tiers */}
         <PricingSection />
+
+        {/* 12. Auth CTA: Start building call-to-action */}
         <AuthCTASection />
       </main>
 
-      {/* ─── 7. Footer ─── */}
+      {/* ─── 13. Footer: Platform status & telemetry ─── */}
       <FooterSection />
     </div>
   )

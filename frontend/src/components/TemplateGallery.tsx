@@ -1,7 +1,6 @@
-// TemplateGallery — full-width redesign
-// Horizontal scrollable name list on top, large preview below,
-// detailed meta panel beside it. Keyboard accessible.
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { Link } from 'react-router-dom'
+import useReducedMotion from '../hooks/useReducedMotion'
 
 const TEMPLATES = [
   {
@@ -79,29 +78,36 @@ const TEMPLATES = [
 ]
 
 export default function TemplateGallery() {
-  const [active,   setActive]   = useState(0)
-  const [fading,   setFading]   = useState(false)
-  const nameListRef             = useRef<HTMLDivElement>(null)
-  const itemRefs                = useRef<(HTMLButtonElement | null)[]>([])
+  const [active, setActive] = useState(0)
+  const [fading, setFading] = useState(false)
+  const nameListRef = useRef<HTMLDivElement>(null)
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const reducedMotion = useReducedMotion()
 
   const switchTo = useCallback((i: number) => {
     if (i === active) return
+    if (reducedMotion) {
+      setActive(i)
+      return
+    }
     setFading(true)
     setTimeout(() => { setActive(i); setFading(false) }, 260)
-  }, [active])
+  }, [active, reducedMotion])
 
   const prev = () => switchTo((active - 1 + TEMPLATES.length) % TEMPLATES.length)
   const next = () => switchTo((active + 1) % TEMPLATES.length)
 
   // Scroll active name into view
   useEffect(() => {
-    itemRefs.current[active]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+    if (typeof itemRefs.current[active]?.scrollIntoView === 'function') {
+      itemRefs.current[active]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' })
+    }
   }, [active])
 
   // Keyboard nav
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft')  prev()
+      if (e.key === 'ArrowLeft') prev()
       if (e.key === 'ArrowRight') next()
     }
     window.addEventListener('keydown', onKey)
@@ -113,19 +119,29 @@ export default function TemplateGallery() {
   return (
     <section
       id="templates"
-      className="bg-blueprint-ink border-t border-chalk-line/10 py-24 md:py-32 overflow-hidden"
+      aria-label="Parametric 3D Topologies Gallery"
+      className="bg-blueprint-ink border-t border-chalk-line/15 py-24 md:py-32 overflow-hidden text-blueprint-paper"
     >
-      {/* Header */}
+      {/* Header with consistent section grammar */}
       <div className="px-6 md:px-16 lg:px-32 mb-12">
-        <div className="flex items-end justify-between">
+        <div className="flex items-center gap-6 mb-4">
+          <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
+            04 // TOPOLOGIES
+          </p>
+          <span className="flex-1 h-px bg-chalk-line/15" />
+        </div>
+
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
-            <p className="section-label mb-4">Templates</p>
             <h2
-              className="font-display font-bold uppercase text-blueprint-paper"
+              className="font-display font-bold uppercase text-chalk-line"
               style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.75rem)', lineHeight: 1.1, letterSpacing: '-0.01em' }}
             >
-              8 Flow Topologies
+              8 Parametric Flow Topologies
             </h2>
+            <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-2 max-w-xl">
+              Every template is a pre-calculated 3D spatial curve. Define your stages and Schematic positions nodes in 3D space automatically.
+            </p>
           </div>
           {/* Prev / Next arrows */}
           <div className="flex gap-2">
@@ -285,7 +301,8 @@ export default function TemplateGallery() {
           </div>
 
           {/* Use template CTA */}
-          <button
+          <Link
+            to={`/register?template=${tpl.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`}
             style={{
               marginTop: '2.5rem',
               display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
@@ -297,6 +314,7 @@ export default function TemplateGallery() {
               fontSize: '0.6875rem',
               letterSpacing: '0.12em',
               textTransform: 'uppercase',
+              textDecoration: 'none',
               cursor: 'pointer',
               transition: 'background 200ms, border-color 200ms',
               alignSelf: 'flex-start',
@@ -305,7 +323,7 @@ export default function TemplateGallery() {
             onMouseLeave={(e) => { const t = e.currentTarget; t.style.background = 'transparent'; t.style.borderColor = 'rgba(166,124,61,0.5)' }}
           >
             Use This Template →
-          </button>
+          </Link>
         </div>
       </div>
 

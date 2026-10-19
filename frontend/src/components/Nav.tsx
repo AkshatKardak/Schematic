@@ -4,12 +4,13 @@ import SoundToggle from './SoundToggle'
 import { useUIStore } from '../stores/uiStore'
 
 const NAV_LINKS = [
-  { label: 'Story',      href: '#engine-scroll-spacer' },
-  { label: 'Platform',   href: '#product' },
-  { label: 'Process',    href: '#how-it-works' },
-  { label: 'Showcase',   href: '#examples' },
+  { label: 'Story', href: '#engine-scroll-spacer' },
+  { label: 'Problem', href: '#problem' },
+  { label: 'Process', href: '#how-it-works' },
+  { label: 'Platform', href: '#product' },
   { label: 'Topologies', href: '#templates' },
-  { label: 'Pricing',    href: '#pricing' },
+  { label: 'Showcase', href: '#examples' },
+  { label: 'Pricing', href: '#pricing' },
 ]
 
 interface NavProps {
@@ -150,10 +151,13 @@ export default function Nav({ hideSoundToggle = false }: NavProps) {
 }
 
 function NavLink({ href, label }: { href: string; label: string }) {
+  const isHash = href.startsWith('#')
   const isExternal = href.startsWith('http')
-  const Tag = isExternal ? 'a' : Link
+  const Tag = isHash || isExternal ? 'a' : Link
   const props = isExternal
     ? { href, target: '_blank', rel: 'noreferrer' }
+    : isHash
+    ? { href }
     : { to: href }
 
   return (

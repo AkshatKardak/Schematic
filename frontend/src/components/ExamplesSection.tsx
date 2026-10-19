@@ -95,17 +95,24 @@ export default function ExamplesSection() {
   }
 
   return (
-    <section id="examples" className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/10 text-blueprint-paper">
+    <section
+      id="examples"
+      aria-label="Interactive Architecture Showcase Examples"
+      className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/15 text-blueprint-paper"
+    >
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
+        {/* Header with consistent section grammar */}
         <div className="mb-12">
-          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            INTERACTIVE SHOWCASE EXAMPLES
-          </p>
+          <div className="flex items-center gap-6 mb-4">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
+              08 // SHOWCASE EXAMPLES
+            </p>
+            <span className="flex-1 h-px bg-chalk-line/15" />
+          </div>
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
             Real-World Product Flow Explainer Scenes.
           </h2>
-          <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-4">
+          <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-3 leading-relaxed">
             Explore live production flows animated with Schematic 3D topologies. Click any showcase card to inspect stage sequences or trigger flow simulation.
           </p>
         </div>

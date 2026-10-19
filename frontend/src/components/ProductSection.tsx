@@ -56,13 +56,20 @@ export default function ProductSection() {
   ]
 
   return (
-    <section id="product" className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/10 text-blueprint-paper">
+    <section
+      id="product"
+      aria-label="Platform Capabilities and Architecture Intelligence"
+      className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/15 text-blueprint-paper"
+    >
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
+        {/* Header with consistent section grammar */}
         <div className="mb-16">
-          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            PLATFORM CAPABILITIES & ARCHITECTURE INTELLIGENCE
-          </p>
+          <div className="flex items-center gap-6 mb-4">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
+              03 // CAPABILITIES &amp; RADAR
+            </p>
+            <span className="flex-1 h-px bg-chalk-line/15" />
+          </div>
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
             A system is not a static screenshot.
           </h2>
