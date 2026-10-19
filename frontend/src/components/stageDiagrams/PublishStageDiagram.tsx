@@ -1,8 +1,8 @@
 /**
- * PublishStageDiagram.tsx — Stage 04 Diagram: Embed Window & Retention Sparkline
+ * PublishStageDiagram.tsx — Real-Life Example: 3D Embed in Developer Docs
  * ─────────────────────────────────────────────────────────────────
- * Renders an interactive 1-click embed window frame with direct share link
- * and an engagement sparkline chart tracking user completion.
+ * Real-world embed: Interactive 3D living explainer embedded in Notion/Confluence
+ * documentation with live developer completion and engagement analytics.
  * Animates ONCE on stage activation using GSAP power2.out (400-1200ms).
  * prefers-reduced-motion renders the final state immediately.
  */
@@ -27,7 +27,7 @@ export function PublishStageDiagram({ isActive, reducedMotion }: StageDiagramPro
       // Draw sparkline curve
       gsap.fromTo(
         '.sparkline-poly',
-        { strokeDashoffset: 400 },
+        { strokeDashoffset: 440 },
         { strokeDashoffset: 0, duration: 0.7, ease: 'power2.out' }
       )
 
@@ -65,19 +65,19 @@ export function PublishStageDiagram({ isActive, reducedMotion }: StageDiagramPro
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 380 150"
-      className="w-full h-auto max-h-[160px] md:max-h-[180px] overflow-hidden select-none"
+      viewBox="0 0 460 160"
+      className="w-full h-auto max-h-[170px] md:max-h-[190px] overflow-hidden select-none"
       fill="none"
       role="img"
-      aria-label="Step 4: Embed window and audience engagement sparkline diagram"
+      aria-label="Real-Life Example: Interactive 3D Embed in Developer Documentation"
       data-testid="diagram-publish"
     >
       {/* Outer Embed Frame */}
       <rect
         x="6"
         y="6"
-        width="368"
-        height="138"
+        width="448"
+        height="148"
         rx="2"
         fill="#0E2238"
         stroke="#4CB8C4"
@@ -85,23 +85,23 @@ export function PublishStageDiagram({ isActive, reducedMotion }: StageDiagramPro
       />
 
       {/* Browser / Iframe Top Chrome Bar */}
-      <rect x="6" y="6" width="368" height="24" rx="2" fill="#142C44" stroke="#30465C" strokeWidth="1" />
+      <rect x="6" y="6" width="448" height="24" rx="2" fill="#142C44" stroke="#30465C" strokeWidth="1" />
       <circle cx="20" cy="18" r="3" fill="#A67C3D" />
       <circle cx="30" cy="18" r="3" fill="#4CB8C4" />
       <circle cx="40" cy="18" r="3" fill="#6E8B5C" />
 
       {/* Share Link URL Input Bar */}
-      <rect x="52" y="11" width="222" height="14" rx="2" fill="#0E2238" stroke="#30465C" strokeWidth="1" />
-      <text x="60" y="21" fill="#C9D6E3" fontSize="8" fontFamily="monospace">
-        https://schematic.live/embed/scene_482
+      <rect x="52" y="11" width="260" height="14" rx="2" fill="#0E2238" stroke="#30465C" strokeWidth="1" />
+      <text x="60" y="21" fill="#C9D6E3" fontSize="7.5" fontFamily="monospace">
+        https://docs.company.internal/architecture/checkout-v2
       </text>
 
       {/* Embed Ready Status Badge */}
       <g className="embed-pill">
         <rect
-          x="280"
+          x="320"
           y="11"
-          width="86"
+          width="124"
           height="14"
           rx="2"
           fill="#6E8B5C"
@@ -110,7 +110,7 @@ export function PublishStageDiagram({ isActive, reducedMotion }: StageDiagramPro
           strokeWidth="1"
         />
         <text
-          x="323"
+          x="382"
           y="21"
           fill="#6E8B5C"
           fontSize="7"
@@ -118,16 +118,28 @@ export function PublishStageDiagram({ isActive, reducedMotion }: StageDiagramPro
           textAnchor="middle"
           fontWeight="bold"
         >
-          EMBED ACTIVE
+          NOTION / IFRAME READY
         </text>
       </g>
+
+      {/* 3D Viewport Simulation Controls Bar */}
+      <rect x="18" y="36" width="424" height="20" rx="2" fill="#142C44" fillOpacity="0.6" stroke="#30465C" strokeWidth="1" />
+      <text x="26" y="49" fill="#A67C3D" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
+        3D SPATIAL CANVAS
+      </text>
+      <text x="135" y="49" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
+        [ CAMERA: ORBIT / PAN / PINPOINT NODE TELEMETRY ]
+      </text>
+      <text x="350" y="49" fill="#4CB8C4" fontSize="7" fontFamily="monospace" fontWeight="bold">
+        60 FPS WEBGL
+      </text>
 
       {/* Engagement Telemetry Sparkline Chart */}
       <g className="sparkline-chart">
         {/* Shaded Area */}
         <polygon
           className="sparkline-fill"
-          points="25,120 75,95 140,102 210,72 275,76 345,46 345,120 25,120"
+          points="25,130 85,108 160,114 240,84 320,88 420,58 420,130 25,130"
           fill="#4CB8C4"
           fillOpacity="0.1"
         />
@@ -135,20 +147,20 @@ export function PublishStageDiagram({ isActive, reducedMotion }: StageDiagramPro
         {/* Sparkline Path */}
         <polyline
           className="sparkline-poly"
-          points="25,120 75,95 140,102 210,72 275,76 345,46"
+          points="25,130 85,108 160,114 240,84 320,88 420,58"
           stroke="#4CB8C4"
           strokeWidth="2"
-          strokeDasharray="400"
+          strokeDasharray="440"
           strokeDashoffset="0"
         />
 
         {/* Key Milestone Dots */}
-        <circle className="sparkline-dot" cx="75" cy="95" r="3" fill="#4CB8C4" />
-        <circle className="sparkline-dot" cx="210" cy="72" r="3" fill="#4CB8C4" />
+        <circle className="sparkline-dot" cx="85" cy="108" r="3" fill="#4CB8C4" />
+        <circle className="sparkline-dot" cx="240" cy="84" r="3" fill="#4CB8C4" />
         <circle
           className="sparkline-dot"
-          cx="345"
-          cy="46"
+          cx="420"
+          cy="58"
           r="4.5"
           fill="#6E8B5C"
           stroke="#0E2238"
@@ -156,14 +168,14 @@ export function PublishStageDiagram({ isActive, reducedMotion }: StageDiagramPro
         />
 
         {/* Stage Milestone Labels */}
-        <text x="25" y="132" fill="#C9D6E3" fontSize="7.5" fontFamily="monospace">
-          STG 01 (100%)
+        <text x="25" y="142" fill="#C9D6E3" fontSize="7.5" fontFamily="monospace">
+          1.4k Eng Onboarded
         </text>
-        <text x="175" y="132" fill="#C9D6E3" fontSize="7.5" fontFamily="monospace">
-          STG 02–03 (94%)
+        <text x="190" y="142" fill="#C9D6E3" fontSize="7.5" fontFamily="monospace">
+          Avg Session: 4m 12s
         </text>
-        <text x="270" y="132" fill="#6E8B5C" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
-          COMPLETION: 87.4%
+        <text x="315" y="142" fill="#6E8B5C" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
+          COMPLETION: 89.6%
         </text>
       </g>
     </svg>

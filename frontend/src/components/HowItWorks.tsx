@@ -1,13 +1,14 @@
 /**
- * HowItWorks.tsx — 4-Stage Architecture Walkthrough
+ * HowItWorks.tsx — 4-Stage Architecture Walkthrough with Real-Life Diagrams
  * ─────────────────────────────────────────────────────────────────
- * Strict Phase 7 + Fixes 23, 24, 25:
+ * Strict Phase 7 + Fixes 23, 24, 25 + Interactive Stage Navigation:
  * - Tight scroll runway (minHeight derived from stages count: 280vh)
- * - Stages 01–04 advance on scrollProgress with progress rail (01 / 04)
+ * - Stages 01–04 advance automatically on scrollProgress with progress rail (01 / 04)
+ * - Clickable stage tabs (01–04) & Prev/Next buttons guarantee stages 2, 3, 4 are always accessible
  * - Fix 23: Flex column with explicit gap-y-6, min-h-[44px], no space-y-* overlap
  * - Fix 24: Unclipped header row flowing above diagram with clear mb-4 and overflow-hidden diagram panel
- * - Fix 25: Distinct creative designs per stage with GSAP power2.out entrance and rich supporting specs/chips
- * - Industrial Blueprint Ink aesthetic, no glassmorphism, solid surfaces
+ * - Fix 25: Real-life production architecture diagrams (E-Commerce Checkout, K8s Cloud, Black Friday Failover, 3D Docs Embed)
+ * - Industrial Blueprint Ink aesthetic, solid surfaces, no glassmorphism
  */
 
 import { useState, useEffect, useRef } from 'react'
@@ -37,7 +38,7 @@ export const STAGES: Stage[] = [
     num: '01',
     label: 'DESCRIBE',
     title: 'Write Plain Language Requirements',
-    body: 'Write your system as plain language stages or import Markdown and OpenAPI specs. Schematic parses your requirements into an AST without manual 3D keyframing.',
+    body: 'Real-Life E-Commerce Example: Write your system as plain language or import OpenAPI specs. Schematic parses your requirements into an AST without manual 3D keyframing.',
     detail: 'Requirement Ingress → API Gateway validates JWT → Stock Service queries DB → Alert Sentry triggers.',
     badge: 'DOCS-AS-CODE AST',
     metricChip: 'PARSER: AST v2.4 (OpenAPI 3.1 + Markdown)',
@@ -49,7 +50,7 @@ export const STAGES: Stage[] = [
     num: '02',
     label: 'GENERATE',
     title: 'Automated 3D Topology Assembly',
-    body: 'The engine maps stages, actors, and databases onto a deterministic 3D Catmull-Rom vector topology automatically. Choose from 8 architectural flow templates that assemble in real time.',
+    body: 'Real-Life Cloud Infrastructure: The engine maps Edge CDN, K8s Ingress, microservice pods, and Redis onto a deterministic 3D Catmull-Rom vector topology in real time.',
     detail: 'Pre-computed parametric splines position nodes and route vector wireframes in space.',
     badge: 'CATMULL-ROM SPLINE',
     metricChip: 'TOPOLOGY: CATMULL-ROM PARAMETRIC SPLINE',
@@ -61,7 +62,7 @@ export const STAGES: Stage[] = [
     num: '03',
     label: 'SIMULATE',
     title: 'Live Anomaly & SPOF Resilience',
-    body: 'Run simulated traffic surges and node failures directly across the living graph. Schematic highlights bottlenecks, evaluates recovery queues, and scores system health.',
+    body: 'Real-Life Outage Simulation: Simulate Black Friday surges and payment gateway timeouts. Schematic highlights bottlenecks, trips circuit breakers, and routes traffic to backup DLQs.',
     detail: 'Detect single points of failure (SPOF) and latency spikes before production deployment.',
     badge: 'HEALTH RADAR & HEALING',
     metricChip: 'RESILIENCE: CHAOS & SPOF RADAR ACTIVE',
@@ -73,7 +74,7 @@ export const STAGES: Stage[] = [
     num: '04',
     label: 'PUBLISH',
     title: '1-Click Embed & Spatial Presentation',
-    body: 'Publish a self-contained explainer link or embed an interactive iframe into your documentation. Audiences scroll through the living system with zero video rendering required.',
+    body: 'Real-Life Documentation: Embed interactive 3D living explainers into Notion, Confluence, or GitHub. Audiences explore architectures with zero video rendering required.',
     detail: 'Measure audience engagement with granular stage drop-off and scroll completion analytics.',
     badge: '1-CLICK EMBED & VR',
     metricChip: 'EMBED: ZERO-IFRAME-LAG HTML5 / WEBGL',
@@ -101,13 +102,12 @@ function renderStageDiagram(index: number, reducedMotion: boolean) {
 export default function HowItWorks() {
   const containerRef = useRef<HTMLElement>(null)
   const [scrollProgress, setScrollProgress] = useState(0)
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
   const reducedMotion = useReducedMotion()
 
   const runwayHeightVh = Math.max(100, STAGES.length * 70) // 4 stages = 280vh
 
   useEffect(() => {
-    if (reducedMotion) return
-
     const handleScroll = () => {
       const el = containerRef.current
       if (!el) return
@@ -120,6 +120,9 @@ export default function HowItWorks() {
 
       const progress = Math.min(Math.max(-rect.top / scrollableDistance, 0), 1)
       setScrollProgress(progress)
+
+      // Scrolling clears manual override so scroll updates the stage in real time
+      setSelectedIdx(null)
     }
 
     window.addEventListener('scroll', handleScroll, { passive: true })
@@ -127,8 +130,33 @@ export default function HowItWorks() {
     return () => window.removeEventListener('scroll', handleScroll)
   }, [reducedMotion])
 
-  const activeIdx = Math.min(STAGES.length - 1, Math.floor(scrollProgress * STAGES.length))
+  // Active index: manual selection takes precedence if clicked, otherwise scroll progress
+  const scrolledIdx = Math.min(STAGES.length - 1, Math.floor(scrollProgress * STAGES.length))
+  const activeIdx = selectedIdx !== null ? selectedIdx : scrolledIdx
   const activeStage = STAGES[activeIdx]
+
+  const handleStageClick = (idx: number) => {
+    setSelectedIdx(idx)
+    if (containerRef.current) {
+      const el = containerRef.current
+      const scrollableDistance = el.offsetHeight - window.innerHeight
+      if (scrollableDistance > 0) {
+        const stageProgress = (idx + 0.3) / STAGES.length
+        const targetScroll = window.scrollY + el.getBoundingClientRect().top + stageProgress * scrollableDistance
+        window.scrollTo({ top: targetScroll, behavior: 'smooth' })
+      }
+    }
+  }
+
+  const handlePrevStage = () => {
+    const nextIdx = Math.max(0, activeIdx - 1)
+    handleStageClick(nextIdx)
+  }
+
+  const handleNextStage = () => {
+    const nextIdx = Math.min(STAGES.length - 1, activeIdx + 1)
+    handleStageClick(nextIdx)
+  }
 
   return (
     <section
@@ -156,7 +184,7 @@ export default function HowItWorks() {
               <div
                 className="absolute top-0 left-0 w-full bg-brass rounded-full transition-all duration-75"
                 style={{
-                  height: `${Math.min(100, Math.max(10, scrollProgress * 100))}%`,
+                  height: `${Math.min(100, Math.max(10, ((activeIdx + 1) / STAGES.length) * 100))}%`,
                 }}
               />
             </div>
@@ -193,27 +221,31 @@ export default function HowItWorks() {
                 className="absolute left-2 top-3 bottom-3 w-px bg-chalk-line/15 pointer-events-none"
                 aria-hidden="true"
               />
-              {/* Thin brass vertical connector that grows downward on scroll */}
+              {/* Thin brass vertical connector that grows downward */}
               <div
                 data-testid="stage-connector-active"
                 className="absolute left-2 top-3 w-px bg-brass origin-top transition-all duration-150 pointer-events-none"
                 style={{
-                  height: reducedMotion ? '100%' : `${Math.min(100, scrollProgress * 100)}%`,
+                  height: `${Math.min(100, ((activeIdx + 1) / STAGES.length) * 100)}%`,
                 }}
                 aria-hidden="true"
               />
 
-              {/* Flex column with explicit gap-y-6, no space-y-* mix */}
-              <div className="flex flex-col gap-y-6">
+              {/* Flex column with explicit gap-y-6, interactive buttons */}
+              <div className="flex flex-col gap-y-6" role="tablist" aria-label="Architecture stages">
                 {STAGES.map((s, idx) => {
                   const isCurrent = activeIdx === idx
                   const isPassed = activeIdx >= idx
 
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={s.num}
+                      onClick={() => handleStageClick(idx)}
                       data-testid={`stage-item-${s.num}`}
-                      className={`relative flex items-center gap-3 min-h-[44px] py-2 px-1 transition-colors duration-200 select-none ${
+                      role="tab"
+                      aria-selected={isCurrent}
+                      className={`relative flex items-center gap-3 w-full text-left min-h-[44px] py-2 px-1 transition-all duration-200 select-none cursor-pointer rounded-sm hover:text-brass focus:outline-none focus-visible:ring-1 focus-visible:ring-brass ${
                         isCurrent ? 'text-brass font-bold' : isPassed ? 'text-chalk-line' : 'text-chalk-line/40'
                       }`}
                     >
@@ -230,7 +262,7 @@ export default function HowItWorks() {
                       />
                       <span className="font-mono text-xs tracking-wider shrink-0">{s.num}</span>
                       <span className="font-display text-xs uppercase tracking-widest shrink-0">{s.label}</span>
-                    </div>
+                    </button>
                   )
                 })}
               </div>
@@ -298,6 +330,35 @@ export default function HowItWorks() {
               <div className="border-t border-chalk-line/10 pt-2.5 font-mono text-[11px] text-chalk-line/60 leading-relaxed shrink-0">
                 <span className="text-brass font-bold block mb-0.5">EXECUTION TRACE:</span>
                 {activeStage.detail}
+              </div>
+
+              {/* Quick Interactive Stepper Controls (Prev / Next) */}
+              <div className="flex items-center justify-between border-t border-chalk-line/10 pt-3 mt-3 shrink-0">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handlePrevStage}
+                    disabled={activeIdx === 0}
+                    data-testid="stage-prev-btn"
+                    className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider border border-chalk-line/20 rounded-sm text-chalk-line/80 hover:text-brass hover:border-brass/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    aria-label="Previous stage"
+                  >
+                    ← PREV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextStage}
+                    disabled={activeIdx === STAGES.length - 1}
+                    data-testid="stage-next-btn"
+                    className="px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider border border-chalk-line/20 rounded-sm text-chalk-line/80 hover:text-brass hover:border-brass/40 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    aria-label="Next stage"
+                  >
+                    NEXT →
+                  </button>
+                </div>
+                <div className="font-mono text-[11px] text-chalk-line/50">
+                  STAGE <span className="text-brass font-bold">{activeStage.num}</span> OF 04
+                </div>
               </div>
             </div>
           </div>

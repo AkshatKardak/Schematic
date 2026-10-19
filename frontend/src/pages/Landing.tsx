@@ -50,7 +50,7 @@ export default function Landing() {
   }, [loaded, setIntroActive])
 
   return (
-    <div className="bg-blueprint-ink text-blueprint-paper min-h-screen overflow-x-hidden selection:bg-brass/30 selection:text-blueprint-paper">
+    <div className="bg-blueprint-ink text-blueprint-paper min-h-screen overflow-x-clip selection:bg-brass/30 selection:text-blueprint-paper">
       {/* ─── 0. Cinematic Staged Loader ─── */}
       {!loaded && <Loader canvasReady={canvasReady} onDone={() => setLoaded(true)} />}
 

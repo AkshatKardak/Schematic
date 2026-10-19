@@ -1,8 +1,8 @@
 /**
- * GenerateStageDiagram.tsx — Stage 02 Diagram: Catmull-Rom Topology Assembly
+ * GenerateStageDiagram.tsx — Real-Life Example: Cloud K8s & Redis Microservices
  * ─────────────────────────────────────────────────────────────────
- * Renders a 3D Catmull-Rom parametric vector spline with 4 nodes assembling
- * into architectural coordinates on stage activation.
+ * Real-world architecture: Cloudflare Edge -> AWS ALB -> K8s Service Pods ->
+ * Redis Cache -> Multi-AZ Aurora DB.
  * Animates ONCE on stage activation using GSAP power2.out (400-1200ms).
  * prefers-reduced-motion renders the final state immediately.
  */
@@ -27,7 +27,7 @@ export function GenerateStageDiagram({ isActive, reducedMotion }: StageDiagramPr
       // Draw spline curve in
       gsap.fromTo(
         '.spline-path',
-        { strokeDashoffset: 520 },
+        { strokeDashoffset: 560 },
         { strokeDashoffset: 0, duration: 0.8, ease: 'power2.out' }
       )
 
@@ -37,7 +37,7 @@ export function GenerateStageDiagram({ isActive, reducedMotion }: StageDiagramPr
         opacity: 0,
         transformOrigin: 'center center',
         duration: 0.5,
-        stagger: 0.12,
+        stagger: 0.1,
         ease: 'power2.out',
         delay: 0.25,
       })
@@ -49,33 +49,33 @@ export function GenerateStageDiagram({ isActive, reducedMotion }: StageDiagramPr
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 380 150"
-      className="w-full h-auto max-h-[160px] md:max-h-[180px] overflow-hidden select-none"
+      viewBox="0 0 460 160"
+      className="w-full h-auto max-h-[170px] md:max-h-[190px] overflow-hidden select-none"
       fill="none"
       role="img"
-      aria-label="Step 2: Catmull-Rom topology assembly diagram"
+      aria-label="Real-Life Example: Automated 3D Cloud Topology Assembly"
       data-testid="diagram-generate"
     >
       {/* Background blueprint coordinate grid */}
       <rect
         x="6"
         y="6"
-        width="368"
-        height="138"
+        width="448"
+        height="148"
         rx="2"
         fill="#0E2238"
         stroke="#30465C"
         strokeWidth="1"
         strokeDasharray="4 4"
       />
-      <line x1="20" y1="75" x2="360" y2="75" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.35" />
-      <line x1="110" y1="20" x2="110" y2="130" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.2" />
-      <line x1="200" y1="20" x2="200" y2="130" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.2" />
-      <line x1="290" y1="20" x2="290" y2="130" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.2" />
+      <line x1="20" y1="80" x2="440" y2="80" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.35" />
+      <line x1="120" y1="20" x2="120" y2="140" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.2" />
+      <line x1="230" y1="20" x2="230" y2="140" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.2" />
+      <line x1="340" y1="20" x2="340" y2="140" stroke="#30465C" strokeWidth="1" strokeDasharray="2 4" opacity="0.2" />
 
-      {/* Background guide trajectory */}
+      {/* Trajectory Guide */}
       <path
-        d="M 35 95 C 90 25, 140 125, 200 55 C 255 0, 305 110, 345 75"
+        d="M 35 105 C 80 30, 130 135, 215 65 C 275 10, 340 125, 420 80"
         stroke="#30465C"
         strokeWidth="1.5"
       />
@@ -83,46 +83,70 @@ export function GenerateStageDiagram({ isActive, reducedMotion }: StageDiagramPr
       {/* Catmull-Rom Parametric Spline (Brass Accent) */}
       <path
         className="spline-path"
-        d="M 35 95 C 90 25, 140 125, 200 55 C 255 0, 305 110, 345 75"
+        d="M 35 105 C 80 30, 130 135, 215 65 C 275 10, 340 125, 420 80"
         stroke="#A67C3D"
         strokeWidth="2.5"
-        strokeDasharray="520"
+        strokeDasharray="560"
         strokeDashoffset="0"
       />
 
-      {/* Node 1: Ingress Gateway (40, 95) */}
+      {/* Node 1: Cloudflare Edge CDN (35, 105) */}
       <g className="topology-node">
-        <circle cx="35" cy="95" r="14" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2" />
-        <circle cx="35" cy="95" r="5" fill="#4CB8C4" />
-        <text x="35" y="122" fill="#4CB8C4" fontSize="8" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
-          [01] INGRESS
+        <circle cx="35" cy="105" r="15" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2" />
+        <circle cx="35" cy="105" r="5" fill="#4CB8C4" />
+        <text x="35" y="132" fill="#4CB8C4" fontSize="7.5" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+          CLOUDFLARE EDGE
+        </text>
+        <text x="35" y="142" fill="#C9D6E3" fontSize="6.5" fontFamily="monospace" textAnchor="middle">
+          Anycast CDN :443
         </text>
       </g>
 
-      {/* Node 2: Auth Router (125, 82) */}
+      {/* Node 2: AWS ALB / K8s Ingress (130, 90) */}
       <g className="topology-node">
-        <circle cx="125" cy="82" r="14" fill="#0E2238" stroke="#A67C3D" strokeWidth="2" />
-        <circle cx="125" cy="82" r="5" fill="#A67C3D" />
-        <text x="125" y="110" fill="#A67C3D" fontSize="8" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
-          [02] ROUTER
+        <circle cx="130" cy="90" r="15" fill="#0E2238" stroke="#A67C3D" strokeWidth="2" />
+        <circle cx="130" cy="90" r="5" fill="#A67C3D" />
+        <text x="130" y="120" fill="#A67C3D" fontSize="7.5" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+          K8S INGRESS
+        </text>
+        <text x="130" y="130" fill="#C9D6E3" fontSize="6.5" fontFamily="monospace" textAnchor="middle">
+          AWS ALB / TLS
         </text>
       </g>
 
-      {/* Node 3: Compute Cluster (200, 55) */}
+      {/* Node 3: Microservice Cluster (220, 62) */}
       <g className="topology-node">
-        <circle cx="200" cy="55" r="15" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2.5" />
-        <circle cx="200" cy="55" r="6" fill="#4CB8C4" />
-        <text x="200" y="32" fill="#4CB8C4" fontSize="8" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
-          [03] CLUSTER
+        <circle cx="220" cy="62" r="16" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2.5" />
+        <circle cx="220" cy="62" r="6" fill="#4CB8C4" />
+        <text x="220" y="36" fill="#4CB8C4" fontSize="7.5" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+          ORDER PODS (x6)
+        </text>
+        <text x="220" y="46" fill="#C9D6E3" fontSize="6.5" fontFamily="monospace" textAnchor="middle">
+          gRPC :50051
         </text>
       </g>
 
-      {/* Node 4: Distributed DB (345, 75) */}
+      {/* Node 4: Redis Cache (325, 100) */}
       <g className="topology-node">
-        <circle cx="345" cy="75" r="14" fill="#0E2238" stroke="#6E8B5C" strokeWidth="2" />
-        <circle cx="345" cy="75" r="5" fill="#6E8B5C" />
-        <text x="345" y="104" fill="#6E8B5C" fontSize="8" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
-          [04] REPLICA
+        <circle cx="325" cy="100" r="14" fill="#0E2238" stroke="#A67C3D" strokeWidth="2" />
+        <circle cx="325" cy="100" r="5" fill="#A67C3D" />
+        <text x="325" y="128" fill="#A67C3D" fontSize="7.5" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+          REDIS CACHE
+        </text>
+        <text x="325" y="138" fill="#C9D6E3" fontSize="6.5" fontFamily="monospace" textAnchor="middle">
+          In-Memory :6379
+        </text>
+      </g>
+
+      {/* Node 5: AWS Aurora Multi-AZ DB (420, 80) */}
+      <g className="topology-node">
+        <circle cx="420" cy="80" r="15" fill="#0E2238" stroke="#6E8B5C" strokeWidth="2" />
+        <circle cx="420" cy="80" r="5" fill="#6E8B5C" />
+        <text x="420" y="110" fill="#6E8B5C" fontSize="7.5" fontFamily="monospace" textAnchor="middle" fontWeight="bold">
+          AURORA DB
+        </text>
+        <text x="420" y="120" fill="#C9D6E3" fontSize="6.5" fontFamily="monospace" textAnchor="middle">
+          Multi-AZ Replica
         </text>
       </g>
     </svg>

@@ -1,14 +1,15 @@
 /**
- * howItWorksFixes.test.tsx — Test suite for Fix 23, Fix 24, and Fix 25
+ * howItWorksFixes.test.tsx — Test suite for Fix 23, Fix 24, and Fix 25 + Stage Navigation
  * ─────────────────────────────────────────────────────────────────
  * Verifies:
  * - Fix 23: Stage list flex column layout (gap-y-6, min-h-[44px], no overlap)
  * - Fix 24: Unclipped header row and bounded overflow-hidden diagram panel
- * - Fix 25: Per-stage distinct animated diagrams (01–04), supporting content & stats
+ * - Fix 25: Per-stage distinct animated real-life diagrams (01–04), supporting content & stats
+ * - Stage Navigation: Clickable stage tabs (01–04) & Prev/Next buttons switch stages immediately
  */
 
-import { render, screen, act } from '@testing-library/react'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render, screen, fireEvent, act } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
 import HowItWorks, { STAGES } from '../components/HowItWorks'
 import {
   DescribeStageDiagram,
@@ -79,7 +80,7 @@ describe('Fix 23: How It Works Stage List Layout & Non-overlapping rows', () => 
 
 describe('Fix 24: Diagram Panel and Card Header Layout', () => {
   it('renders the card header row above the diagram with clear separation and bottom border', () => {
-    const { container } = render(<HowItWorks />)
+    render(<HowItWorks />)
 
     const headerTitle = screen.getByTestId('stage-header-title')
     const headerBadge = screen.getByTestId('stage-header-badge')
@@ -106,7 +107,7 @@ describe('Fix 24: Diagram Panel and Card Header Layout', () => {
   })
 })
 
-describe('Fix 25: Creative Per-Stage Diagrams and Substantive Specs', () => {
+describe('Fix 25: Real-Life Diagrams, Substantive Specs, and Interactive Navigation', () => {
   it('renders Section Grammar: brass eyebrow, display heading, hairline rule', () => {
     const { container } = render(<HowItWorks />)
 
@@ -121,25 +122,35 @@ describe('Fix 25: Creative Per-Stage Diagrams and Substantive Specs', () => {
     expect(aside?.textContent).toContain('/ 04')
   })
 
-  it('renders Stage 01 DescribeStageDiagram with prompt line, typing caret, and AST tree', () => {
+  it('renders Stage 01 DescribeStageDiagram with real-world e-commerce checkout AST', () => {
     render(<DescribeStageDiagram isActive={true} reducedMotion={false} />)
 
     const diagram = screen.getByTestId('diagram-describe')
     expect(diagram).toBeDefined()
     expect(diagram.querySelector('.typing-caret')).not.toBeNull()
-    expect(diagram.querySelectorAll('.ast-node').length).toBe(3)
+    expect(diagram.querySelectorAll('.ast-node').length).toBe(4)
+    expect(diagram.textContent).toContain('E-COMMERCE CHECKOUT')
+    expect(diagram.textContent).toContain('CLIENT APP')
+    expect(diagram.textContent).toContain('API GATEWAY')
+    expect(diagram.textContent).toContain('PAYMENT SVC')
+    expect(diagram.textContent).toContain('DATASTORE')
   })
 
-  it('renders Stage 02 GenerateStageDiagram with Catmull-Rom spline and 4 nodes', () => {
+  it('renders Stage 02 GenerateStageDiagram with real-world Cloud & K8s microservices', () => {
     render(<GenerateStageDiagram isActive={true} reducedMotion={false} />)
 
     const diagram = screen.getByTestId('diagram-generate')
     expect(diagram).toBeDefined()
     expect(diagram.querySelector('.spline-path')).not.toBeNull()
-    expect(diagram.querySelectorAll('.topology-node').length).toBe(4)
+    expect(diagram.querySelectorAll('.topology-node').length).toBe(5)
+    expect(diagram.textContent).toContain('CLOUDFLARE EDGE')
+    expect(diagram.textContent).toContain('K8S INGRESS')
+    expect(diagram.textContent).toContain('ORDER PODS')
+    expect(diagram.textContent).toContain('REDIS CACHE')
+    expect(diagram.textContent).toContain('AURORA DB')
   })
 
-  it('renders Stage 03 SimulateStageDiagram with SPOF pulse and retry buffer conduit', () => {
+  it('renders Stage 03 SimulateStageDiagram with Black Friday surge and auto-failover', () => {
     render(<SimulateStageDiagram isActive={true} reducedMotion={false} />)
 
     const diagram = screen.getByTestId('diagram-simulate')
@@ -147,15 +158,22 @@ describe('Fix 25: Creative Per-Stage Diagrams and Substantive Specs', () => {
     expect(diagram.querySelector('.spof-pulse')).not.toBeNull()
     expect(diagram.querySelector('.retry-queue-path')).not.toBeNull()
     expect(diagram.querySelector('.buffer-node')).not.toBeNull()
+    expect(diagram.textContent).toContain('10,000 req/s Surge')
+    expect(diagram.textContent).toContain('STRIPE US-EAST-1 (504 TIMEOUT)')
+    expect(diagram.textContent).toContain('KAFKA DLQ BUFFER')
+    expect(diagram.textContent).toContain('ADYEN BACKUP GW')
   })
 
-  it('renders Stage 04 PublishStageDiagram with embed URL and engagement sparkline', () => {
+  it('renders Stage 04 PublishStageDiagram with interactive 3D docs embed and analytics', () => {
     render(<PublishStageDiagram isActive={true} reducedMotion={false} />)
 
     const diagram = screen.getByTestId('diagram-publish')
     expect(diagram).toBeDefined()
     expect(diagram.querySelector('.embed-pill')).not.toBeNull()
     expect(diagram.querySelector('.sparkline-poly')).not.toBeNull()
+    expect(diagram.textContent).toContain('NOTION / IFRAME READY')
+    expect(diagram.textContent).toContain('3D SPATIAL CANVAS')
+    expect(diagram.textContent).toContain('COMPLETION: 89.6%')
   })
 
   it('renders substantive supporting content: metric chip, stat label/value, and code snippet', () => {
@@ -167,6 +185,73 @@ describe('Fix 25: Creative Per-Stage Diagrams and Substantive Specs', () => {
     expect(screen.getByText('< 12ms AST GENERATION')).toBeDefined()
     expect(screen.getByText(/input\.spec\.parse/i)).toBeDefined()
     expect(screen.getByText(/EXECUTION TRACE:/i)).toBeDefined()
+  })
+
+  it('allows clicking stage tabs (01, 02, 03, 04) to immediately switch active stage', () => {
+    render(<HowItWorks />)
+
+    // Initially on Stage 01
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 01 // DESCRIBE')
+
+    // Click on Stage 02
+    const stage02Btn = screen.getByTestId('stage-item-02')
+    act(() => {
+      fireEvent.click(stage02Btn)
+    })
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 02 // GENERATE')
+    expect(screen.getByTestId('diagram-generate')).toBeDefined()
+
+    // Click on Stage 03
+    const stage03Btn = screen.getByTestId('stage-item-03')
+    act(() => {
+      fireEvent.click(stage03Btn)
+    })
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 03 // SIMULATE')
+    expect(screen.getByTestId('diagram-simulate')).toBeDefined()
+
+    // Click on Stage 04
+    const stage04Btn = screen.getByTestId('stage-item-04')
+    act(() => {
+      fireEvent.click(stage04Btn)
+    })
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 04 // PUBLISH')
+    expect(screen.getByTestId('diagram-publish')).toBeDefined()
+  })
+
+  it('supports Prev and Next buttons to step through all 4 stages', () => {
+    render(<HowItWorks />)
+
+    const prevBtn = screen.getByTestId('stage-prev-btn')
+    const nextBtn = screen.getByTestId('stage-next-btn')
+
+    // At stage 01, prev is disabled
+    expect(prevBtn).toHaveProperty('disabled', true)
+    expect(nextBtn).toHaveProperty('disabled', false)
+
+    // Step forward to 02
+    act(() => {
+      fireEvent.click(nextBtn)
+    })
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 02 // GENERATE')
+
+    // Step forward to 03
+    act(() => {
+      fireEvent.click(nextBtn)
+    })
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 03 // SIMULATE')
+
+    // Step forward to 04
+    act(() => {
+      fireEvent.click(nextBtn)
+    })
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 04 // PUBLISH')
+    expect(nextBtn).toHaveProperty('disabled', true)
+
+    // Step backward to 03
+    act(() => {
+      fireEvent.click(prevBtn)
+    })
+    expect(screen.getByTestId('stage-header-title').textContent).toContain('STAGE 03 // SIMULATE')
   })
 
   it('handles prefers-reduced-motion cleanly without animation errors', () => {
