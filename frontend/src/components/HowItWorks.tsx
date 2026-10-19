@@ -1,27 +1,38 @@
 /**
  * HowItWorks.tsx — 4-Stage Architecture Walkthrough
  * ─────────────────────────────────────────────────────────────────
- * Strict Phase 7 spec:
- * - Sticky 400vh container
- * - Stages 01–04 advance on scrollProgress
- * - Thin brass vertical connector grows downward
- * - Body: concise Space Grotesk 400 (never more than 2–3 sentences)
+ * Strict Phase 7 + Fixes 23, 24, 25:
+ * - Tight scroll runway (minHeight derived from stages count: 280vh)
+ * - Stages 01–04 advance on scrollProgress with progress rail (01 / 04)
+ * - Fix 23: Flex column with explicit gap-y-6, min-h-[44px], no space-y-* overlap
+ * - Fix 24: Unclipped header row flowing above diagram with clear mb-4 and overflow-hidden diagram panel
+ * - Fix 25: Distinct creative designs per stage with GSAP power2.out entrance and rich supporting specs/chips
  * - Industrial Blueprint Ink aesthetic, no glassmorphism, solid surfaces
  */
 
 import { useState, useEffect, useRef } from 'react'
 import useReducedMotion from '../hooks/useReducedMotion'
+import {
+  DescribeStageDiagram,
+  GenerateStageDiagram,
+  SimulateStageDiagram,
+  PublishStageDiagram,
+} from './stageDiagrams'
 
-interface Stage {
+export interface Stage {
   num: string
   label: string
   title: string
   body: string
   detail: string
   badge: string
+  metricChip: string
+  specSnippet: string
+  statLabel: string
+  statValue: string
 }
 
-const STAGES: Stage[] = [
+export const STAGES: Stage[] = [
   {
     num: '01',
     label: 'DESCRIBE',
@@ -29,6 +40,10 @@ const STAGES: Stage[] = [
     body: 'Write your system as plain language stages or import Markdown and OpenAPI specs. Schematic parses your requirements into an AST without manual 3D keyframing.',
     detail: 'Requirement Ingress → API Gateway validates JWT → Stock Service queries DB → Alert Sentry triggers.',
     badge: 'DOCS-AS-CODE AST',
+    metricChip: 'PARSER: AST v2.4 (OpenAPI 3.1 + Markdown)',
+    specSnippet: 'input.spec.parse({ syntax: "markdown", autoInfer: true }) -> 4 nodes, 3 conduits',
+    statLabel: 'INGESTION LATENCY',
+    statValue: '< 12ms AST GENERATION',
   },
   {
     num: '02',
@@ -37,6 +52,10 @@ const STAGES: Stage[] = [
     body: 'The engine maps stages, actors, and databases onto a deterministic 3D Catmull-Rom vector topology automatically. Choose from 8 architectural flow templates that assemble in real time.',
     detail: 'Pre-computed parametric splines position nodes and route vector wireframes in space.',
     badge: 'CATMULL-ROM SPLINE',
+    metricChip: 'TOPOLOGY: CATMULL-ROM PARAMETRIC SPLINE',
+    specSnippet: 'spline.sample(t => [x, y, z]) | 8 parametric topology presets',
+    statLabel: 'MESH RENDER',
+    statValue: '60 FPS DETERMINISTIC',
   },
   {
     num: '03',
@@ -45,6 +64,10 @@ const STAGES: Stage[] = [
     body: 'Run simulated traffic surges and node failures directly across the living graph. Schematic highlights bottlenecks, evaluates recovery queues, and scores system health.',
     detail: 'Detect single points of failure (SPOF) and latency spikes before production deployment.',
     badge: 'HEALTH RADAR & HEALING',
+    metricChip: 'RESILIENCE: CHAOS & SPOF RADAR ACTIVE',
+    specSnippet: 'simulateFailure("auth-svc", inject: "partition_500ms") -> autoHeal: true',
+    statLabel: 'PACKET PRESERVATION',
+    statValue: '99.4% FAULT TOLERANCE',
   },
   {
     num: '04',
@@ -53,65 +76,26 @@ const STAGES: Stage[] = [
     body: 'Publish a self-contained explainer link or embed an interactive iframe into your documentation. Audiences scroll through the living system with zero video rendering required.',
     detail: 'Measure audience engagement with granular stage drop-off and scroll completion analytics.',
     badge: '1-CLICK EMBED & VR',
+    metricChip: 'EMBED: ZERO-IFRAME-LAG HTML5 / WEBGL',
+    specSnippet: '<iframe src="https://schematic.live/embed/scene_482" width="100%" height="600" />',
+    statLabel: 'CLIENT OVERHEAD',
+    statValue: '0 SERVER RENDERS REQUIRED',
   },
 ]
 
-function StageDiagram({ index }: { index: number }) {
-  if (index === 0) {
-    return (
-      <svg viewBox="0 0 320 140" className="w-full h-auto" fill="none" role="img" aria-label="Step 1 AST Ingestion diagram">
-        <rect x="10" y="15" width="300" height="110" rx="2" fill="#0E2238" stroke="#30465C" strokeWidth="1" strokeDasharray="3 3" />
-        <text x="24" y="42" fill="#A67C3D" fontSize="10" fontFamily="monospace" fontWeight="bold">REQUIREMENT PROMPT &gt;</text>
-        <rect x="24" y="55" width="272" height="14" rx="2" fill="#4CB8C4" fillOpacity="0.15" />
-        <text x="32" y="66" fill="#C9D6E3" fontSize="9" fontFamily="monospace">Ingress Gateway -&gt; Stock Svc -&gt; DB</text>
-        <rect x="24" y="78" width="180" height="12" rx="2" fill="#A67C3D" fillOpacity="0.1" />
-        <text x="32" y="87" fill="#A67C3D" fontSize="8" fontFamily="monospace">AST Extracted: 4 Nodes, 3 Conduits</text>
-        <circle cx="280" cy="100" r="4" fill="#4CB8C4" />
-      </svg>
-    )
+function renderStageDiagram(index: number, reducedMotion: boolean) {
+  switch (index) {
+    case 0:
+      return <DescribeStageDiagram isActive={true} reducedMotion={reducedMotion} />
+    case 1:
+      return <GenerateStageDiagram isActive={true} reducedMotion={reducedMotion} />
+    case 2:
+      return <SimulateStageDiagram isActive={true} reducedMotion={reducedMotion} />
+    case 3:
+      return <PublishStageDiagram isActive={true} reducedMotion={reducedMotion} />
+    default:
+      return null
   }
-
-  if (index === 1) {
-    return (
-      <svg viewBox="0 0 320 140" className="w-full h-auto" fill="none" role="img" aria-label="Step 2 Catmull-Rom topology diagram">
-        <path d="M 30 70 Q 110 20 180 70 T 290 70" stroke="#30465C" strokeWidth="1.5" />
-        <path d="M 30 70 Q 110 20 180 70 T 290 70" stroke="#A67C3D" strokeWidth="2" strokeDasharray="6 6" />
-        <circle cx="30" cy="70" r="9" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2" />
-        <circle cx="110" cy="45" r="11" fill="#0E2238" stroke="#A67C3D" strokeWidth="2" />
-        <circle cx="180" cy="70" r="13" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2.5" />
-        <circle cx="290" cy="70" r="9" fill="#0E2238" stroke="#6E8B5C" strokeWidth="2" />
-      </svg>
-    )
-  }
-
-  if (index === 2) {
-    return (
-      <svg viewBox="0 0 320 140" className="w-full h-auto" fill="none" role="img" aria-label="Step 3 Resilience diagram">
-        <line x1="40" y1="70" x2="140" y2="70" stroke="#4CB8C4" strokeWidth="2" />
-        <line x1="140" y1="70" x2="230" y2="35" stroke="#4CB8C4" strokeWidth="2.5" strokeDasharray="4 4" />
-        <line x1="140" y1="70" x2="230" y2="105" stroke="#6E8B5C" strokeWidth="2" />
-        <circle cx="40" cy="70" r="9" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2" />
-        <circle cx="140" cy="70" r="13" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2.5" />
-        <circle cx="230" cy="35" r="11" fill="#0E2238" stroke="#4CB8C4" strokeWidth="2.5" />
-        <circle cx="230" cy="105" r="11" fill="#0E2238" stroke="#6E8B5C" strokeWidth="2" />
-        <text x="230" y="20" fill="#4CB8C4" fontSize="8" fontFamily="monospace" textAnchor="middle" fontWeight="bold">SPOF ALERT</text>
-        <text x="230" y="125" fill="#6E8B5C" fontSize="8" fontFamily="monospace" textAnchor="middle">RETRY QUEUE</text>
-      </svg>
-    )
-  }
-
-  return (
-    <svg viewBox="0 0 320 140" className="w-full h-auto" fill="none" role="img" aria-label="Step 4 Embed and presentation diagram">
-      <rect x="20" y="20" width="280" height="100" rx="2" fill="#0E2238" stroke="#6E8B5C" strokeWidth="1.5" />
-      <circle cx="36" cy="35" r="3" fill="#A67C3D" />
-      <circle cx="46" cy="35" r="3" fill="#4CB8C4" />
-      <circle cx="56" cy="35" r="3" fill="#6E8B5C" />
-      <text x="75" y="38" fill="#C9D6E3" fontSize="8" fontFamily="monospace">https://schematic.live/embed/scene</text>
-      <path d="M 40 80 L 100 60 L 160 85 L 220 55 L 275 80" stroke="#4CB8C4" strokeWidth="2" />
-      <circle cx="160" cy="85" r="6" fill="#6E8B5C" />
-      <text x="160" y="105" fill="#6E8B5C" fontSize="8" fontFamily="monospace" textAnchor="middle">1080P 60FPS EMBED READY</text>
-    </svg>
-  )
 }
 
 export default function HowItWorks() {
@@ -201,19 +185,26 @@ export default function HowItWorks() {
 
           {/* Interactive Stepper with Thin Brass Vertical Connector */}
           <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 md:gap-10 items-center">
-            {/* Left: Stages List with Vertical Connector that grows downward */}
-            <div className="relative pl-6 py-1">
+            {/* Left: Stages List with Vertical Connector that grows downward (Fix 23) */}
+            <div className="relative pl-8 py-2 md:py-4">
               {/* Background connector track */}
-              <div className="absolute left-2 top-3 bottom-3 w-px bg-chalk-line/15" />
+              <div
+                data-testid="stage-connector-track"
+                className="absolute left-2 top-3 bottom-3 w-px bg-chalk-line/15 pointer-events-none"
+                aria-hidden="true"
+              />
               {/* Thin brass vertical connector that grows downward on scroll */}
               <div
-                className="absolute left-2 top-3 w-px bg-brass origin-top transition-all duration-150"
+                data-testid="stage-connector-active"
+                className="absolute left-2 top-3 w-px bg-brass origin-top transition-all duration-150 pointer-events-none"
                 style={{
                   height: reducedMotion ? '100%' : `${Math.min(100, scrollProgress * 100)}%`,
                 }}
+                aria-hidden="true"
               />
 
-              <div className="space-y-5">
+              {/* Flex column with explicit gap-y-6, no space-y-* mix */}
+              <div className="flex flex-col gap-y-6">
                 {STAGES.map((s, idx) => {
                   const isCurrent = activeIdx === idx
                   const isPassed = activeIdx >= idx
@@ -221,54 +212,90 @@ export default function HowItWorks() {
                   return (
                     <div
                       key={s.num}
-                      className={`relative flex items-center gap-3 transition-colors duration-200 ${
+                      data-testid={`stage-item-${s.num}`}
+                      className={`relative flex items-center gap-3 min-h-[44px] py-2 px-1 transition-colors duration-200 select-none ${
                         isCurrent ? 'text-brass font-bold' : isPassed ? 'text-chalk-line' : 'text-chalk-line/40'
                       }`}
                     >
-                      {/* Node Dot */}
+                      {/* Node Dot in isolated stacking context, centered over connector track */}
                       <span
-                        className={`absolute -left-6 top-1/2 -translate-y-1/2 h-2.5 w-2.5 rounded-full border transition-all duration-200 ${
+                        className={`absolute -left-6 top-1/2 -translate-y-1/2 z-10 h-2.5 w-2.5 rounded-full border transition-all duration-200 shrink-0 ${
                           isCurrent
-                            ? 'bg-brass border-brass scale-125'
+                            ? 'bg-brass border-brass scale-125 ring-2 ring-brass/25'
                             : isPassed
                             ? 'bg-chalk-line/40 border-chalk-line/60'
                             : 'bg-blueprint-ink border-chalk-line/20'
                         }`}
+                        aria-hidden="true"
                       />
-                      <span className="font-mono text-xs tracking-wider">{s.num}</span>
-                      <span className="font-display text-xs uppercase tracking-widest">{s.label}</span>
+                      <span className="font-mono text-xs tracking-wider shrink-0">{s.num}</span>
+                      <span className="font-display text-xs uppercase tracking-widest shrink-0">{s.label}</span>
                     </div>
                   )
                 })}
               </div>
             </div>
 
-            {/* Right: Active Stage Display Card */}
-            <div className="rounded-sm border border-chalk-line/25 bg-blueprint-ink p-5 md:p-7 shadow-lg">
-              <div className="flex items-center justify-between border-b border-chalk-line/10 pb-2.5 mb-3">
-                <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
+            {/* Right: Active Stage Display Card (Fix 24 & Fix 25) */}
+            <div
+              className="rounded-sm border border-chalk-line/25 bg-blueprint-ink p-5 md:p-6 shadow-lg flex flex-col justify-between"
+              data-testid="stage-display-card"
+            >
+              {/* Header row: owns its space, flows cleanly above diagram without clipping */}
+              <div className="flex items-center justify-between border-b border-chalk-line/10 pb-3 mb-4 shrink-0 gap-3">
+                <span
+                  className="font-mono text-xs md:text-sm uppercase tracking-widest text-brass font-bold truncate"
+                  data-testid="stage-header-title"
+                >
                   STAGE {activeStage.num} // {activeStage.label}
                 </span>
-                <span className="font-mono text-[10px] uppercase tracking-widest text-signal-cyan border border-signal-cyan/30 px-2 py-0.5 rounded-sm">
+                <span
+                  className="font-mono text-[10px] uppercase tracking-widest text-signal-cyan border border-signal-cyan/30 px-2 py-0.5 rounded-sm shrink-0 whitespace-nowrap bg-signal-cyan/5"
+                  data-testid="stage-header-badge"
+                >
                   {activeStage.badge}
                 </span>
               </div>
 
-              {/* Stage Diagram Graphic */}
-              <div className="rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 p-2.5 mb-4 max-h-36 flex items-center justify-center">
-                <StageDiagram index={activeIdx} />
+              {/* Metric Chip & Stat Value Row (Fix 25 supporting content) */}
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5 font-mono text-[11px] shrink-0">
+                <span className="text-brass bg-brass/10 border border-brass/25 px-2 py-0.5 rounded-sm">
+                  {activeStage.metricChip}
+                </span>
+                <span className="text-signal-cyan/90 bg-signal-cyan/10 border border-signal-cyan/20 px-2 py-0.5 rounded-sm">
+                  <span className="text-chalk-line/50 mr-1">{activeStage.statLabel}:</span>
+                  <span className="font-bold">{activeStage.statValue}</span>
+                </span>
+              </div>
+
+              {/* Stage Diagram Graphic with defined min-height and overflow-hidden (Fix 24) */}
+              <div
+                className="rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 p-3 mb-4 min-h-[170px] md:min-h-[190px] flex items-center justify-center overflow-hidden shrink-0"
+                data-testid="stage-diagram-container"
+              >
+                <div key={activeIdx} className="w-full flex items-center justify-center">
+                  {renderStageDiagram(activeIdx, reducedMotion)}
+                </div>
               </div>
 
               {/* Title & Body (concise, <= 2 sentences) */}
-              <h3 className="font-display font-bold text-base md:text-lg uppercase tracking-tight text-blueprint-paper mb-1.5">
-                {activeStage.title}
-              </h3>
-              <p className="font-display text-xs md:text-sm text-chalk-line/80 leading-relaxed mb-3">
-                {activeStage.body}
-              </p>
+              <div className="mb-3 shrink-0">
+                <h3 className="font-display font-bold text-base md:text-lg uppercase tracking-tight text-blueprint-paper mb-1.5">
+                  {activeStage.title}
+                </h3>
+                <p className="font-display text-xs md:text-sm text-chalk-line/80 leading-relaxed">
+                  {activeStage.body}
+                </p>
+              </div>
 
-              {/* Technical Detail */}
-              <div className="border-t border-chalk-line/10 pt-2.5 font-mono text-[11px] text-chalk-line/60 leading-relaxed">
+              {/* Spec / Code Snippet box (Fix 25 supporting content) */}
+              <div className="bg-blueprint-ink/90 border border-chalk-line/15 rounded-sm px-3 py-1.5 font-mono text-[11px] text-chalk-line/80 mb-3 flex items-center gap-2 overflow-x-auto shrink-0">
+                <span className="text-signal-cyan select-none">$</span>
+                <code className="text-blueprint-paper/90 whitespace-nowrap">{activeStage.specSnippet}</code>
+              </div>
+
+              {/* Technical Detail / Execution Trace */}
+              <div className="border-t border-chalk-line/10 pt-2.5 font-mono text-[11px] text-chalk-line/60 leading-relaxed shrink-0">
                 <span className="text-brass font-bold block mb-0.5">EXECUTION TRACE:</span>
                 {activeStage.detail}
               </div>
