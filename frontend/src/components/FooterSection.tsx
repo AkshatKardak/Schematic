@@ -7,9 +7,8 @@ export default function FooterSection() {
         <div className="grid grid-cols-1 md:grid-cols-5 gap-10 mb-16">
           {/* Brand Info Column */}
           <div className="md:col-span-2">
-            <Link to="/" className="inline-flex items-center gap-1 mb-4">
-              <span className="font-heading font-bold text-brass text-xl tracking-widest uppercase">SCH</span>
-              <span className="font-heading font-bold text-chalk-line text-xl tracking-widest uppercase">EMATIC</span>
+            <Link to="/" className="inline-flex items-center gap-3 mb-4" aria-label="Schematic Home">
+              <img src="/Navbar.png" alt="Schematic Logo" className="h-7 sm:h-8 w-auto object-contain" />
             </Link>
 
             <p className="font-body text-xs text-chalk-line/60 max-w-sm mb-6 leading-relaxed">

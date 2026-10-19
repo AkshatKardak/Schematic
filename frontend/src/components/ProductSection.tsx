@@ -66,7 +66,7 @@ export default function ProductSection() {
         <div className="mb-16">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-              03 // CAPABILITIES &amp; RADAR
+              CAPABILITIES &amp; RADAR
             </p>
             <span className="flex-1 h-px bg-chalk-line/15" />
           </div>

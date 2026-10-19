@@ -217,7 +217,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     expect(railText).toBeDefined()
   })
 
-  it('renders the PresentationModePreview on blueprint-paper for surface rhythm contrast', () => {
+  it('renders the PresentationModePreview on dark blueprint-ink surface', () => {
     const { container } = render(
       <MemoryRouter>
         <Landing />
@@ -225,7 +225,21 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     )
 
     const presenterSection = container.querySelector('#presentation-mode-preview')
-    expect(presenterSection?.className).toContain('bg-blueprint-paper')
-    expect(presenterSection?.className).toContain('text-graphite-text')
+    expect(presenterSection?.className).toContain('bg-blueprint-ink')
+    expect(presenterSection?.className).toContain('text-chalk-line')
+  })
+
+  it('renders the navbar logo in the footer section', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <Landing />
+      </MemoryRouter>
+    )
+
+    const footer = container.querySelector('#footer')
+    expect(footer).toBeDefined()
+    const logoImg = footer?.querySelector('img[src="/Navbar.png"]')
+    expect(logoImg).toBeDefined()
+    expect(logoImg).not.toBeNull()
   })
 })

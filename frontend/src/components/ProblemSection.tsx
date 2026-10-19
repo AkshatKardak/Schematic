@@ -47,18 +47,18 @@ export default function ProblemSection() {
   return (
     <section
       id="problem"
-      className="bg-blueprint-paper border-t border-graphite-text/10 py-24 md:py-36 px-6 md:px-16 lg:px-32"
+      className="bg-blueprint-ink border-t border-chalk-line/15 py-24 md:py-36 px-6 md:px-16 lg:px-32 text-chalk-line"
     >
       {/* Section header */}
       <div className="flex items-center gap-6 mb-16">
         <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-          01 // CONTEXT &amp; MOTIVATION
+          CONTEXT &amp; MOTIVATION
         </p>
-        <span className="flex-1 h-px bg-graphite-text/15" />
+        <span className="flex-1 h-px bg-chalk-line/15" />
       </div>
 
       <h2
-        className="font-display font-bold text-graphite-text uppercase mb-24"
+        className="font-display font-bold text-chalk-line uppercase mb-24"
         style={{ fontSize: 'clamp(2rem, 4vw, 3.25rem)', lineHeight: 1.05, letterSpacing: '-0.015em' }}
       >
         Technical systems<br />
@@ -72,7 +72,7 @@ export default function ProblemSection() {
             key={rule}
             ref={(el) => { refs.current[i] = el }}
             data-pi={i}
-            className="border-t border-graphite-text/10 py-10 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6 md:gap-16"
+            className="border-t border-chalk-line/15 py-10 grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6 md:gap-16"
           >
             {/* Rule label with animated brass line */}
             <div className="flex items-center gap-3">
@@ -86,11 +86,10 @@ export default function ProblemSection() {
                 }}
               />
               <p
-                className="font-mono uppercase font-semibold"
+                className="font-mono uppercase font-semibold text-chalk-line/60"
                 style={{
                   fontSize: '0.6875rem',
                   letterSpacing: '0.14em',
-                  color: '#6C7785',
                   opacity: visible[i] || reducedMotion ? 1 : 0,
                   transition: reducedMotion ? 'none' : `opacity 500ms ${i * 80 + 200}ms`,
                 }}
@@ -101,7 +100,7 @@ export default function ProblemSection() {
 
             {/* Statement */}
             <p
-              className="font-display font-bold text-graphite-text"
+              className="font-display font-bold text-blueprint-paper"
               style={{
                 fontSize: 'clamp(1.125rem, 2vw, 1.5rem)',
                 lineHeight: 1.25,

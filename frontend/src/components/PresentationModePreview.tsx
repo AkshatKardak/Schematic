@@ -68,26 +68,26 @@ export const PresentationModePreview: React.FC<PresentationModePreviewProps> = (
     <section
       id="presentation-mode-preview"
       aria-label="Presentation Mode Walkthrough"
-      className={`relative z-20 py-24 md:py-32 px-6 md:px-12 bg-blueprint-paper border-t border-graphite-text/10 text-graphite-text ${className}`}
+      className={`relative z-20 py-24 md:py-32 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/15 text-chalk-line ${className}`}
     >
       <div className="max-w-7xl mx-auto">
-        {/* Header with consistent section grammar on blueprint-paper */}
+        {/* Header with consistent section grammar */}
         <div className="mb-12">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-              06 // PRESENTER WALKTHROUGH
+              PRESENTER WALKTHROUGH
             </p>
-            <span className="flex-1 h-px bg-graphite-text/15" />
+            <span className="flex-1 h-px bg-chalk-line/15" />
           </div>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
               <h2
-                className="font-display font-bold text-graphite-text uppercase tracking-tight"
+                className="font-display font-bold text-chalk-line uppercase tracking-tight"
                 style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.75rem)', lineHeight: 1.1 }}
               >
                 Walk Stakeholders Through the Story.
               </h2>
-              <p className="font-body text-sm text-graphite-text/70 max-w-xl mt-3 leading-relaxed">
+              <p className="font-body text-sm text-chalk-line/70 max-w-xl mt-3 leading-relaxed">
                 Step-by-step camera walkthroughs driven by structured presenter notes and interactive stage waypoints. Keep leadership focused on causality, not slides.
               </p>
             </div>
@@ -102,7 +102,7 @@ export const PresentationModePreview: React.FC<PresentationModePreviewProps> = (
 
         {/* Presenter Walkthrough Deck Frame */}
         <div
-          className="rounded-sm border border-graphite-text/15 bg-blueprint-ink text-blueprint-paper shadow-2xl overflow-hidden"
+          className="rounded-sm border border-chalk-line/20 bg-blueprint-ink text-blueprint-paper shadow-2xl overflow-hidden"
           data-testid="presentation-mode-preview"
         >
           {/* Deck Header Bar */}

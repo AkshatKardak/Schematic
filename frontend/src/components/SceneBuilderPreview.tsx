@@ -44,7 +44,7 @@ export const SceneBuilderPreview: React.FC<SceneBuilderPreviewProps> = ({
         <div className="mb-12">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-              05 // CAD STUDIO
+              SCENE BUILDER STUDIO
             </p>
             <span className="flex-1 h-px bg-chalk-line/15" />
           </div>

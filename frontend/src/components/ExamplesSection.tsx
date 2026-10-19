@@ -2,7 +2,18 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import SpatialCard from './SpatialCard'
 
-const EXAMPLES = [
+interface ExampleItem {
+  id: string
+  label: string
+  industry: string
+  name: string
+  description: string
+  template: 'Linear Pipeline' | 'Hub & Spoke' | 'Branching Flow' | 'Warehouse Grid'
+  stages: string[]
+  color: string
+}
+
+const EXAMPLES: ExampleItem[] = [
   {
     id: 'data-pipeline',
     label: 'DATA PIPELINE',
@@ -71,6 +82,82 @@ const EXAMPLES = [
   },
 ]
 
+function ExampleMiniDiagram({
+  template,
+  color,
+  isSimulating,
+}: {
+  template: ExampleItem['template']
+  color: string
+  isSimulating: boolean
+}) {
+  if (template === 'Hub & Spoke') {
+    return (
+      <svg viewBox="0 0 280 80" className="w-full h-16 select-none" fill="none" role="img" aria-label="Hub and Spoke Topology Diagram">
+        {/* Radial spokes */}
+        <line x1="140" y1="40" x2="40" y2="40" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} className={isSimulating ? 'animate-pulse' : ''} />
+        <line x1="140" y1="40" x2="70" y2="18" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} />
+        <line x1="140" y1="40" x2="210" y2="18" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} />
+        <line x1="140" y1="40" x2="240" y2="40" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} className={isSimulating ? 'animate-pulse' : ''} />
+        <line x1="140" y1="40" x2="140" y2="68" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} />
+        {/* Center Hub */}
+        <circle cx="140" cy="40" r="10" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="140" cy="40" r="4" fill={color} />
+        {/* Outer Spokes */}
+        <circle cx="40" cy="40" r="6" fill="#0E2238" stroke={color} strokeWidth="1.5" />
+        <circle cx="70" cy="18" r="6" fill="#0E2238" stroke={color} strokeWidth="1.5" />
+        <circle cx="210" cy="18" r="6" fill="#0E2238" stroke={color} strokeWidth="1.5" />
+        <circle cx="240" cy="40" r="6" fill="#0E2238" stroke={color} strokeWidth="1.5" />
+        <circle cx="140" cy="68" r="6" fill="#0E2238" stroke={color} strokeWidth="1.5" />
+      </svg>
+    )
+  }
+
+  if (template === 'Branching Flow') {
+    return (
+      <svg viewBox="0 0 280 80" className="w-full h-16 select-none" fill="none" role="img" aria-label="Branching Flow Diagram">
+        <path d="M 30 40 L 90 40 L 150 20 L 210 20 L 250 40" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} />
+        <path d="M 90 40 L 150 60 L 210 60 L 250 40" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} />
+        <circle cx="30" cy="40" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="90" cy="40" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="150" cy="20" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="150" cy="60" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="210" cy="20" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="210" cy="60" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="250" cy="40" r="8" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="250" cy="40" r="3.5" fill={color} />
+      </svg>
+    )
+  }
+
+  if (template === 'Warehouse Grid') {
+    return (
+      <svg viewBox="0 0 280 80" className="w-full h-16 select-none" fill="none" role="img" aria-label="Warehouse Grid Diagram">
+        <path d="M 30 20 L 110 20 L 110 60 L 190 60 L 190 20 L 250 20" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 3' : 'none'} />
+        <circle cx="30" cy="20" r="6" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="110" cy="20" r="6" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="110" cy="60" r="6" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="190" cy="60" r="6" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="190" cy="20" r="6" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="250" cy="20" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+        <circle cx="250" cy="20" r="3" fill={color} />
+      </svg>
+    )
+  }
+
+  // Linear Pipeline (default)
+  return (
+    <svg viewBox="0 0 280 80" className="w-full h-16 select-none" fill="none" role="img" aria-label="Linear Pipeline Diagram">
+      <path d="M 25 40 L 95 40 L 165 40 L 245 40" stroke={color} strokeWidth="1.5" strokeDasharray={isSimulating ? '4 2' : 'none'} className={isSimulating ? 'animate-pulse' : ''} />
+      <circle cx="25" cy="40" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+      <circle cx="95" cy="40" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+      <circle cx="165" cy="40" r="7" fill="#0E2238" stroke={color} strokeWidth="2" />
+      <circle cx="245" cy="40" r="8" fill="#0E2238" stroke={color} strokeWidth="2" />
+      <circle cx="245" cy="40" r="3.5" fill={color} />
+    </svg>
+  )
+}
+
 export default function ExamplesSection() {
   const [selectedInd, setSelectedInd] = useState<string>('All')
   const [simulatingId, setSimulatingId] = useState<string | null>(null)
@@ -98,14 +185,14 @@ export default function ExamplesSection() {
     <section
       id="examples"
       aria-label="Interactive Architecture Showcase Examples"
-      className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/15 text-blueprint-paper"
+      className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/15 text-blueprint-paper"
     >
       <div className="max-w-7xl mx-auto">
-        {/* Header with consistent section grammar */}
+        {/* Header with clean section grammar without numbering */}
         <div className="mb-12">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-              08 // SHOWCASE EXAMPLES
+              SHOWCASE EXAMPLES
             </p>
             <span className="flex-1 h-px bg-chalk-line/15" />
           </div>
@@ -122,11 +209,12 @@ export default function ExamplesSection() {
           {industries.map((ind) => (
             <button
               key={ind}
+              type="button"
               onClick={() => setSelectedInd(ind)}
-              className={`px-4 py-1.5 font-mono text-xs uppercase tracking-widest rounded transition-colors ${
+              className={`px-4 py-1.5 font-mono text-xs uppercase tracking-widest rounded-sm transition-colors cursor-pointer ${
                 selectedInd === ind
                   ? 'bg-brass text-blueprint-ink font-bold'
-                  : 'border border-chalk-line/20 text-chalk-line/60 hover:text-chalk-line'
+                  : 'border border-chalk-line/20 text-chalk-line/60 hover:text-chalk-line hover:border-chalk-line/40'
               }`}
             >
               {ind}
@@ -142,15 +230,15 @@ export default function ExamplesSection() {
             return (
               <SpatialCard
                 key={ex.id}
-                className="rounded border border-chalk-line/15 bg-blueprint-ink/60 overflow-hidden flex flex-col justify-between group hover:border-brass/80"
+                className="rounded-sm border border-chalk-line/15 bg-blueprint-ink/80 overflow-hidden flex flex-col justify-between group hover:border-brass/80 transition-all duration-200"
               >
                 <div>
                   <div className="h-1 w-full" style={{ backgroundColor: ex.color }} />
 
                   <div className="p-6">
                     <div className="flex items-center justify-between mb-3">
-                      <span className="font-mono text-[10px] uppercase tracking-widest text-brass">{ex.label}</span>
-                      <span className="rounded border border-chalk-line/15 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-chalk-line/60">
+                      <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">{ex.label}</span>
+                      <span className="rounded-sm border border-chalk-line/15 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-chalk-line/60">
                         {ex.template}
                       </span>
                     </div>
@@ -159,10 +247,15 @@ export default function ExamplesSection() {
                       {ex.name}
                     </h3>
 
-                    <p className="font-body text-xs text-chalk-line/60 mb-5 min-h-[3rem]">{ex.description}</p>
+                    <p className="font-body text-xs text-chalk-line/60 mb-4 min-h-[3rem] leading-relaxed">{ex.description}</p>
+
+                    {/* Mini Visual Architecture Conduit Preview */}
+                    <div className="rounded-sm border border-chalk-line/10 bg-[#06101B] p-2 mb-4 flex items-center justify-center overflow-hidden">
+                      <ExampleMiniDiagram template={ex.template} color={ex.color} isSimulating={isSimulating} />
+                    </div>
 
                     {/* Stage Breakdown Inspector */}
-                    <div className="border-t border-chalk-line/10 pt-4 mb-4">
+                    <div className="border-t border-chalk-line/10 pt-4 mb-2">
                       <div className="flex items-center justify-between mb-3">
                         <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">
                           Stage Sequence ({ex.stages.length})
@@ -170,9 +263,13 @@ export default function ExamplesSection() {
                         <button
                           type="button"
                           onClick={(e) => toggleSimulate(e, ex.id)}
-                          className="font-mono text-[10px] uppercase tracking-widest text-brass hover:underline"
+                          className={`font-mono text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-sm border cursor-pointer transition-colors ${
+                            isSimulating
+                              ? 'border-brass bg-brass text-blueprint-ink font-bold'
+                              : 'border-brass/30 text-brass hover:border-brass'
+                          }`}
                         >
-                          {isSimulating ? '[Stop Simulation]' : '[Run Flow]'}
+                          {isSimulating ? 'Stop Flow ■' : 'Simulate Flow ▶'}
                         </button>
                       </div>
 
@@ -180,7 +277,7 @@ export default function ExamplesSection() {
                         {ex.stages.map((stage, idx) => (
                           <div
                             key={stage}
-                            className={`flex items-center justify-between p-2 rounded border font-mono text-xs transition-[color,background-color,border-color,opacity,transform] ${
+                            className={`flex items-center justify-between p-2 rounded-sm border font-mono text-xs transition-all ${
                               isSimulating
                                 ? 'border-brass bg-brass/10 text-brass animate-pulse'
                                 : 'border-chalk-line/10 bg-blueprint-ink/80 text-chalk-line/80'
@@ -188,7 +285,9 @@ export default function ExamplesSection() {
                           >
                             <span className="text-[10px] opacity-40">0{idx + 1}</span>
                             <span className="font-semibold">{stage}</span>
-                            <span className="text-[9px] text-brass">OK</span>
+                            <span className={`text-[9px] font-bold ${isSimulating ? 'text-brass' : 'text-signal-cyan'}`}>
+                              {isSimulating ? 'STREAMING' : 'READY'}
+                            </span>
                           </div>
                         ))}
                       </div>
@@ -196,7 +295,7 @@ export default function ExamplesSection() {
                   </div>
                 </div>
 
-                <div className="px-6 pb-6 pt-2 flex items-center justify-between border-t border-chalk-line/10">
+                <div className="px-6 pb-6 pt-3 flex items-center justify-between border-t border-chalk-line/10">
                   <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">
                     {ex.industry}
                   </span>

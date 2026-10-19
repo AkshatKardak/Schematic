@@ -13,7 +13,7 @@ export default function AuthCTASection() {
           <div className="flex items-center justify-center gap-4 mb-4">
             <span className="w-12 h-px bg-brass/40" />
             <span className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold">
-              10 // GET STARTED
+              GET STARTED
             </span>
             <span className="w-12 h-px bg-brass/40" />
           </div>

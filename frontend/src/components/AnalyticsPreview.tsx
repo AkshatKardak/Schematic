@@ -44,7 +44,7 @@ export const AnalyticsPreview: React.FC<AnalyticsPreviewProps> = ({
         <div className="mb-12">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-              07 // AUDIENCE TELEMETRY
+              AUDIENCE TELEMETRY
             </p>
             <span className="flex-1 h-px bg-chalk-line/15" />
           </div>
