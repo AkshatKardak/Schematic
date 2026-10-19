@@ -7,6 +7,7 @@ interface AICopilotDrawerProps {
   stages: any[]
   connections?: any[]
   onHighlightNodes?: (nodeIds: string[]) => void
+  onApplyPatch?: (patch: any, recommendation: any) => void
 }
 
 export default function AICopilotDrawer({
@@ -15,6 +16,7 @@ export default function AICopilotDrawer({
   stages,
   connections,
   onHighlightNodes,
+  onApplyPatch,
 }: AICopilotDrawerProps) {
   const [activeTab, setActiveTab] = useState<'audit' | 'chat'>('audit')
   const [loading, setLoading] = useState(false)
@@ -238,6 +240,16 @@ export default function AICopilotDrawer({
                         <p className="text-[11px] text-brass/90 pt-1">
                           <strong className="text-brass">Fix:</strong> {r.actionable_step}
                         </p>
+                        {r.auto_fix_patch && onApplyPatch && (
+                          <button
+                            type="button"
+                            data-testid={`apply-fix-${r.id || r.auto_fix_patch.type}`}
+                            onClick={() => onApplyPatch(r.auto_fix_patch, r)}
+                            className="mt-2 w-full py-1.5 px-3 bg-brass/15 hover:bg-brass hover:text-blueprint-ink border border-brass/50 text-brass text-[10px] uppercase font-bold tracking-wider rounded transition-all flex items-center justify-center gap-1.5 shadow-[0_0_10px_rgba(201,154,82,0.15)]"
+                          >
+                            <span>⚡</span> Apply Recommended Fix
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>

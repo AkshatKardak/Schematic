@@ -9,7 +9,17 @@ import { Line, OrbitControls, Html } from '@react-three/drei'
 import * as THREE from 'three'
 import api from '../lib/api'
 import { useUIStore } from '../stores/uiStore'
-import type { Scene, TemplateType, HealthScore } from '../lib/types'
+import type { Scene, TemplateType, HealthScore, Project } from '../lib/types'
+import {
+  generateStarterStages,
+  inferTechnicalDescription,
+  inferPresenterNotes,
+  inferTopologyTemplate,
+  parseSpecToStages,
+  applyAutoFixPatch,
+  type InferredConnection,
+} from '../lib/builderAutomation'
+import { compileNaturalLanguageToSystem } from '../lib/nlCompiler'
 import StatusBadge from '../components/StatusBadge'
 import InlinePulse from '../components/Spinner'
 import HealthScoreBadge from '../components/HealthScoreBadge'
@@ -136,6 +146,7 @@ function LivePreview({
   chaosState,
   selectedTemplate,
   highlightedNodeIds,
+  connections,
   onSelectStage,
 }: {
   stageCount: number
@@ -144,6 +155,7 @@ function LivePreview({
   chaosState: ChaosState
   selectedTemplate: TemplateType
   highlightedNodeIds?: string[]
+  connections?: InferredConnection[]
   onSelectStage: (idx: number) => void
 }) {
   const positions = useMemo(() => {
@@ -196,6 +208,15 @@ function LivePreview({
         return [0, 0, Math.sin(angle) * 2.5]
       })
     }
+    if (selectedTemplate === 'branching' || selectedTemplate === 'branching_decision') {
+      return Array.from({ length: count }, (_, i): [number, number, number] => {
+        if (i === 0) return [-4, 0, 0]
+        const b = i - 1
+        const x = -1.5 + Math.floor(b / 2) * 2.8
+        const z = b % 2 === 0 ? 1.8 : -1.8
+        return [x, 0, z]
+      })
+    }
     // Default linear pipeline
     const spacing = 2.4
     return Array.from({ length: count }, (_, index): [number, number, number] => [
@@ -204,6 +225,23 @@ function LivePreview({
       0,
     ])
   }, [stageCount, selectedTemplate])
+
+  // Infer connections when none are passed: 0 -> 1 -> 2 -> ... -> N-1
+  const effectiveConnections = useMemo(() => {
+    if (connections && connections.length > 0) {
+      return connections.map((c) => {
+        let fromIdx = typeof c.from === 'number' ? c.from : stages.findIndex((s) => s.id === c.from || s.title === c.from)
+        let toIdx = typeof c.to === 'number' ? c.to : stages.findIndex((s) => s.id === c.to || s.title === c.to)
+        if (fromIdx < 0) fromIdx = 0
+        if (toIdx < 0) toIdx = Math.min(1, stageCount - 1)
+        return { fromIdx, toIdx }
+      })
+    }
+    return Array.from({ length: Math.max(0, stageCount - 1) }, (_, i) => ({
+      fromIdx: i,
+      toIdx: i + 1,
+    }))
+  }, [connections, stageCount, stages])
 
   return (
     <Canvas
@@ -248,13 +286,16 @@ function LivePreview({
       })}
 
       {/* Animated Conduit Lines */}
-      {positions.slice(1).map((pos, i) => {
+      {effectiveConnections.map((conn, i) => {
+        const p1 = positions[conn.fromIdx]
+        const p2 = positions[conn.toIdx]
+        if (!p1 || !p2) return null
         const isHighTraffic = chaosState.trafficRps > 5000
         const lineColor = isHighTraffic ? '#C99A52' : '#4CB8C4'
         return (
           <Line
-            key={i}
-            points={[positions[i], pos]}
+            key={`conn-${i}-${conn.fromIdx}-${conn.toIdx}`}
+            points={[p1, p2]}
             color={lineColor}
             lineWidth={isHighTraffic ? 2.5 : 1.5}
             transparent
@@ -334,17 +375,212 @@ export default function SceneBuilder() {
     enabled: !!scene?.id,
   })
 
+  const { data: project } = useQuery<Project>({
+    queryKey: ['project', id],
+    queryFn: () => api.get(`/projects/${id}`).then((r) => r.data),
+    enabled: !!id,
+  })
+
+  // One-Box Architecture Automation State
+  const [customConnections, setCustomConnections] = useState<InferredConnection[]>([])
+  const [oneBoxPrompt, setOneBoxPrompt] = useState('')
+  const [oneBoxMode, setOneBoxMode] = useState<'prompt' | 'url_spec'>('prompt')
+  const [isOneBoxGenerating, setIsOneBoxGenerating] = useState(false)
+
   const {
     register,
     control,
     watch,
+    reset,
   } = useForm<FormData>({
     resolver: zodResolver(sceneSchema),
-    defaultValues: { stages: [{ title: 'Ingestion Gateway', description: 'Real-time API ingress', color: '#4CB8C4', presenter_notes: '' }] },
+    defaultValues: {
+      stages: generateStarterStages('System Architecture', 'Production Service Flow'),
+    },
   })
 
   const { fields, append, remove } = useFieldArray({ control, name: 'stages' })
   const watchedStages = watch('stages')
+
+  // Auto-seed on create / empty scene so canvas is never blank
+  const hasPopulatedRef = useRef(false)
+  useEffect(() => {
+    if (hasPopulatedRef.current) return
+    if (scene) {
+      const existing =
+        scene.stages && scene.stages.length > 0
+          ? scene.stages.map((s: any) => ({
+              title: s.title || 'Stage',
+              description: s.description || '',
+              color: s.color || '#4CB8C4',
+              presenter_notes: s.presenter_notes || '',
+              narration_asset_id: s.narration_asset_id || null,
+            }))
+          : scene.config_json?.stages && scene.config_json.stages.length > 0
+          ? scene.config_json.stages.map((s: any) => ({
+              title: s.title || 'Stage',
+              description: s.description || '',
+              color: s.color || '#4CB8C4',
+              presenter_notes: s.presenter_notes || '',
+              narration_asset_id: null,
+            }))
+          : null
+
+      if (existing && existing.length > 0) {
+        reset({ stages: existing })
+        hasPopulatedRef.current = true
+        return
+      }
+    }
+
+    if (project || scene) {
+      const starter = generateStarterStages(
+        project?.name || scene?.title || 'System Architecture',
+        project?.description || ''
+      )
+      reset({ stages: starter })
+      hasPopulatedRef.current = true
+    }
+  }, [scene, project, reset])
+
+  // One-Box One-Shot Generation Pipeline
+  const handleOneBoxGenerate = async () => {
+    const input = oneBoxPrompt.trim()
+    if (!input) return
+    setIsOneBoxGenerating(true)
+    try {
+      if (oneBoxMode === 'url_spec') {
+        if (input.startsWith('http://') || input.startsWith('https://')) {
+          try {
+            const res = await api.get(input)
+            const raw = typeof res.data === 'string' ? res.data : JSON.stringify(res.data)
+            const parsed = parseSpecToStages(raw)
+            reset({ stages: parsed.stages })
+            setSelectedTemplate(parsed.template)
+            setActiveIdx(0)
+            showToast(`✦ Generated ${parsed.stages.length} stages from OpenAPI spec`, 'success')
+            setIsOneBoxGenerating(false)
+            return
+          } catch {
+            const parsed = parseSpecToStages(input)
+            reset({ stages: parsed.stages })
+            setSelectedTemplate(parsed.template)
+            setActiveIdx(0)
+            showToast(`✦ Generated ${parsed.stages.length} stages from spec URL`, 'success')
+            setIsOneBoxGenerating(false)
+            return
+          }
+        } else {
+          const parsed = parseSpecToStages(input)
+          reset({ stages: parsed.stages })
+          setSelectedTemplate(parsed.template)
+          setActiveIdx(0)
+          showToast(`✦ Generated ${parsed.stages.length} stages from spec`, 'success')
+          setIsOneBoxGenerating(false)
+          return
+        }
+      }
+
+      // Prompt mode: Infer template & generate
+      const template = inferTopologyTemplate(input)
+      setSelectedTemplate(template)
+
+      try {
+        const res = await api.post<{ scene_config: any }>('/ai/generate-scene', {
+          prompt: input,
+          project_id: id,
+        })
+        const config = res.data?.scene_config
+        if (config?.stages && config.stages.length > 0) {
+          const newStages = config.stages.map((s: any, idx: number) => ({
+            title: s.title || `Stage ${idx + 1}`,
+            description: s.description || inferTechnicalDescription(s.title || '', idx, config.stages.length),
+            color: idx === 0 ? '#4CB8C4' : idx % 2 === 1 ? '#C99A52' : '#6E8B5C',
+            presenter_notes: inferPresenterNotes(s.title || ''),
+          }))
+          reset({ stages: newStages })
+          if (config.edges && config.edges.length > 0) {
+            setCustomConnections(config.edges.map((e: any) => ({ from: e.from_node, to: e.to_node })))
+          }
+          setActiveIdx(0)
+          showToast(`✦ Generated ${newStages.length} stages and layout in one shot!`, 'success')
+          setIsOneBoxGenerating(false)
+          return
+        }
+      } catch {
+        // Offline / preview heuristic fallback
+        const compiled = compileNaturalLanguageToSystem(input, project?.name || 'Architecture')
+        const stagesFromNodes = compiled.model.nodes.slice(0, 5).map((node, i) => ({
+          title: node.label,
+          description: node.description || inferTechnicalDescription(node.label, i, 5),
+          color: node.criticality === 'high' ? '#D9415D' : '#4CB8C4',
+          presenter_notes: `Criticality: ${node.criticality}. Team: ${node.team || 'Core Platform'}.`,
+        }))
+        const finalStages = stagesFromNodes.length > 0 ? stagesFromNodes : generateStarterStages(input)
+        reset({ stages: finalStages })
+        if (compiled.model.edges && compiled.model.edges.length > 0) {
+          setCustomConnections(compiled.model.edges.map((e) => ({ from: e.source, to: e.target })))
+        }
+        setActiveIdx(0)
+        showToast(`✦ Generated ${finalStages.length} stages and layout in one shot!`, 'success')
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Failed to generate scene', 'error')
+    } finally {
+      setIsOneBoxGenerating(false)
+    }
+  }
+
+  // Auto-describe: fills empty titles/descriptions with technical specifications
+  const handleAutoDescribe = () => {
+    const current = watch('stages') || []
+    let filled = 0
+    const updated = current.map((stg, i) => {
+      let title = stg.title?.trim()
+      let desc = stg.description?.trim()
+      let notes = stg.presenter_notes?.trim()
+
+      if (!title || title.toLowerCase().startsWith('stage ')) {
+        const titles = [
+          'Ingress & Traffic Gateway',
+          'Core Compute Swarm',
+          'Distributed Caching Layer',
+          'Persistent Database Store',
+          'Telemetry & Analytics Sink',
+        ]
+        title = titles[i % titles.length]
+        filled++
+      }
+
+      if (!desc) {
+        desc = inferTechnicalDescription(title, i, current.length)
+        filled++
+      }
+
+      if (!notes) {
+        notes = inferPresenterNotes(title)
+        filled++
+      }
+
+      return {
+        ...stg,
+        title,
+        description: desc,
+        presenter_notes: notes,
+      }
+    })
+
+    reset({ stages: updated })
+    showToast(`✦ Auto-described ${filled > 0 ? filled : 'all'} stages with technical specifications`, 'success')
+  }
+
+  // Apply AI Copilot Recommendation Patch
+  const handleApplyAIPatch = (patch: any, rec: any) => {
+    const current = watch('stages') || []
+    const { stages: nextStages, description } = applyAutoFixPatch(current, patch, rec)
+    reset({ stages: nextStages })
+    showToast(`⚡ Applied AI Fix: ${description}`, 'success')
+  }
 
   const publish = useMutation({
     mutationFn: (sceneId: string) => api.post(`/scenes/${sceneId}/publish`, {}),
@@ -489,17 +725,118 @@ export default function SceneBuilder() {
       <div className="flex flex-1 overflow-hidden">
         {/* LEFT: Stage list form (Dark Blueprint CAD Panel) */}
         <aside className="w-80 border-r border-chalk-line/15 bg-[#0A1624] flex flex-col overflow-y-auto">
-          <div className="p-4 border-b border-chalk-line/15 flex items-center justify-between bg-[#08121E]">
+          {/* One-Box Architecture Generator */}
+          <div className="p-3.5 border-b border-chalk-line/15 bg-[#08121E]/95 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-brass animate-pulse" />
+                <span className="font-mono text-[11px] uppercase tracking-wider font-bold text-brass">
+                  ✦ ONE-BOX GENERATOR
+                </span>
+              </div>
+              <div className="flex rounded bg-[#0A1624] border border-chalk-line/15 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setOneBoxMode('prompt')}
+                  className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                    oneBoxMode === 'prompt' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
+                  }`}
+                >
+                  Prompt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOneBoxMode('url_spec')}
+                  className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                    oneBoxMode === 'url_spec' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
+                  }`}
+                >
+                  Spec / URL
+                </button>
+              </div>
+            </div>
+
+            {oneBoxMode === 'prompt' ? (
+              <>
+                <textarea
+                  data-testid="one-box-prompt-input"
+                  value={oneBoxPrompt}
+                  onChange={(e) => setOneBoxPrompt(e.target.value)}
+                  placeholder="Describe architecture in one box (e.g. Real-time payment processing with Redis cache & Kafka queue)..."
+                  rows={3}
+                  className="w-full px-2.5 py-2 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-body text-xs focus:border-signal-cyan focus:outline-none resize-none"
+                />
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    'Event-Driven Streaming',
+                    'Zero-Trust Microservices',
+                    'CQRS Event Sourcing',
+                    'Serverless Edge',
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => setOneBoxPrompt(chip)}
+                      className="px-1.5 py-0.5 rounded bg-[#0D1E30] hover:bg-[#132A45] text-chalk-line/60 hover:text-signal-cyan font-mono text-[9px] border border-chalk-line/10 transition-colors"
+                    >
+                      +{chip}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <textarea
+                data-testid="one-box-spec-input"
+                value={oneBoxPrompt}
+                onChange={(e) => setOneBoxPrompt(e.target.value)}
+                placeholder="Paste OpenAPI/Swagger URL (https://...) or raw YAML / JSON / Mermaid / Docker Compose spec..."
+                rows={3}
+                className="w-full px-2.5 py-2 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-mono text-[11px] focus:border-signal-cyan focus:outline-none resize-none"
+              />
+            )}
+
+            <button
+              type="button"
+              data-testid="one-box-generate-btn"
+              disabled={isOneBoxGenerating || !oneBoxPrompt.trim()}
+              onClick={handleOneBoxGenerate}
+              className="w-full py-2 px-3 rounded font-mono text-xs uppercase tracking-widest font-bold bg-signal-cyan text-blueprint-ink hover:bg-signal-cyan/90 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(76,184,196,0.25)]"
+            >
+              {isOneBoxGenerating ? (
+                <>
+                  <span className="animate-spin">⚙</span> Synthesizing 3D Graph…
+                </>
+              ) : (
+                <>
+                  <span>✦</span> Generate Scene
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="p-3.5 border-b border-chalk-line/15 flex items-center justify-between bg-[#08121E]">
             <span className="font-mono text-xs uppercase tracking-widest text-chalk-line/60 font-semibold">
               Stages ({fields.length})
             </span>
-            <button
-              type="button"
-              onClick={() => append({ title: `Stage ${fields.length + 1}`, description: '', color: '#4CB8C4', presenter_notes: '' })}
-              className="font-mono text-xs text-brass hover:text-polished-brass font-bold uppercase transition-colors"
-            >
-              + Add Stage
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="auto-describe-btn"
+                onClick={handleAutoDescribe}
+                className="font-mono text-[10px] text-signal-cyan hover:text-cyan-300 font-bold uppercase transition-colors flex items-center gap-1"
+                title="Fill missing titles and descriptions with technical specifications"
+              >
+                <span>✦</span> Auto-Describe
+              </button>
+              <button
+                type="button"
+                data-testid="add-stage-btn"
+                onClick={() => append({ title: `Stage ${fields.length + 1}`, description: '', color: '#4CB8C4', presenter_notes: '' })}
+                className="font-mono text-xs text-brass hover:text-polished-brass font-bold uppercase transition-colors"
+              >
+                + Add Stage
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 p-3.5 space-y-3">
@@ -561,6 +898,7 @@ export default function SceneBuilder() {
                 chaosState={chaosState}
                 selectedTemplate={selectedTemplate}
                 highlightedNodeIds={highlightedNodes}
+                connections={customConnections}
                 onSelectStage={setActiveIdx}
               />
             </CanvasErrorBoundary>
@@ -631,7 +969,9 @@ export default function SceneBuilder() {
         isOpen={showCopilotDrawer}
         onClose={() => setShowCopilotDrawer(false)}
         stages={watchedStages || []}
+        connections={customConnections}
         onHighlightNodes={setHighlightedNodes}
+        onApplyPatch={handleApplyAIPatch}
       />
 
       {/* Modals & Drawers */}
