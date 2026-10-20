@@ -954,7 +954,7 @@ Replay viewer sessions. Understand engagement.
 
 ## Modals
 - Centered dialogs with dark blueprint backdrop (70% opacity)
-- Implemented: `ExportModal.tsx`, `PublishChecklistModal.tsx`, `PluginManagerModal.tsx`, `DraftFromDocsModal.tsx`, `ViewerFeedbackModal.tsx`
+- Implemented: `ExportModal.tsx`, `PublishChecklistModal.tsx`, `DraftFromDocsModal.tsx`, `ViewerFeedbackModal.tsx`
 - Keyboard dismiss with Escape, click-outside handling
 
 ---

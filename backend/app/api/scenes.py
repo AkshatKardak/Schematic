@@ -1,10 +1,12 @@
 import logging
 import uuid
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from datetime import datetime, timezone
 from app.core.deps import get_db, get_current_user
+from app.core.limiter import limiter
+from app.core.config import settings
 from app.models.user import User
 from app.models.project import Project
 from app.models.scene import Scene
@@ -65,6 +67,13 @@ async def create_scene(
     current_user: User = Depends(get_current_user),
 ):
     project = await _get_project_for_user(project_id, current_user, db)
+    from app.services.billing_service import check_quota
+    allowed, reason, meta = await check_quota(db, current_user.id, "scenes", project_id=project.id)
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={"message": reason, "upgrade_required": True, "feature": "scenes", **meta},
+        )
     if body.config_json:
         error = validate_scene_config(body.config_json)
         if error:
@@ -159,7 +168,9 @@ async def get_scene_health(
 
 
 @router.post("/scenes/{scene_id}/publish", response_model=SceneOut)
+@limiter.limit("10/minute")
 async def publish_scene(
+    request: Request,
     scene_id: str,
     body: PublishSceneRequest | None = None,
     db: AsyncSession = Depends(get_db),
@@ -175,10 +186,38 @@ async def publish_scene(
     scene.status = "published"
     if body and body.og_image_url:
         scene.og_image_url = body.og_image_url
+    elif not scene.og_image_url:
+        # Non-blocking automatic OG preview generation
+        try:
+            from app.services.og_image import generate_and_save_og_image
+            scene_data = scene.config_json or {}
+            og_url = await generate_and_save_og_image(scene_data, scene.id)
+            if og_url:
+                scene.og_image_url = og_url
+        except Exception as exc:
+            logger.warning("Non-blocking OG image generation failed for scene %s: %s", scene.id, exc)
+
     if not scene.share_slug:
         scene.share_slug = uuid.uuid4().hex[:12]
     scene.updated_at = datetime.now(timezone.utc)
     logger.info("published scene=%s slug=%s", scene.id, scene.share_slug)
+
+    # Non-blocking transactional email notification to scene creator
+    if current_user and getattr(current_user, "email", None):
+        try:
+            from app.services.email_service import send_publish_notification
+            public_url = f"{settings.FRONTEND_URL}/p/{scene.share_slug}"
+            user_name = getattr(current_user, "full_name", "") or current_user.email.split("@")[0]
+            send_publish_notification(
+                to_email=current_user.email,
+                user_name=user_name,
+                scene_title=scene.title,
+                public_url=public_url,
+                og_image_url=scene.og_image_url,
+            )
+        except Exception as exc:
+            logger.warning("Non-blocking publish email dispatch failed: %s", exc)
+
     return scene
 
 

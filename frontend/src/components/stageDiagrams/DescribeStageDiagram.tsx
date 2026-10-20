@@ -84,18 +84,18 @@ export function DescribeStageDiagram({ isActive, reducedMotion }: StageDiagramPr
       <circle cx="20" cy="17" r="3" fill="#A67C3D" />
       <circle cx="30" cy="17" r="3" fill="#4CB8C4" />
       <circle cx="40" cy="17" r="3" fill="#6E8B5C" />
-      <text x="52" y="20.5" fill="#C9D6E3" fontSize="8" fontFamily="monospace" letterSpacing="0.8">
-        REAL-WORLD SPEC INGESTION // E-COMMERCE CHECKOUT PIPELINE
+      <text x="52" y="20.5" fill="#C9D6E3" fontSize="8" fontFamily="monospace" fontWeight="bold">
+        REAL-WORLD ARCHITECTURE // E-COMMERCE CHECKOUT
       </text>
 
       {/* Shell Prompt Input Line */}
-      <text x="16" y="44" fill="#A67C3D" fontSize="8.5" fontFamily="monospace" fontWeight="bold">
-        &gt; parse --spec &quot;POST /checkout -&gt; Auth0 -&gt; Stripe -&gt; PostgreSQL &amp; Kafka&quot;
+      <text x="16" y="44" fill="#A67C3D" fontSize="8" fontFamily="monospace" fontWeight="bold">
+        &gt; parse --spec &quot;POST /checkout -&gt; Gateway -&gt; DB &amp; Kafka&quot;
       </text>
       {/* Typing Caret */}
       <rect
         className="typing-caret"
-        x="424"
+        x="332"
         y="35"
         width="5"
         height="11"
@@ -125,10 +125,10 @@ export function DescribeStageDiagram({ isActive, reducedMotion }: StageDiagramPr
           01 CLIENT APP
         </text>
         <text x="28" y="103" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
-          iOS &amp; Web Store
+          Web &amp; Mobile
         </text>
         <text x="28" y="117" fill="#4CB8C4" fontSize="6.5" fontFamily="monospace" opacity="0.8">
-          POST /v1/checkout
+          POST /checkout
         </text>
       </g>
 
@@ -137,7 +137,7 @@ export function DescribeStageDiagram({ isActive, reducedMotion }: StageDiagramPr
         className="ast-conn"
         x1="114"
         y1="102"
-        x2="132"
+        x2="128"
         y2="102"
         stroke="#A67C3D"
         strokeWidth="1.5"
@@ -146,24 +146,24 @@ export function DescribeStageDiagram({ isActive, reducedMotion }: StageDiagramPr
 
       {/* Node 2: Gateway & Auth */}
       <g className="ast-node">
-        <rect x="132" y="74" width="94" height="56" rx="2" fill="#0E2238" stroke="#A67C3D" strokeWidth="1.5" />
-        <text x="138" y="89" fill="#A67C3D" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
+        <rect x="128" y="74" width="92" height="56" rx="2" fill="#0E2238" stroke="#A67C3D" strokeWidth="1.5" />
+        <text x="134" y="89" fill="#A67C3D" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
           02 API GATEWAY
         </text>
-        <text x="138" y="103" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
-          Cloudflare + Auth0
+        <text x="134" y="103" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
+          Cloudflare Edge
         </text>
-        <text x="138" y="117" fill="#A67C3D" fontSize="6.5" fontFamily="monospace" opacity="0.8">
-          JWT Bearer Auth
+        <text x="134" y="117" fill="#A67C3D" fontSize="6.5" fontFamily="monospace" opacity="0.8">
+          JWT Auth Valid
         </text>
       </g>
 
       {/* Connector 2 */}
       <line
         className="ast-conn"
-        x1="226"
+        x1="220"
         y1="102"
-        x2="244"
+        x2="234"
         y2="102"
         stroke="#4CB8C4"
         strokeWidth="1.5"
@@ -172,24 +172,24 @@ export function DescribeStageDiagram({ isActive, reducedMotion }: StageDiagramPr
 
       {/* Node 3: Stripe Payments */}
       <g className="ast-node">
-        <rect x="244" y="74" width="94" height="56" rx="2" fill="#0E2238" stroke="#4CB8C4" strokeWidth="1.5" />
-        <text x="250" y="89" fill="#4CB8C4" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
+        <rect x="234" y="74" width="92" height="56" rx="2" fill="#0E2238" stroke="#4CB8C4" strokeWidth="1.5" />
+        <text x="240" y="89" fill="#4CB8C4" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
           03 PAYMENT SVC
         </text>
-        <text x="250" y="103" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
+        <text x="240" y="103" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
           Stripe Engine
         </text>
-        <text x="250" y="117" fill="#4CB8C4" fontSize="6.5" fontFamily="monospace" opacity="0.8">
-          Card Intent API
+        <text x="240" y="117" fill="#4CB8C4" fontSize="6.5" fontFamily="monospace" opacity="0.8">
+          Card Capture
         </text>
       </g>
 
       {/* Connector 3 */}
       <line
         className="ast-conn"
-        x1="338"
+        x1="326"
         y1="102"
-        x2="356"
+        x2="340"
         y2="102"
         stroke="#6E8B5C"
         strokeWidth="1.5"
@@ -198,15 +198,15 @@ export function DescribeStageDiagram({ isActive, reducedMotion }: StageDiagramPr
 
       {/* Node 4: DB & Kafka Event */}
       <g className="ast-node">
-        <rect x="356" y="74" width="82" height="56" rx="2" fill="#0E2238" stroke="#6E8B5C" strokeWidth="1.5" />
-        <text x="362" y="89" fill="#6E8B5C" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
+        <rect x="340" y="74" width="92" height="56" rx="2" fill="#0E2238" stroke="#6E8B5C" strokeWidth="1.5" />
+        <text x="346" y="89" fill="#6E8B5C" fontSize="7.5" fontFamily="monospace" fontWeight="bold">
           04 DATASTORE
         </text>
-        <text x="362" y="103" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
-          PostgreSQL DB
+        <text x="346" y="103" fill="#C9D6E3" fontSize="7" fontFamily="monospace">
+          Postgres DB
         </text>
-        <text x="362" y="117" fill="#6E8B5C" fontSize="6.5" fontFamily="monospace" opacity="0.8">
-          Kafka Event Log
+        <text x="346" y="117" fill="#6E8B5C" fontSize="6.5" fontFamily="monospace" opacity="0.8">
+          Kafka Events
         </text>
       </g>
     </svg>

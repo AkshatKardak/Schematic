@@ -314,7 +314,6 @@ export default memo(function Loader({ onDone, canvasReady, dataReady }: LoaderPr
       <header className="w-full flex items-center justify-between pointer-events-auto z-10">
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
           <span className="h-2 w-2 rounded-full bg-brass animate-pulse" />
-          <span>SCHEMATIC // INITIALIZATION</span>
         </div>
 
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-chalk-line/60">

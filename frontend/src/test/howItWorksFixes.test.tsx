@@ -180,7 +180,7 @@ describe('Fix 25: Real-Life Diagrams, Substantive Specs, and Interactive Navigat
     render(<HowItWorks />)
 
     // Stage 01 initial content
-    expect(screen.getByText('PARSER: AST v2.4 (OpenAPI 3.1 + Markdown)')).toBeDefined()
+    expect(screen.getByText('PARSER: AST v2.4 (SCHEMA COMPILER)')).toBeDefined()
     expect(screen.getByText(/INGESTION LATENCY/i)).toBeDefined()
     expect(screen.getByText('< 12ms AST GENERATION')).toBeDefined()
     expect(screen.getByText(/input\.spec\.parse/i)).toBeDefined()

@@ -1,12 +1,13 @@
 import logging
 from typing import Optional, Literal
-from fastapi import APIRouter, HTTPException, Response, Depends
+from fastapi import APIRouter, HTTPException, Response, Depends, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
-from app.core.deps import get_db
-from app.models.scene import Scene
+from app.core.deps import get_db, get_current_user
+from app.core.auth_deps import get_scene_for_user
+from app.core.limiter import limiter
+from app.models.user import User
 from app.services.pdf_export import generate_scene_pdf
 from app.services.pptx_export import generate_scene_pptx
 
@@ -21,29 +22,34 @@ class ExportRequest(BaseModel):
 
 
 @router.post("/scenes/{scene_id}/export")
+@limiter.limit("10/minute")
 async def export_scene(
+    request: Request,
     scene_id: str,
     body: ExportRequest,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Export 3D schematic scene diagram and stages as interactive PDF or PowerPoint deck."""
-    # Attempt to load scene from database, or synthesize standard data
-    scene_data = {
-        "title": "System Architecture Pipeline",
-        "description": "3D Spatial node graph and execution stages.",
-        "nodes": [],
-        "stages": [],
-    }
+    """Export 3D schematic scene diagram and stages as interactive PDF or PowerPoint deck.
+    Requires authentication and verifies project ownership to prevent IDOR."""
+    scene, project = await get_scene_for_user(db, scene_id, current_user.id)
 
-    try:
-        stmt = select(Scene).where(Scene.id == scene_id)
-        res = await db.execute(stmt)
-        scene = res.scalars().first()
-        if scene and scene.config_json:
-            scene_data = scene.config_json
-    except Exception:
-        pass
+    from app.services.billing_service import check_quota, record_usage
+    allowed, reason, meta = await check_quota(db, current_user.id, "exports")
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={"message": reason, "upgrade_required": True, "feature": "exports", **meta},
+        )
 
+    if not scene.config_json:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Scene configuration is empty or not found",
+        )
+
+    await record_usage(db, current_user.id, "exports", 1)
+    scene_data = scene.config_json
     qr_target_url = body.qr_url or f"https://schematic.app/view/{scene_id}"
 
     if body.format == "pdf":

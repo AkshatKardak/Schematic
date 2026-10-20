@@ -120,210 +120,150 @@ export default function TemplateGallery() {
     <section
       id="templates"
       aria-label="Parametric 3D Topologies Gallery"
-      className="bg-blueprint-ink border-t border-chalk-line/15 py-24 md:py-32 overflow-hidden text-blueprint-paper"
+      className="bg-blueprint-ink border-t border-chalk-line/15 py-24 md:py-32 text-blueprint-paper"
     >
-      {/* Header with consistent section grammar */}
-      <div className="px-6 md:px-16 lg:px-32 mb-12">
-        <div className="flex items-center gap-6 mb-4">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-            PARAMETRIC TOPOLOGIES
-          </p>
-          <span className="flex-1 h-px bg-chalk-line/15" />
-        </div>
-
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <h2
-              className="font-display font-bold uppercase text-chalk-line"
-              style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.75rem)', lineHeight: 1.1, letterSpacing: '-0.01em' }}
-            >
-              8 Parametric Flow Topologies
-            </h2>
-            <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-2 max-w-xl">
-              Every template is a pre-calculated 3D spatial curve. Define your stages and Schematic positions nodes in 3D space automatically.
+      <div className="max-w-7xl mx-auto px-6 md:px-12">
+        {/* Header with consistent section grammar */}
+        <div className="mb-10">
+          <div className="flex items-center gap-6 mb-4">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
+              PARAMETRIC TOPOLOGIES
             </p>
+            <span className="flex-1 h-px bg-chalk-line/15" />
           </div>
-          {/* Prev / Next arrows */}
-          <div className="flex gap-2">
-            {[{ label: 'Previous', fn: prev, icon: '←' }, { label: 'Next', fn: next, icon: '→' }].map(({ label, fn, icon }) => (
-              <button
-                key={label}
-                onClick={fn}
-                aria-label={label}
-                style={{
-                  width: 40, height: 40,
-                  border: '1px solid rgba(201,214,227,0.15)',
-                  background: 'transparent',
-                  color: 'rgba(201,214,227,0.5)',
-                  cursor: 'pointer',
-                  fontFamily: "'JetBrains Mono', monospace",
-                  fontSize: '0.875rem',
-                  transition: 'border-color 200ms, color 200ms',
-                }}
-                onMouseEnter={(e) => { const t = e.currentTarget; t.style.borderColor = 'rgba(166,124,61,0.7)'; t.style.color = '#A67C3D' }}
-                onMouseLeave={(e) => { const t = e.currentTarget; t.style.borderColor = 'rgba(201,214,227,0.15)'; t.style.color = 'rgba(201,214,227,0.5)' }}
+
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+            <div>
+              <h2
+                className="font-display font-bold uppercase text-chalk-line"
+                style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.75rem)', lineHeight: 1.1, letterSpacing: '-0.01em' }}
               >
-                {icon}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Horizontal scrollable name list */}
-      <div
-        ref={nameListRef}
-        className="flex gap-0 overflow-x-auto hide-scrollbar border-y border-chalk-line/10 mb-0"
-        style={{ scrollbarWidth: 'none' }}
-        role="tablist"
-        aria-label="Template list"
-      >
-        {TEMPLATES.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => { itemRefs.current[i] = el }}
-            role="tab"
-            aria-selected={i === active}
-            onClick={() => switchTo(i)}
-            style={{
-              flexShrink: 0,
-              padding: '1rem 1.5rem',
-              border: 'none',
-              borderBottom: i === active ? '2px solid #A67C3D' : '2px solid transparent',
-              background: 'transparent',
-              cursor: 'pointer',
-              transition: 'all 250ms cubic-bezier(0.16,1,0.3,1)',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span
-              style={{
-                fontFamily: "'JetBrains Mono', monospace",
-                fontSize: '0.6875rem',
-                letterSpacing: '0.12em',
-                textTransform: 'uppercase',
-                color: i === active ? '#A67C3D' : 'rgba(201,214,227,0.35)',
-                transition: 'color 250ms',
-              }}
-            >
-              {String(i + 1).padStart(2, '0')} — {t.name}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Main body: preview + meta */}
-      <div
-        className="flex flex-col md:flex-row"
-        style={{
-          opacity:    fading ? 0 : 1,
-          transform:  fading ? 'scale(0.985)' : 'scale(1)',
-          transition: 'opacity 260ms cubic-bezier(0.16,1,0.3,1), transform 260ms cubic-bezier(0.16,1,0.3,1)',
-        }}
-      >
-        {/* SVG Preview */}
-        <div
-          className="md:w-3/5"
-          style={{
-            height: 'clamp(280px, 38vw, 500px)',
-            background: 'rgba(30,55,80,0.25)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            borderRight: '1px solid rgba(201,214,227,0.08)',
-            position: 'relative',
-          }}
-        >
-          {/* Grid overlay */}
-          <svg
-            style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.04 }}
-            aria-hidden="true"
-          >
-            <defs>
-              <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
-                <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#C9D6E3" strokeWidth="0.5"/>
-              </pattern>
-            </defs>
-            <rect width="100%" height="100%" fill="url(#grid)" />
-          </svg>
-
-          <TemplateSVG id={tpl.id} />
-
-          {/* Index badge */}
-          <p
-            style={{
-              position: 'absolute', bottom: 16, right: 20,
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '0.5625rem', letterSpacing: '0.18em', textTransform: 'uppercase',
-              color: 'rgba(201,214,227,0.2)',
-            }}
-          >
-            {String(active + 1).padStart(2, '0')} / {String(TEMPLATES.length).padStart(2, '0')}
-          </p>
-        </div>
-
-        {/* Meta panel */}
-        <div
-          className="md:w-2/5 flex flex-col justify-between px-8 py-10 md:py-14"
-          style={{ borderTop: '1px solid rgba(201,214,227,0.08)' }}
-        >
-          <div>
-            <p className="label-mono mb-2" style={{ color: '#4CB8C4' }}>{tpl.tag}</p>
-            <h3
-              className="font-display font-bold uppercase text-blueprint-paper mb-5"
-              style={{ fontSize: 'clamp(1.25rem, 2vw, 1.75rem)', letterSpacing: '-0.01em' }}
-            >
-              {tpl.name}
-            </h3>
-            <p className="body-dark text-sm mb-8" style={{ maxWidth: '320px' }}>{tpl.desc}</p>
-
-            {/* Stats row */}
-            <div className="flex gap-8">
-              {[
-                { label: 'Nodes',   val: tpl.nodes },
-                { label: 'Edges',   val: tpl.edges },
-                { label: 'Depth',   val: tpl.depth },
-              ].map(({ label, val }) => (
-                <div key={label}>
-                  <p
-                    className="font-mono font-bold text-blueprint-paper"
-                    style={{ fontSize: 'clamp(1.25rem, 2vw, 1.75rem)', letterSpacing: '-0.02em' }}
-                  >
-                    {val}
-                  </p>
-                  <p
-                    className="font-mono uppercase"
-                    style={{ fontSize: '0.5625rem', letterSpacing: '0.15em', color: 'rgba(201,214,227,0.3)', marginTop: '0.25rem' }}
-                  >
-                    {label}
-                  </p>
-                </div>
+                8 Parametric Flow Topologies
+              </h2>
+              <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-2 max-w-xl">
+                Every template is a pre-calculated 3D spatial curve. Define your stages and Schematic positions nodes in 3D space automatically.
+              </p>
+            </div>
+            {/* Prev / Next arrows */}
+            <div className="flex gap-2 shrink-0">
+              {[{ label: 'Previous', fn: prev, icon: '←' }, { label: 'Next', fn: next, icon: '→' }].map(({ label, fn, icon }) => (
+                <button
+                  key={label}
+                  onClick={fn}
+                  aria-label={label}
+                  className="w-10 h-10 flex items-center justify-center rounded-sm border border-chalk-line/20 bg-[#091726] text-chalk-line/70 hover:border-brass/70 hover:text-brass font-mono text-sm transition-colors cursor-pointer"
+                >
+                  {icon}
+                </button>
               ))}
             </div>
           </div>
+        </div>
 
-          {/* Use template CTA */}
-          <Link
-            to={`/register?template=${tpl.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`}
-            style={{
-              marginTop: '2.5rem',
-              display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
-              padding: '0.625rem 1.25rem',
-              border: '1px solid rgba(166,124,61,0.5)',
-              background: 'transparent',
-              color: '#A67C3D',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '0.6875rem',
-              letterSpacing: '0.12em',
-              textTransform: 'uppercase',
-              textDecoration: 'none',
-              cursor: 'pointer',
-              transition: 'background 200ms, border-color 200ms',
-              alignSelf: 'flex-start',
-            }}
-            onMouseEnter={(e) => { const t = e.currentTarget; t.style.background = 'rgba(166,124,61,0.1)'; t.style.borderColor = 'rgba(166,124,61,0.9)' }}
-            onMouseLeave={(e) => { const t = e.currentTarget; t.style.background = 'transparent'; t.style.borderColor = 'rgba(166,124,61,0.5)' }}
+        {/* CAD Box Container enclosing Tabs and Preview */}
+        <div className="rounded-sm border border-chalk-line/20 bg-blueprint-ink shadow-2xl overflow-hidden">
+          {/* Horizontal scrollable name list inside container */}
+          <div
+            ref={nameListRef}
+            className="flex gap-0 overflow-x-auto hide-scrollbar border-b border-chalk-line/15 bg-[#091726]"
+            style={{ scrollbarWidth: 'none' }}
+            role="tablist"
+            aria-label="Template list"
           >
-            Use This Template →
-          </Link>
+            {TEMPLATES.map((t, i) => (
+              <button
+                key={t.id}
+                ref={(el) => { itemRefs.current[i] = el }}
+                role="tab"
+                aria-selected={i === active}
+                onClick={() => switchTo(i)}
+                className={`shrink-0 px-5 py-3.5 border-b-2 font-mono text-xs uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                  i === active
+                    ? 'border-brass text-brass font-bold bg-blueprint-ink'
+                    : 'border-transparent text-chalk-line/50 hover:text-chalk-line hover:bg-chalk-line/[0.03]'
+                }`}
+              >
+                {String(i + 1).padStart(2, '0')} — {t.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Main body: preview + meta */}
+          <div
+            className="flex flex-col lg:flex-row items-stretch"
+            style={{
+              opacity: fading ? 0 : 1,
+              transform: fading ? 'scale(0.99)' : 'scale(1)',
+              transition: 'opacity 240ms cubic-bezier(0.16,1,0.3,1), transform 240ms cubic-bezier(0.16,1,0.3,1)',
+            }}
+          >
+            {/* SVG Preview Card */}
+            <div className="lg:w-3/5 min-h-[320px] md:min-h-[420px] bg-[#071322] flex items-center justify-center p-6 border-b lg:border-b-0 lg:border-r border-chalk-line/15 relative">
+              {/* Subtle CAD Grid Overlay */}
+              <svg
+                className="absolute inset-0 w-full h-full opacity-[0.05] pointer-events-none"
+                aria-hidden="true"
+              >
+                <defs>
+                  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+                    <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#C9D6E3" strokeWidth="0.5"/>
+                  </pattern>
+                </defs>
+                <rect width="100%" height="100%" fill="url(#grid)" />
+              </svg>
+
+              <TemplateSVG id={tpl.id} />
+
+              {/* Status / Index Badge */}
+              <div className="absolute bottom-4 right-5 font-mono text-[10px] tracking-widest uppercase text-chalk-line/40 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-signal-cyan animate-pulse" />
+                <span>TOPOLOGY {String(active + 1).padStart(2, '0')} / {String(TEMPLATES.length).padStart(2, '0')}</span>
+              </div>
+            </div>
+
+            {/* Meta details right side */}
+            <div className="lg:w-2/5 p-6 md:p-8 flex flex-col justify-between bg-blueprint-ink/90">
+              <div>
+                <p className="font-mono text-xs uppercase tracking-widest text-signal-cyan mb-2">
+                  {tpl.tag}
+                </p>
+                <h3 className="font-display font-bold text-2xl uppercase text-blueprint-paper mb-3">
+                  {tpl.name}
+                </h3>
+                <p className="font-display text-sm text-chalk-line/75 leading-relaxed mb-6">
+                  {tpl.desc}
+                </p>
+
+                {/* Stats Row */}
+                <div className="grid grid-cols-3 gap-4 border-t border-chalk-line/10 pt-5">
+                  {[
+                    { label: 'Nodes', val: tpl.nodes },
+                    { label: 'Edges', val: tpl.edges },
+                    { label: 'Depth', val: tpl.depth },
+                  ].map(({ label, val }) => (
+                    <div key={label} className="bg-[#091726] p-3 rounded-sm border border-chalk-line/10 text-center">
+                      <p className="font-mono font-bold text-lg text-brass">
+                        {val}
+                      </p>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-chalk-line/50 mt-0.5">
+                        {label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Use Template CTA */}
+              <div className="mt-8 pt-4 border-t border-chalk-line/10">
+                <Link
+                  to={`/register?template=${tpl.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm border border-brass/60 bg-brass/10 hover:bg-brass hover:text-blueprint-ink text-brass font-mono text-xs uppercase tracking-wider font-bold transition-all duration-200"
+                >
+                  Use This Template →
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -355,36 +295,62 @@ function TemplateSVG({ id }: { id: number }) {
 
   const c = configs[id] ?? configs[1]
 
-  // Compute bounding box to fit
+  // Compute balanced bounding box centered in view
   const xs = c.nodes.map(([x]) => x)
   const ys = c.nodes.map(([, y]) => y)
-  const pad = 32
-  const vbX  = Math.min(...xs) - pad
-  const vbY  = Math.min(...ys) - pad
-  const vbW  = Math.max(...xs) - Math.min(...xs) + pad * 2
-  const vbH  = Math.max(...ys) - Math.min(...ys) + pad * 2
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+
+  const padX = 40
+  const vbW = Math.max(380, maxX - minX + padX * 2)
+  const vbH = Math.max(220, maxY - minY + 90)
+  const vbX = minX - (vbW - (maxX - minX)) / 2
+  const vbY = minY - (vbH - (maxY - minY)) / 2
 
   return (
     <svg
       viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
-      style={{ width: '70%', maxWidth: '420px', height: 'auto' }}
+      className="w-full max-w-[480px] h-auto select-none"
       aria-hidden="true"
     >
+      {/* Edge connector lines */}
       {c.edges.map(([a, b], i) => (
         <line
           key={i}
           x1={c.nodes[a][0]} y1={c.nodes[a][1]}
           x2={c.nodes[b][0]} y2={c.nodes[b][1]}
-          stroke="rgba(166,124,61,0.4)" strokeWidth="1"
+          stroke="#A67C3D" strokeWidth="1.75"
           strokeDasharray="4 3"
+          opacity="0.8"
         />
       ))}
+
+      {/* Nodes with halos and rings */}
       {c.nodes.map(([cx, cy], i) => (
         <g key={i}>
-          <circle cx={cx} cy={cy} r={8}
-            fill="rgba(14,34,56,0.95)" stroke="#C9D6E3" strokeWidth="1"
+          {/* Subtle outer halo */}
+          <circle cx={cx} cy={cy} r={15} fill="#4CB8C4" fillOpacity="0.08" />
+          {/* Main node disk */}
+          <circle cx={cx} cy={cy} r={11}
+            fill="#0E2238" stroke={i === 0 ? "#A67C3D" : "#4CB8C4"} strokeWidth="1.5"
           />
-          {i === 0 && <circle cx={cx} cy={cy} r={3.5} fill="#A67C3D" />}
+          {/* Inner core */}
+          <circle cx={cx} cy={cy} r={i === 0 ? 5 : 3.5} fill={i === 0 ? "#A67C3D" : "#4CB8C4"} />
+          {/* Node Number */}
+          <text
+            x={cx}
+            y={cy + 3.5}
+            fill="#C9D6E3"
+            fontSize="7"
+            fontFamily="monospace"
+            textAnchor="middle"
+            fontWeight="bold"
+            className="pointer-events-none select-none opacity-90"
+          >
+            {i + 1}
+          </text>
         </g>
       ))}
     </svg>

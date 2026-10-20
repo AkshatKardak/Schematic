@@ -101,6 +101,14 @@ async def lifespan(app: FastAPI):
         await asyncio.to_thread(ensure_bucket_and_cors_exist)
     except Exception as exc:
         logger.warning("Upload directory initialization notice: %s", exc)
+
+    # Initialize OpenTelemetry distributed tracing
+    try:
+        from app.core.telemetry import setup_telemetry
+        setup_telemetry(service_name="schematic-api", app=app)
+    except Exception as exc:
+        logger.warning("Telemetry initialization notice: %s", exc)
+
     yield
 
 

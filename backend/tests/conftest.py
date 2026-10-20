@@ -13,8 +13,8 @@ from app.db.base import Base
 import os
 from app.core.limiter import limiter
 
-# Read Postgres test database if configured (e.g., in CI or testcontainers), fallback to in-memory SQLite
-_db_env = os.environ.get("TEST_DATABASE_URL") or os.environ.get("DATABASE_URL") or "sqlite+aiosqlite:///:memory:"
+# Use TEST_DATABASE_URL if explicitly set (e.g., in CI), otherwise default to local isolated in-memory SQLite
+_db_env = os.environ.get("TEST_DATABASE_URL") or "sqlite+aiosqlite:///:memory:"
 if _db_env.startswith("postgres://"):
     _db_env = _db_env.replace("postgres://", "postgresql+asyncpg://", 1)
 elif _db_env.startswith("postgresql://") and not _db_env.startswith("postgresql+asyncpg://"):
@@ -25,12 +25,6 @@ TEST_DB_URL = _db_env
 engine = create_async_engine(TEST_DB_URL, echo=False)
 TestSession = async_sessionmaker(engine, expire_on_commit=False)
 
-
-@pytest_asyncio.fixture(scope="session")
-def event_loop():
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
 
 
 @pytest_asyncio.fixture(scope="session", autouse=True)

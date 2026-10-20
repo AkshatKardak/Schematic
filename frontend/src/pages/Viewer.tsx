@@ -86,6 +86,34 @@ export default function Viewer() {
     ).catch(() => undefined)
   }, [shareSlug])
 
+  // Emit Open Graph & Twitter Card meta tags for social previews
+  useEffect(() => {
+    if (!scene) return
+    const title = scene.title || 'Interactive 3D System Blueprint | Schematic'
+    document.title = title
+
+    const updateOrCreateMeta = (attr: string, key: string, content: string) => {
+      let tag = document.querySelector(`meta[${attr}="${key}"]`)
+      if (!tag) {
+        tag = document.createElement('meta')
+        tag.setAttribute(attr, key)
+        document.head.appendChild(tag)
+      }
+      tag.setAttribute('content', content)
+    }
+
+    if (scene.og_image_url) {
+      const fullUrl = scene.og_image_url.startsWith('http')
+        ? scene.og_image_url
+        : `${window.location.origin}${scene.og_image_url}`
+      updateOrCreateMeta('property', 'og:image', fullUrl)
+      updateOrCreateMeta('name', 'twitter:image', fullUrl)
+      updateOrCreateMeta('name', 'twitter:card', 'summary_large_image')
+    }
+    updateOrCreateMeta('property', 'og:title', title)
+    updateOrCreateMeta('name', 'twitter:title', title)
+  }, [scene])
+
   useEffect(() => {
     const container = containerRef.current
     if (!scene || !container || reducedMotion) return

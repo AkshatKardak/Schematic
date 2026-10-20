@@ -39,6 +39,25 @@ class Settings(BaseSettings):
     # Redis Pub/Sub & Shared Cache
     REDIS_URL: str = "redis://localhost:6379/0"
 
+    # OpenTelemetry Tracing
+    OTEL_EXPORTER_OTLP_ENDPOINT: str = ""
+
+    # Transactional Email (Resend)
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = "Schematic <notifications@schematic.dev>"
+
+    # Billing & Payments (Razorpay)
+    RAZORPAY_KEY_ID: str = ""
+    RAZORPAY_KEY_SECRET: str = ""
+    RAZORPAY_WEBHOOK_SECRET: str = ""
+
+    # Clerk Authentication
+    CLERK_PUBLISHABLE_KEY: str = ""
+    CLERK_SECRET_KEY: str = ""
+    CLERK_JWT_KEY: str = ""
+    CLERK_AUTHORIZED_PARTIES: List[str] = ["http://localhost:5173"]
+    CLERK_WEBHOOK_SIGNING_SECRET: str = ""
+
     @model_validator(mode="after")
     def enforce_production_secrets(self) -> "Settings":
         if self.ENVIRONMENT == "production":

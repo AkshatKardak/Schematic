@@ -1,5 +1,5 @@
 import logging
-from typing import Dict, Any, List, Optional, Protocol
+from typing import Dict, Any, List, Optional
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -13,32 +13,6 @@ from app.schemas.simulation import SimulationStepConfig, SimulationMode
 logger = logging.getLogger(__name__)
 
 
-class TraceReplayEngine(Protocol):
-    """Interface for replaying real OpenTelemetry, HAR, or Postman traces."""
-
-    async def replay_trace(
-        self, trace_payload: Dict[str, Any], trace_format: str = "opentelemetry"
-    ) -> List[Dict[str, Any]]:
-        ...
-
-
-class OpenTelemetryReplayEngine:
-    """Stub engine for OpenTelemetry / HAR trace replay."""
-
-    async def replay_trace(
-        self, trace_payload: Dict[str, Any], trace_format: str = "opentelemetry"
-    ) -> List[Dict[str, Any]]:
-        raise NotImplementedError(
-            f"Trace replay for format '{trace_format}' is an interface stub scheduled for a future phase."
-        )
-
-
-async def execute_trace_replay(
-    trace_payload: Dict[str, Any], trace_format: str = "opentelemetry"
-) -> List[Dict[str, Any]]:
-    """Replays real OpenTelemetry / HAR / Postman traces. Interface stub."""
-    engine = OpenTelemetryReplayEngine()
-    return await engine.replay_trace(trace_payload, trace_format=trace_format)
 
 
 async def get_or_create_default_simulation(

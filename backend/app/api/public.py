@@ -55,3 +55,63 @@ async def log_event(
     await db.flush()
     return {"ok": True, "session_id": session_id}
 
+
+@router.get("/public/og-image/{filename}")
+@limiter.limit("120/minute")
+async def get_public_og_image(request: Request, filename: str):
+    """Public endpoint serving generated Open Graph preview PNG images."""
+    from fastapi.responses import FileResponse
+    from app.services.asset_service import get_upload_path
+
+    if not filename.endswith(".png"):
+        raise HTTPException(status_code=400, detail="Only PNG format supported for OG preview")
+
+    path = get_upload_path(filename)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Preview image not found")
+
+    return FileResponse(path, media_type="image/png")
+
+
+@router.get("/public/scenes/{share_slug}/stages/{stage_index}/audio")
+@limiter.limit("120/minute")
+async def get_public_stage_narration(
+    request: Request,
+    share_slug: str,
+    stage_index: int,
+    db: AsyncSession = Depends(get_db),
+):
+    """Stream confirmed narration audio for a stage in a published scene."""
+    from fastapi.responses import FileResponse
+    from app.services.asset_service import get_upload_path
+    from app.models.stage import Stage
+    from app.models.asset import Asset
+
+    result = await db.execute(select(Scene).where(Scene.share_slug == share_slug, Scene.status == "published"))
+    scene = result.scalar_one_or_none()
+    if not scene:
+        raise HTTPException(status_code=404, detail="Scene not found")
+
+    stages_result = await db.execute(
+        select(Stage).where(Stage.scene_id == scene.id).order_by(Stage.order_index)
+    )
+    stages = stages_result.scalars().all()
+    if stage_index < 0 or stage_index >= len(stages):
+        raise HTTPException(status_code=404, detail="Stage not found")
+
+    stage = stages[stage_index]
+    if not stage.narration_asset_id:
+        raise HTTPException(status_code=404, detail="No narration audio attached to this stage")
+
+    asset_result = await db.execute(select(Asset).where(Asset.id == stage.narration_asset_id))
+    asset = asset_result.scalar_one_or_none()
+    if not asset or not asset.confirmed or not asset.s3_key:
+        raise HTTPException(status_code=404, detail="Narration audio asset not found or unconfirmed")
+
+    path = get_upload_path(asset.s3_key)
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Audio file not found on disk")
+
+    return FileResponse(path, media_type="audio/mpeg")
+
+

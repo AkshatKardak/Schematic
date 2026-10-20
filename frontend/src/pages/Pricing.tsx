@@ -2,309 +2,345 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import SpatialCard from '../components/SpatialCard'
+import { billing } from '../lib/api'
+import { FALLBACK_PLANS, type PlanTier } from '../lib/plans'
 
 gsap.registerPlugin(ScrollTrigger)
 
-const PLANS = [
-  {
-    id: 'starter',
-    label: '01 // ENTRY',
-    name: 'Starter',
-    price: { monthly: 0, annual: 0 },
-    tagline: 'For developers exploring 3D schematic storytelling.',
-    cta: 'Start Free',
-    ctaHref: '/register',
-    featured: false,
-    features: [
-      '3 published explainers',
-      'Linear topology template',
-      'Direct shareable link',
-      'Basic analytics (view counter)',
-      'Schematic watermark tag',
-    ],
-    missing: [
-      'Custom domain embed',
-      'All 4 3D flow topologies',
-      'Stage media & asset uploads',
-      'Presenter mode & controls',
-      'REST API access',
-    ],
-  },
-  {
-    id: 'pro',
-    label: '02 // POPULAR',
-    name: 'Pro Engine',
-    price: { monthly: 29, annual: 23 },
-    tagline: 'For product teams shipping weekly interactive demos.',
-    cta: 'Start 14-Day Trial',
-    ctaHref: '/register?plan=pro',
-    featured: true,
-    features: [
-      'Unlimited 3D explainers',
-      'All 4 flow topologies (Hub, Grid, Branch)',
-      'Custom domain embed & iframe',
-      'Stage asset uploads (images & icons)',
-      'Full analytics — stage drop-off funnel',
-      'Presenter mode & speaker notes',
-      'Markdown-to-scene compiler',
-      'Watermark removal',
-    ],
-    missing: [
-      'REST API access',
-      '24/7 Priority support',
-    ],
-  },
-  {
-    id: 'team',
-    label: '03 // SCALE',
-    name: 'Team / Enterprise',
-    price: { monthly: 79, annual: 63 },
-    tagline: 'For engineering and product teams moving fast together.',
-    cta: 'Request Enterprise Access',
-    ctaHref: '/register?plan=team',
-    featured: false,
-    features: [
-      'Everything in Pro Engine',
-      'Up to 10 team seats',
-      'REST API access & webhooks',
-      'Priority 24h technical support',
-      'Custom icon & CAD asset library',
-      'SSO & SAML authentication',
-    ],
-    missing: [],
-  },
-]
-
-const FEATURE_MATRIX = [
-  { feature: 'Published Explainers',       starter: '3',   pro: 'Unlimited',  team: 'Unlimited'  },
-  { feature: '3D Topologies',              starter: '1',   pro: 'All 4',       team: 'All 4'       },
-  { feature: 'Shareable Direct Link',      starter: true,  pro: true,          team: true          },
-  { feature: 'Custom Domain Embed',        starter: false, pro: true,          team: true          },
-  { feature: 'View Count Analytics',       starter: true,  pro: true,          team: true          },
-  { feature: 'Stage Drop-off Funnel',      starter: false, pro: true,          team: true          },
-  { feature: 'Presentation Control Mode',  starter: false, pro: true,          team: true          },
-  { feature: 'Media & Icon Uploads',       starter: false, pro: true,          team: true          },
-  { feature: 'Markdown Spec Compiler',     starter: false, pro: true,          team: true          },
-  { feature: 'REST API Access',            starter: false, pro: false,         team: true          },
-  { feature: 'Team Seats',                 starter: '1',   pro: '1',           team: '10 Seats'    },
-  { feature: 'Watermark Removal',          starter: false, pro: true,          team: true          },
-  { feature: 'Priority Engineering Support',starter: false, pro: false,        team: true          },
-]
-
 function Check() {
-  return <span className="font-mono text-xs text-brass font-bold">✓</span>
+  return <span className="font-mono text-xs text-brass font-bold">&check;</span>
 }
+
 function Cross() {
-  return <span className="font-mono text-xs text-chalk-line/20">—</span>
+  return <span className="font-mono text-xs text-chalk-line/25">&mdash;</span>
 }
 
 export default function Pricing() {
-  const [annual, setAnnual] = useState(true)
+  const [annual, setAnnual] = useState(false)
+  const [plans, setPlans] = useState<PlanTier[]>(FALLBACK_PLANS)
+  const [loading, setLoading] = useState(true)
   const headerRef = useRef<HTMLDivElement>(null)
   const tableRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    let mounted = true
+    billing.getPlans()
+      .then((data) => {
+        if (mounted && data?.plans && Array.isArray(data.plans) && data.plans.length > 0) {
+          setPlans(data.plans)
+        }
+      })
+      .catch((err) => {
+        console.warn('Fallback to local plans:', err)
+      })
+      .finally(() => {
+        if (mounted) setLoading(false)
+      })
+
     if (headerRef.current) {
-      gsap.fromTo(headerRef.current,
+      gsap.fromTo(
+        headerRef.current,
         { opacity: 0, y: 32 },
         { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }
       )
     }
     if (tableRef.current) {
-      gsap.fromTo(tableRef.current,
+      gsap.fromTo(
+        tableRef.current,
         { opacity: 0, y: 32 },
-        { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out', delay: 0.3 }
+        { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out', delay: 0.2 }
       )
+    }
+
+    return () => {
+      mounted = false
     }
   }, [])
 
   return (
-    <main className="min-h-screen bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink">
+    <div className="min-h-screen bg-blueprint-ink text-chalk-line">
       {/* Top Navbar */}
-      <nav className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center justify-between px-8 border-b border-chalk-line/15 bg-blueprint-ink/80">
-        <Link to="/" className="font-heading font-bold text-brass text-xl tracking-widest uppercase">
-          SCHEMATIC
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-chalk-line/10 bg-blueprint-ink/90 backdrop-blur-sm px-6 md:px-12 py-4">
+        <Link
+          to="/"
+          className="font-mono text-xs uppercase tracking-[0.2em] text-chalk-line/70 hover:text-chalk-line flex items-center gap-2"
+        >
+          <span className="text-brass font-bold">&larr; BACK TO</span>
+          <span>SCHEMATIC</span>
         </Link>
-        <div className="flex items-center gap-8">
-          <Link to="/templates" className="font-mono text-xs text-chalk-line/60 uppercase tracking-widest hover:text-chalk-line transition-colors">
-            Topologies
-          </Link>
-          <Link to="/examples" className="font-mono text-xs text-chalk-line/60 uppercase tracking-widest hover:text-chalk-line transition-colors">
-            Showcase
-          </Link>
-          <Link to="/pricing" className="font-mono text-xs text-brass uppercase tracking-widest font-bold">
-            Pricing
-          </Link>
-          <Link to="/login" className="font-mono text-xs text-chalk-line/80 hover:text-chalk-line uppercase tracking-widest">
+        <div className="flex items-center gap-4">
+          <Link
+            to="/login"
+            className="font-mono text-xs uppercase tracking-widest text-chalk-line/60 hover:text-chalk-line"
+          >
             Sign In
           </Link>
-          <Link to="/register" className="rounded bg-brass px-4 py-2 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-colors">
-            Get Started →
+          <Link
+            to="/register"
+            className="rounded-sm border border-brass/50 bg-brass/10 px-4 py-1.5 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-colors"
+          >
+            Get Started
           </Link>
         </div>
-      </nav>
+      </header>
 
-      <div className="pt-32 pb-24 px-6 md:px-12 max-w-6xl mx-auto">
-        {/* Header */}
-        <div ref={headerRef} className="mb-16 text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-brass mb-3">
-            // TRANSPARENT PRICING
-          </p>
-          <h1 className="font-heading text-4xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line mb-6">
-            Pay For What You Ship.
+      {/* Main Container */}
+      <main className="max-w-7xl mx-auto px-6 md:px-12 py-16 md:py-24">
+        {/* Hero Header */}
+        <div ref={headerRef} className="text-center max-w-3xl mx-auto mb-16">
+          <div className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-brass mb-4 border border-brass/20 bg-brass/5 px-3 py-1 rounded-sm">
+            <span>&bull;</span> INDIA-FIRST INR BILLING &bull; ZERO HIDDEN COSTS
+          </div>
+          <h1 className="font-display font-bold text-3xl md:text-5xl uppercase tracking-tight text-chalk-line mb-4">
+            Engineered For Software Architects.
           </h1>
-          <p className="font-body text-sm text-chalk-line/60 max-w-lg mx-auto mb-10">
-            No per-seat tax, no surprise bandwidth limits. Start free and scale up as your product documentation grows.
+          <p className="font-display text-sm md:text-base text-chalk-line/70 max-w-2xl mx-auto mb-8">
+            Turn decaying static architecture diagrams into interactive 3D spatial explainers. Upgrade, downgrade, or cancel at any moment.
           </p>
 
-          {/* Billing Switch */}
-          <div className="inline-flex items-center gap-2 border border-chalk-line/20 rounded-sm p-1 bg-blueprint-ink">
+          {/* Monthly / Annual Toggle */}
+          <div className="inline-flex items-center gap-1 rounded-sm border border-chalk-line/20 bg-[#091726] p-1.5">
             <button
+              type="button"
               onClick={() => setAnnual(false)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded-sm transition-colors ${
-                !annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
+              className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-wider transition-all ${
+                !annual
+                  ? 'bg-brass text-blueprint-ink font-bold shadow-sm'
+                  : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
-              Monthly Billing
+              Monthly
             </button>
             <button
+              type="button"
               onClick={() => setAnnual(true)}
-              className={`px-5 py-2 font-mono text-xs uppercase tracking-widest rounded-sm transition-colors flex items-center gap-2 ${
-                annual ? 'bg-brass text-blueprint-ink font-bold' : 'text-chalk-line/60 hover:text-chalk-line'
+              className={`px-4 py-1.5 rounded-sm font-mono text-xs uppercase tracking-wider transition-all flex items-center gap-1.5 ${
+                annual
+                  ? 'bg-brass text-blueprint-ink font-bold shadow-sm'
+                  : 'text-chalk-line/60 hover:text-chalk-line'
               }`}
             >
-              Annual Billing
-              <span className="rounded-sm bg-blueprint-ink/30 px-2 py-0.5 text-[9px] uppercase tracking-wider">
-                Save 20%
+              <span>Annual</span>
+              <span className={`text-[10px] px-1 py-0.5 rounded-sm uppercase tracking-widest font-mono font-bold ${
+                annual ? 'bg-blueprint-ink text-brass' : 'bg-signal-cyan/20 text-signal-cyan'
+              }`}>
+                2 Mos Free
               </span>
             </button>
           </div>
         </div>
 
-        {/* Plan Cards: Pro differentiated by 1px brass border only, no filled cards, no shadows */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-24">
-          {PLANS.map((plan) => (
-            <div
-              key={plan.id}
-              className={`rounded-sm p-8 flex flex-col justify-between bg-blueprint-ink ${
-                plan.featured
-                  ? 'border border-brass'
-                  : 'border border-chalk-line/25'
-              }`}
-            >
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <span className="font-mono text-[10px] uppercase tracking-widest text-brass">{plan.label}</span>
-                </div>
+        {/* Pricing Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-20">
+          {plans.filter(p => p.code !== 'enterprise').map((plan) => {
+            const isSolo = plan.code === 'solo'
+            const isFree = plan.code === 'free'
+            const price = isFree
+              ? '₹0'
+              : annual
+              ? `₹${plan.annual_price_inr.toLocaleString('en-IN')}`
+              : `₹${plan.price_inr.toLocaleString('en-IN')}`
 
-                <h2 className="font-heading text-2xl font-bold uppercase tracking-tight text-chalk-line mb-2">
-                  {plan.name}
-                </h2>
-                <p className="font-body text-xs text-chalk-line/60 mb-6">{plan.tagline}</p>
+            const periodText = isFree
+              ? 'Forever Free'
+              : annual
+              ? '/ year'
+              : '/ month'
 
-                {/* Price Display */}
-                <div className="mb-6 pb-6 border-b border-chalk-line/10">
-                  {plan.price.monthly === 0 ? (
-                    <span className="font-heading font-bold text-brass text-4xl">Free</span>
-                  ) : (
-                    <div className="flex items-baseline gap-1">
-                      <span className="font-heading font-bold text-brass text-4xl">
-                        ${annual ? plan.price.annual : plan.price.monthly}
-                      </span>
-                      <span className="font-mono text-xs text-chalk-line/40">/month</span>
-                    </div>
-                  )}
-                  {plan.price.monthly > 0 && annual && (
-                    <p className="font-mono text-[10px] text-chalk-line/40 mt-1">
-                      Billed annually at ${plan.price.annual * 12}/year
-                    </p>
-                  )}
-                </div>
-
-                {/* Feature List */}
-                <ul className="flex flex-col gap-3 mb-8">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex items-start gap-3 font-body text-xs text-chalk-line/80">
-                      <Check />
-                      <span>{f}</span>
-                    </li>
-                  ))}
-                  {plan.missing.map((f) => (
-                    <li key={f} className="flex items-start gap-3 font-body text-xs text-chalk-line/30">
-                      <Cross />
-                      <span>{f}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <Link
-                to={plan.ctaHref}
-                className={`w-full py-3 text-center font-mono text-xs uppercase tracking-widest rounded-sm font-bold transition-colors ${
-                  plan.featured
-                    ? 'btn-brass justify-center'
-                    : 'border border-chalk-line/20 text-chalk-line hover:border-brass hover:text-brass'
+            return (
+              <div
+                key={plan.code}
+                className={`relative flex flex-col justify-between p-6 rounded-sm bg-[#0C1E30] transition-all border ${
+                  isSolo
+                    ? 'border-brass shadow-xl shadow-brass/5 ring-1 ring-brass/40'
+                    : 'border-chalk-line/20 hover:border-chalk-line/40'
                 }`}
               >
-                {plan.cta} →
-              </Link>
-            </div>
-          ))}
-        </div>
+                {isSolo && (
+                  <div className="absolute -top-3 left-6 bg-brass text-blueprint-ink font-mono text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5 rounded-sm shadow-md">
+                    MOST POPULAR // AFFORDABLE
+                  </div>
+                )}
 
-        {/* Feature Comparison Matrix */}
-        <div ref={tableRef} className="rounded-sm border border-chalk-line/15 bg-blueprint-ink p-8">
-          <h3 className="font-heading text-xl font-bold uppercase tracking-tight text-chalk-line mb-6">
-            Detailed Capability Matrix
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-chalk-line/15">
-                  <th className="font-mono text-xs text-chalk-line/40 uppercase tracking-widest pb-4 pr-6">Engine Feature</th>
-                  {PLANS.map((p) => (
-                    <th
-                      key={p.id}
-                      className={`font-heading font-bold uppercase text-sm pb-4 px-4 text-center ${
-                        p.featured ? 'text-brass' : 'text-chalk-line/70'
-                      }`}
-                    >
-                      {p.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {FEATURE_MATRIX.map((row, i) => (
-                  <tr key={i} className="border-b border-chalk-line/10 hover:bg-chalk-line/5 transition-colors">
-                    <td className="font-body text-xs text-chalk-line/80 py-3.5 pr-6">{row.feature}</td>
-                    {(['starter', 'pro', 'team'] as const).map((planKey) => (
-                      <td key={planKey} className="text-center py-3.5 px-4">
-                        {typeof row[planKey] === 'boolean' ? (
-                          row[planKey] ? <Check /> : <Cross />
-                        ) : (
-                          <span className="font-mono text-xs text-chalk-line/80 font-semibold">{row[planKey]}</span>
-                        )}
-                      </td>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-mono text-xs uppercase tracking-widest text-chalk-line/50">
+                      TIER // {plan.code}
+                    </span>
+                    {plan.recommended && (
+                      <span className="font-mono text-[10px] text-brass uppercase font-bold tracking-wider">
+                        ★ RECOMMENDED
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="font-display font-bold text-2xl uppercase text-chalk-line tracking-wide">
+                    {plan.name}
+                  </h2>
+                  <p className="font-mono text-[11px] text-chalk-line/60 min-h-[32px] mt-1">
+                    {plan.tagline}
+                  </p>
+
+                  <div className="mt-6 mb-6 pb-6 border-b border-chalk-line/15">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-mono text-3xl md:text-4xl font-bold text-chalk-line tracking-tight">
+                        {price}
+                      </span>
+                      <span className="font-mono text-xs text-chalk-line/50">
+                        {periodText}
+                      </span>
+                    </div>
+                    {annual && !isFree && (
+                      <div className="font-mono text-[10px] text-signal-cyan mt-1">
+                        ~₹{Math.round(plan.annual_price_inr / 12)}/mo billed annually
+                      </div>
+                    )}
+                  </div>
+
+                  <ul className="space-y-2.5 mb-8">
+                    {plan.features.map((feature, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 font-display text-xs text-chalk-line/85">
+                        <span className="text-brass font-mono text-sm leading-none mt-0.5">&bull;</span>
+                        <span>{feature}</span>
+                      </li>
                     ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                  </ul>
+                </div>
+
+                <div>
+                  <Link
+                    to={`/register?plan=${plan.code}&interval=${annual ? 'year' : 'month'}`}
+                    className={`block w-full py-2.5 px-4 text-center font-mono text-xs font-bold uppercase tracking-widest rounded-sm transition-all ${
+                      isSolo
+                        ? 'bg-brass text-blueprint-ink hover:bg-brass/90 shadow-md'
+                        : isFree
+                        ? 'bg-chalk-line/10 text-chalk-line hover:bg-chalk-line/20 border border-chalk-line/25'
+                        : 'bg-blueprint-ink text-chalk-line hover:bg-chalk-line/10 border border-chalk-line/30'
+                    }`}
+                  >
+                    {isFree ? 'Start Free' : `Upgrade to ${plan.name}`}
+                  </Link>
+                </div>
+              </div>
+            )
+          })}
         </div>
 
-        {/* Inquiry Nudge */}
-        <div className="mt-16 text-center">
-          <p className="font-body text-xs text-chalk-line/60">
-            Have custom compliance, self-hosted deployment, or migration requirements?{' '}
-            <a href="mailto:support@schematic.so" className="text-brass hover:underline underline-offset-4 font-mono">
-              Contact our engineering team →
-            </a>
-          </p>
+        {/* Enterprise Full-Width Callout */}
+        <div className="p-8 rounded-sm bg-[#091726] border border-chalk-line/20 flex flex-col md:flex-row items-center justify-between gap-6 mb-20">
+          <div>
+            <div className="font-mono text-[10px] text-signal-cyan uppercase tracking-widest font-bold mb-1">
+              SOVEREIGN CLOUD &bull; AIR-GAPPED &bull; DEDICATED
+            </div>
+            <h3 className="font-display font-bold text-xl md:text-2xl uppercase text-chalk-line">
+              Enterprise & Custom Infrastructure
+            </h3>
+            <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-1 max-w-2xl">
+              Custom VPC deployment, air-gapped security, SSO SAML/OIDC integration, 99.99% uptime SLAs, and dedicated technical architecture reviews.
+            </p>
+          </div>
+          <Link
+            to="/register?plan=enterprise"
+            className="whitespace-nowrap px-6 py-3 font-mono text-xs font-bold uppercase tracking-widest rounded-sm bg-chalk-line/10 text-chalk-line hover:bg-chalk-line/20 border border-chalk-line/30 transition-colors"
+          >
+            Contact Enterprise Sales &rarr;
+          </Link>
         </div>
-      </div>
-    </main>
+
+        {/* Full Feature Specification Matrix */}
+        <div ref={tableRef} className="overflow-x-auto">
+          <div className="mb-4">
+            <h3 className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
+              COMPREHENSIVE SPECIFICATION MATRIX
+            </h3>
+          </div>
+          <table className="w-full text-left font-mono text-xs border-collapse border border-chalk-line/20">
+            <thead>
+              <tr className="bg-[#091726] border-b border-chalk-line/20 text-chalk-line/70">
+                <th className="p-3.5 font-bold uppercase">Specification</th>
+                <th className="p-3.5 font-bold uppercase text-center">Free</th>
+                <th className="p-3.5 font-bold uppercase text-center text-brass bg-brass/5 border-x border-brass/20">
+                  Solo (Recommended)
+                </th>
+                <th className="p-3.5 font-bold uppercase text-center">Pro</th>
+                <th className="p-3.5 font-bold uppercase text-center">Team</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-chalk-line/15 text-chalk-line/80">
+              <tr>
+                <td className="p-3 font-sans text-xs">Monthly Price (INR)</td>
+                <td className="p-3 text-center">₹0</td>
+                <td className="p-3 text-center font-bold text-brass bg-brass/5 border-x border-brass/20">₹299</td>
+                <td className="p-3 text-center">₹699</td>
+                <td className="p-3 text-center">₹1,499</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">Maximum Projects</td>
+                <td className="p-3 text-center">2</td>
+                <td className="p-3 text-center font-bold text-brass bg-brass/5 border-x border-brass/20">10</td>
+                <td className="p-3 text-center text-signal-cyan">Unlimited</td>
+                <td className="p-3 text-center text-signal-cyan">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">Scenes per Project</td>
+                <td className="p-3 text-center">3</td>
+                <td className="p-3 text-center font-bold text-brass bg-brass/5 border-x border-brass/20 text-signal-cyan">Unlimited</td>
+                <td className="p-3 text-center text-signal-cyan">Unlimited</td>
+                <td className="p-3 text-center text-signal-cyan">Unlimited</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">Monthly AI Generations</td>
+                <td className="p-3 text-center">10</td>
+                <td className="p-3 text-center font-bold text-brass bg-brass/5 border-x border-brass/20">100</td>
+                <td className="p-3 text-center">500</td>
+                <td className="p-3 text-center">1,000</td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">PDF &amp; PowerPoint (PPTX) Vector Export</td>
+                <td className="p-3 text-center"><Cross /></td>
+                <td className="p-3 text-center bg-brass/5 border-x border-brass/20"><Check /></td>
+                <td className="p-3 text-center"><Check /></td>
+                <td className="p-3 text-center"><Check /></td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">"Made with Schematic" Watermark Removal</td>
+                <td className="p-3 text-center"><Cross /></td>
+                <td className="p-3 text-center bg-brass/5 border-x border-brass/20"><Check /></td>
+                <td className="p-3 text-center"><Check /></td>
+                <td className="p-3 text-center"><Check /></td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">1200x630 OpenGraph Preview Generation</td>
+                <td className="p-3 text-center"><Cross /></td>
+                <td className="p-3 text-center bg-brass/5 border-x border-brass/20"><Cross /></td>
+                <td className="p-3 text-center font-bold text-signal-cyan"><Check /></td>
+                <td className="p-3 text-center font-bold text-signal-cyan"><Check /></td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">Narration Audio &amp; Presenter Notes</td>
+                <td className="p-3 text-center"><Cross /></td>
+                <td className="p-3 text-center bg-brass/5 border-x border-brass/20"><Cross /></td>
+                <td className="p-3 text-center font-bold text-signal-cyan"><Check /></td>
+                <td className="p-3 text-center font-bold text-signal-cyan"><Check /></td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">Developer API Keys (sk_...)</td>
+                <td className="p-3 text-center"><Cross /></td>
+                <td className="p-3 text-center bg-brass/5 border-x border-brass/20"><Cross /></td>
+                <td className="p-3 text-center font-bold text-signal-cyan"><Check /></td>
+                <td className="p-3 text-center font-bold text-signal-cyan"><Check /></td>
+              </tr>
+              <tr>
+                <td className="p-3 font-sans text-xs">Team Seats &amp; Collaboration</td>
+                <td className="p-3 text-center">1 seat</td>
+                <td className="p-3 text-center bg-brass/5 border-x border-brass/20">1 seat</td>
+                <td className="p-3 text-center">1 seat</td>
+                <td className="p-3 text-center font-bold text-signal-cyan">5 seats</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
   )
 }

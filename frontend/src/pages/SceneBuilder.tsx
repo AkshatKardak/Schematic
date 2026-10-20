@@ -392,6 +392,7 @@ export default function SceneBuilder() {
     control,
     watch,
     reset,
+    setValue,
   } = useForm<FormData>({
     resolver: zodResolver(sceneSchema),
     defaultValues: {
@@ -439,7 +440,9 @@ export default function SceneBuilder() {
         project?.description || ''
       )
       reset({ stages: starter })
-      hasPopulatedRef.current = true
+      if (project?.name || !id) {
+        hasPopulatedRef.current = true
+      }
     }
   }, [scene, project, reset])
 
@@ -580,6 +583,33 @@ export default function SceneBuilder() {
     const { stages: nextStages, description } = applyAutoFixPatch(current, patch, rec)
     reset({ stages: nextStages })
     showToast(`⚡ Applied AI Fix: ${description}`, 'success')
+  }
+
+  const [uploadingAudioIdx, setUploadingAudioIdx] = useState<number | null>(null)
+
+  const handleAudioUpload = async (idx: number, file?: File) => {
+    if (!file || !id) return
+    setUploadingAudioIdx(idx)
+    try {
+      const res = await api.post(`/projects/${id}/assets/upload-url`, {
+        filename: file.name,
+        type: 'audio',
+      })
+      const { upload_url, asset_id } = res.data
+
+      await api.put(upload_url, file, {
+        headers: { 'Content-Type': file.type || 'audio/mpeg' },
+      })
+
+      await api.post(`/assets/${asset_id}/confirm`)
+
+      setValue(`stages.${idx}.narration_asset_id`, asset_id)
+      showToast(`Narration audio attached to Stage 0${idx + 1}`, 'success')
+    } catch (err: any) {
+      showToast(err?.response?.data?.detail || 'Failed to upload narration audio', 'error')
+    } finally {
+      setUploadingAudioIdx(null)
+    }
   }
 
   const publish = useMutation({
@@ -881,6 +911,61 @@ export default function SceneBuilder() {
                   rows={2}
                   className="w-full mt-2 font-body text-xs text-chalk-line/65 border-none focus:ring-0 bg-transparent resize-none p-0 focus:outline-none"
                 />
+
+                {/* Presenter Notes & Narration Audio */}
+                {activeIdx === idx && (
+                  <div className="mt-3 pt-2.5 border-t border-chalk-line/10 space-y-2.5">
+                    <div>
+                      <label className="font-mono text-[9px] uppercase tracking-wider text-brass font-bold flex items-center gap-1 mb-1">
+                        <span>🎙</span> Presenter Notes (Private)
+                      </label>
+                      <textarea
+                        {...register(`stages.${idx}.presenter_notes` as const)}
+                        placeholder="Private talking points, script, or key cues for this stage..."
+                        rows={2}
+                        className="w-full text-xs font-mono text-chalk-line/80 bg-black/40 border border-chalk-line/15 rounded p-2 focus:border-brass focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between bg-black/20 border border-chalk-line/10 rounded px-2.5 py-1.5">
+                      <div className="flex items-center gap-1.5 font-mono text-[10px] text-chalk-line/60 uppercase">
+                        <span>🔊</span>
+                        <span>Narration</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {watchedStages?.[idx]?.narration_asset_id ? (
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-[9px] text-olive-success font-semibold border border-olive-success/30 px-1.5 py-0.5 rounded bg-olive-success/10">
+                              ✓ Audio Attached
+                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setValue(`stages.${idx}.narration_asset_id`, null)
+                              }}
+                              className="text-[9px] font-mono text-chalk-line/40 hover:text-oxide-red"
+                              title="Remove audio"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="cursor-pointer font-mono text-[10px] text-signal-cyan hover:text-cyan-300 border border-signal-cyan/30 px-2 py-0.5 rounded bg-signal-cyan/10 transition-colors">
+                            {uploadingAudioIdx === idx ? 'Uploading...' : '+ Upload Audio'}
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              className="hidden"
+                              disabled={uploadingAudioIdx === idx}
+                              onChange={(e) => handleAudioUpload(idx, e.target.files?.[0])}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>

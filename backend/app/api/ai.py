@@ -94,10 +94,20 @@ async def query_copilot_endpoint(
 async def generate_scene(
     request: Request,
     body: GenerateSceneRequest,
+    db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     """Generate a 3D spatial scene graph configuration from a natural language prompt via Gemini."""
+    from app.services.billing_service import check_quota, record_usage
+    allowed, reason, meta = await check_quota(db, current_user.id, "ai_generations")
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={"message": reason, "upgrade_required": True, "feature": "ai_generations", **meta},
+        )
+
     scene_config = await generate_scene_from_prompt_gemini(body.prompt)
+    await record_usage(db, current_user.id, "ai_generations", 1)
     return GenerateSceneResponse(scene_config=scene_config)
 
 
@@ -108,6 +118,14 @@ async def create_generation(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    from app.services.billing_service import check_quota, record_usage
+    allowed, reason, meta = await check_quota(db, current_user.id, "ai_generations")
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={"message": reason, "upgrade_required": True, "feature": "ai_generations", **meta},
+        )
+
     project = await get_project_for_user(db, body.project_id, current_user.id)
     job = await create_ai_generation_job(
         db=db,
@@ -117,6 +135,7 @@ async def create_generation(
         input_payload=body.input_payload,
         options=body.options.model_dump(),
     )
+    await record_usage(db, current_user.id, "ai_generations", 1)
     if background or body.options.run_in_background:
         from app.tasks.queue import enqueue_ai_generation_job
         await enqueue_ai_generation_job(job.id)

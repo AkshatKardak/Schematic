@@ -23,3 +23,8 @@ arq
 pytest-cov
 scikit-learn
 joblib
+pillow
+resend
+razorpay
+clerk-backend-api
+svix

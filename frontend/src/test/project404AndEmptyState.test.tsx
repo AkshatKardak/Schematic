@@ -64,6 +64,16 @@ vi.mock('../lib/api', () => {
       listForProject: vi.fn(),
       get: vi.fn(),
     },
+    billing: {
+      getPlans: vi.fn().mockResolvedValue({ plans: [] }),
+      getUsage: vi.fn().mockResolvedValue({
+        subscription: { status: 'active' },
+        plan: { code: 'free', name: 'Free', limits: { max_projects: 2, monthly_ai_generations: 10, exports_allowed: false } },
+        usage: { projects: { current: 0, limit: 2 }, ai_generations: { current: 0, limit: 10 } }
+      }),
+      createOrder: vi.fn(),
+      verifyPayment: vi.fn(),
+    },
   }
 })
 

@@ -122,4 +122,18 @@ export const publicApi = {
   submitFeedback: async (slug: string, feedback: any) => (await api.post(`/public/scenes/${slug}/feedback`, feedback)).data,
 }
 
+export const billing = {
+  getPlans: async () => (await api.get('/billing/plans')).data,
+  getUsage: async () => (await api.get('/billing/usage')).data,
+  createOrder: async (planCode: string, billingInterval: 'month' | 'year' = 'month') =>
+    (await api.post('/billing/create-order', { plan_code: planCode, billing_interval: billingInterval })).data,
+  verifyPayment: async (payload: {
+    plan_code: string
+    razorpay_order_id: string
+    razorpay_payment_id: string
+    razorpay_signature: string
+    billing_interval?: 'month' | 'year'
+  }) => (await api.post('/billing/verify-payment', payload)).data,
+}
+
 export default api

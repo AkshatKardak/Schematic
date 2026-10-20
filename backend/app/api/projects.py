@@ -31,6 +31,13 @@ async def create_project(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    from app.services.billing_service import check_quota
+    allowed, reason, meta = await check_quota(db, current_user.id, "projects")
+    if not allowed:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={"message": reason, "upgrade_required": True, "feature": "projects", **meta},
+        )
     project = Project(owner_id=current_user.id, **body.model_dump())
     db.add(project)
     await db.flush()

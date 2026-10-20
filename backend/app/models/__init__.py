@@ -17,6 +17,11 @@ from app.models.analytics_event import AnalyticsEvent  # noqa: F401
 from app.models.ai_generation import AiGenerationJob, AiSourceReference  # noqa: F401
 from app.models.simulation import SimulationDefinition, SimulationRun, SimulationEvent  # noqa: F401
 from app.models.viewer_feedback import ViewerFeedback  # noqa: F401
+from app.models.plan import Plan  # noqa: F401
+from app.models.subscription import Subscription  # noqa: F401
+from app.models.usage_counter import UsageCounter  # noqa: F401
+from app.models.workspace import Workspace, Membership  # noqa: F401
+from app.models.api_key import ApiKey  # noqa: F401
 
 __all__ = [
     "User",
@@ -32,4 +37,10 @@ __all__ = [
     "SimulationRun",
     "SimulationEvent",
     "ViewerFeedback",
+    "Plan",
+    "Subscription",
+    "UsageCounter",
+    "Workspace",
+    "Membership",
+    "ApiKey",
 ]

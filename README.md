@@ -131,7 +131,6 @@ product/
 │   │   │   ├── collaboration.py   # WebSockets real-time presence & cursors
 │   │   │   ├── export.py          # Architecture spec export (JSON/MD)
 │   │   │   ├── markdown_import.py # Markdown/YAML Docs-as-Code compiler
-│   │   │   ├── plugins.py         # Studio plugin extensions
 │   │   │   ├── projects.py        # Project workspace CRUD
 │   │   │   ├── public.py          # Public unauthenticated 3D viewer
 │   │   │   ├── scenes.py          # 3D scene management & health scores
@@ -312,12 +311,33 @@ npm run dev
 
 ### 3. Run Tests
 
+#### Backend Test Suite
+Install developer and test dependencies:
 ```bash
-# Backend test suite (92 tests, >= 70% coverage enforced, 71.5% achieved)
 cd backend
-python -m pytest -v --cov=app --cov-fail-under=70
+pip install -r requirements-dev.txt
+```
 
-# Frontend unit tests (28 Vitest tests across 8 test suites)
+Run tests with `pytest`:
+- **Windows (PowerShell)**:
+  ```powershell
+  cd backend
+  .\venv\Scripts\python.exe -m pytest -v
+  ```
+- **macOS / Linux (Bash)**:
+  ```bash
+  cd backend
+  python3 -m pytest -v
+  ```
+
+Run with coverage enforcement:
+```bash
+python -m pytest -v --cov=app --cov-fail-under=70
+```
+
+#### Frontend Test Suite
+```bash
+# Frontend unit & component tests (Vitest)
 cd frontend
 npm test
 

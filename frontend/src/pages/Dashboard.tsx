@@ -2,14 +2,13 @@ import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { api } from '../lib/api'
+import { api, billing } from '../lib/api'
 import { useAuthStore } from '../stores/authStore'
 import { useUIStore } from '../stores/uiStore'
 import type { Project } from '../lib/types'
 import InlinePulse from '../components/Spinner'
 import SpatialCard from '../components/SpatialCard'
 import AISceneGeneratorModal from '../components/AISceneGeneratorModal'
-import PluginManagerModal from '../components/PluginManagerModal'
 import LoginAnimationOverlay from '../components/LoginAnimationOverlay'
 
 const PAGE_SIZE = 20
@@ -28,7 +27,6 @@ export default function Dashboard() {
   const [isCreating, setIsCreating] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
   const [isAIModalOpen, setIsAIModalOpen] = useState(false)
-  const [isPluginModalOpen, setIsPluginModalOpen] = useState(false)
   const [showAuthAnimation, setShowAuthAnimation] = useState(false)
 
   // 300ms Search Debounce
@@ -55,6 +53,12 @@ export default function Dashboard() {
     retry: 1,
   })
 
+  const { data: usageData } = useQuery({
+    queryKey: ['billing-usage'],
+    queryFn: billing.getUsage,
+    staleTime: 30000,
+  })
+
   const createProjectMutation = useMutation({
     mutationFn: async (name: string) => {
       const response = await api.post<Project>('/projects', {
@@ -70,7 +74,8 @@ export default function Dashboard() {
       navigate(`/projects/${project.id}/edit`)
     },
     onError: (err: any) => {
-      const msg = err?.response?.data?.detail || err?.message || 'Failed to create project'
+      const detail = err?.response?.data?.detail
+      const msg = (typeof detail === 'object' && detail?.message) ? detail.message : (detail || err?.message || 'Failed to create project')
       showToast(typeof msg === 'string' ? msg : 'Failed to create project', 'error')
     },
   })
@@ -153,15 +158,6 @@ export default function Dashboard() {
             <span>▶</span> Replay Auth Sequence
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsPluginModalOpen(true)}
-            className="flex items-center gap-1.5 rounded border border-chalk-line/20 px-3 py-1 font-mono text-xs uppercase tracking-widest text-chalk-line/70 hover:border-brass/50 hover:text-brass transition-colors"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan" />
-            Plugins
-          </button>
-
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-olive-success animate-pulse" />
             <span className="font-mono text-xs uppercase tracking-widest text-chalk-line/60">
@@ -181,6 +177,52 @@ export default function Dashboard() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-8 py-12">
+        {/* Subscription Tier & Quota Banner */}
+        <div className="mb-8 p-4 rounded-sm border border-chalk-line/15 bg-[#091726] flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/50">PLAN</span>
+              <span className="font-mono text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-sm bg-brass text-blueprint-ink">
+                {usageData?.plan?.name ?? 'Free Tier'}
+              </span>
+            </div>
+            <div className="h-4 w-px bg-chalk-line/15 hidden sm:block" />
+            <div className="font-mono text-xs text-chalk-line/70">
+              <span className="text-chalk-line/40">Projects: </span>
+              <span className="text-chalk-line font-bold">
+                {projects.length}
+              </span>
+              <span className="text-chalk-line/50">
+                {' '}/ {usageData?.plan?.limits?.max_projects === -1 ? 'Unlimited' : (usageData?.plan?.limits?.max_projects ?? 2)}
+              </span>
+            </div>
+            <div className="h-4 w-px bg-chalk-line/15 hidden sm:block" />
+            <div className="font-mono text-xs text-chalk-line/70">
+              <span className="text-chalk-line/40">AI Generations: </span>
+              <span className="text-chalk-line font-bold">
+                {usageData?.usage?.ai_generations?.current ?? 0}
+              </span>
+              <span className="text-chalk-line/50">
+                {' '}/ {usageData?.plan?.limits?.monthly_ai_generations === -1 ? 'Unlimited' : (usageData?.plan?.limits?.monthly_ai_generations ?? 10)}
+              </span>
+            </div>
+            <div className="h-4 w-px bg-chalk-line/15 hidden sm:block" />
+            <div className="font-mono text-xs text-chalk-line/70">
+              <span className="text-chalk-line/40">Exports: </span>
+              <span className={usageData?.plan?.limits?.exports_allowed ? 'text-signal-cyan font-bold' : 'text-chalk-line/40'}>
+                {usageData?.plan?.limits?.exports_allowed ? 'Vector Active' : 'Solo / Pro required'}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/pricing')}
+            className="self-start md:self-auto px-3.5 py-1.5 rounded-sm font-mono text-xs font-bold uppercase tracking-widest bg-brass/10 border border-brass text-brass hover:bg-brass hover:text-blueprint-ink transition-colors"
+          >
+            {usageData?.plan?.code === 'free' ? 'Upgrade Plan →' : 'Manage Subscription →'}
+          </button>
+        </div>
+
         {/* Metric Bar */}
         <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-4">
           <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
@@ -461,12 +503,6 @@ export default function Dashboard() {
             navigate(`/projects/${proj.id}/edit`)
           }
         }}
-      />
-
-      {/* Plugin Registry Manager Modal */}
-      <PluginManagerModal
-        isOpen={isPluginModalOpen}
-        onClose={() => setIsPluginModalOpen(false)}
       />
     </div>
   )
