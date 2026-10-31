@@ -17,15 +17,26 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    tables = insp.get_table_names()
+
     # 1. Drop pricing-specific tables in dependency order
-    op.drop_table('usage_counters')
-    op.drop_table('subscriptions')
-    op.drop_table('plans')
+    if 'usage_counters' in tables:
+        op.drop_table('usage_counters')
+    if 'subscriptions' in tables:
+        op.drop_table('subscriptions')
+    if 'plans' in tables:
+        op.drop_table('plans')
 
     # 2. Add clerk_user_id column and make password_hash nullable for Clerk auth
+    user_cols = [c['name'] for c in insp.get_columns('users')]
+    user_indices = [idx['name'] for idx in insp.get_indexes('users')]
     with op.batch_alter_table('users') as batch_op:
-        batch_op.add_column(sa.Column('clerk_user_id', sa.String(length=255), nullable=True))
-        batch_op.create_index('ix_users_clerk_user_id', ['clerk_user_id'], unique=True)
+        if 'clerk_user_id' not in user_cols:
+            batch_op.add_column(sa.Column('clerk_user_id', sa.String(length=255), nullable=True))
+        if 'ix_users_clerk_user_id' not in user_indices:
+            batch_op.create_index('ix_users_clerk_user_id', ['clerk_user_id'], unique=True)
         batch_op.alter_column('password_hash', existing_type=sa.String(length=255), nullable=True)
 
 

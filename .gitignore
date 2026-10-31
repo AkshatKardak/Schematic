@@ -49,4 +49,5 @@ __pycache__/
 .coverage.*
 .pytest_cache/
 htmlcov/
-phases_*.txt
+phases_*.txt.vite/
+phases_7_8_9.txt

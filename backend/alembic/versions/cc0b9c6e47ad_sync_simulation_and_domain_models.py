@@ -115,18 +115,32 @@ def upgrade() -> None:
         batch_op.create_index(batch_op.f('ix_simulation_runs_simulation_definition_id'), ['simulation_definition_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_simulation_runs_user_id'), ['user_id'], unique=False)
 
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    stage_cols = [c['name'] for c in insp.get_columns('stages')]
+    existing_indices = [idx['name'] for idx in insp.get_indexes('stages')]
+
     with op.batch_alter_table('stages', schema=None) as batch_op:
-        batch_op.add_column(sa.Column('description', sa.String(), nullable=False))
-        batch_op.add_column(sa.Column('icon_asset_id', sa.String(), nullable=True))
-        batch_op.add_column(sa.Column('media_asset_id', sa.String(), nullable=True))
-        batch_op.add_column(sa.Column('color', sa.String(), nullable=False))
-        batch_op.drop_index(batch_op.f('ix_stages_order'))
+        if 'description' not in stage_cols:
+            batch_op.add_column(sa.Column('description', sa.String(), nullable=False, server_default=''))
+        if 'icon_asset_id' not in stage_cols:
+            batch_op.add_column(sa.Column('icon_asset_id', sa.String(), nullable=True))
+        if 'media_asset_id' not in stage_cols:
+            batch_op.add_column(sa.Column('media_asset_id', sa.String(), nullable=True))
+        if 'color' not in stage_cols:
+            batch_op.add_column(sa.Column('color', sa.String(), nullable=False, server_default='#A67C3D'))
+        if 'ix_stages_order' in existing_indices:
+            batch_op.drop_index(batch_op.f('ix_stages_order'))
         batch_op.create_foreign_key(None, 'assets', ['icon_asset_id'], ['id'], ondelete='SET NULL')
         batch_op.create_foreign_key(None, 'assets', ['media_asset_id'], ['id'], ondelete='SET NULL')
-        batch_op.drop_column('created_at')
-        batch_op.drop_column('node_config')
-        batch_op.drop_column('body')
-        batch_op.drop_column('updated_at')
+        if 'created_at' in stage_cols:
+            batch_op.drop_column('created_at')
+        if 'node_config' in stage_cols:
+            batch_op.drop_column('node_config')
+        if 'body' in stage_cols:
+            batch_op.drop_column('body')
+        if 'updated_at' in stage_cols:
+            batch_op.drop_column('updated_at')
 
     with op.batch_alter_table('users', schema=None) as batch_op:
         batch_op.alter_column('created_at',

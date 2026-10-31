@@ -103,6 +103,7 @@ export default function HowItWorks() {
   const containerRef = useRef<HTMLElement>(null)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
+  const isManualClickRef = useRef<number | null>(null)
   const reducedMotion = useReducedMotion()
 
   const runwayHeightVh = Math.max(100, STAGES.length * 70) // 4 stages = 280vh
@@ -121,8 +122,10 @@ export default function HowItWorks() {
       const progress = Math.min(Math.max(-rect.top / scrollableDistance, 0), 1)
       setScrollProgress(progress)
 
-      // Scrolling clears manual override so scroll updates the stage in real time
-      setSelectedIdx(null)
+      // Only clear manual override if not actively within smooth-scroll duration
+      if (!isManualClickRef.current) {
+        setSelectedIdx(null)
+      }
     }
 
     window.addEventListener('scroll', handleScroll, { passive: true })
@@ -137,6 +140,11 @@ export default function HowItWorks() {
 
   const handleStageClick = (idx: number) => {
     setSelectedIdx(idx)
+    if (isManualClickRef.current) clearTimeout(isManualClickRef.current)
+    isManualClickRef.current = window.setTimeout(() => {
+      isManualClickRef.current = null
+    }, 700)
+
     if (containerRef.current) {
       const el = containerRef.current
       const scrollableDistance = el.offsetHeight - window.innerHeight
@@ -168,8 +176,8 @@ export default function HowItWorks() {
       }}
       aria-label="How Schematic Works"
     >
-      {/* Sticky Viewport Stage (no trailing gap, overflow hidden) */}
-      <div className="sticky top-0 h-screen w-full flex flex-col justify-center px-6 md:px-16 lg:px-24 overflow-hidden">
+      {/* Sticky Viewport Stage with vertical padding and responsive fit */}
+      <div className="sticky top-0 min-h-screen py-8 md:py-12 w-full flex flex-col justify-center px-6 md:px-16 lg:px-24 overflow-hidden">
         {/* Right-Side Intentional Progress Rail Affordance */}
         {!reducedMotion && (
           <aside

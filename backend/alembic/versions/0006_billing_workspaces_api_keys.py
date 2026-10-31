@@ -74,7 +74,7 @@ def upgrade() -> None:
         sa.Column('billing_interval', sa.String(length=20), nullable=False, server_default='month'),
         sa.Column('current_period_start', sa.DateTime(), nullable=True),
         sa.Column('current_period_end', sa.DateTime(), nullable=True),
-        sa.Column('cancel_at_period_end', sa.Boolean(), server_default='0', nullable=False),
+        sa.Column('cancel_at_period_end', sa.Boolean(), server_default=sa.text('false'), nullable=False),
         sa.Column('created_at', sa.DateTime(), nullable=True, default=datetime.utcnow),
         sa.Column('updated_at', sa.DateTime(), nullable=True, default=datetime.utcnow),
     )

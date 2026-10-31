@@ -28,3 +28,9 @@ api_router.include_router(ai_router, prefix="/ai", tags=["ai"])
 api_router.include_router(simulations_router, tags=["simulations"])
 api_router.include_router(collaboration_router, tags=["collaboration"])
 api_router.include_router(export_router, tags=["export"])
+
+# Graceful deprecation handler for any cached client requests
+@api_router.get("/billing/plans", include_in_schema=False)
+async def get_deprecated_billing_plans():
+    return []
+
