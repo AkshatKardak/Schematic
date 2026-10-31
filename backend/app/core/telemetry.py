@@ -63,7 +63,7 @@ def setup_telemetry(service_name: str = "schematic-api", app: Any = None) -> Any
         except Exception:
             pass
     else:
-        logger.info("OpenTelemetry initialized with in-process TracerProvider (OTLP exporter disabled)")
+        pass
 
     trace.set_tracer_provider(_provider)
     return _provider

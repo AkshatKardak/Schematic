@@ -81,22 +81,12 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     expect(presenterPreview).not.toBeNull()
     expect(container.querySelector('[data-testid="presentation-mode-preview"]')).not.toBeNull()
 
-    // 9. Analytics Preview (#analytics-preview)
-    const analyticsPreview = container.querySelector('#analytics-preview')
-    expect(analyticsPreview).toBeDefined()
-    expect(analyticsPreview).not.toBeNull()
-    expect(container.querySelector('[data-testid="analytics-preview"]')).not.toBeNull()
-
-    // 10. Examples (#examples)
-    const examples = container.querySelector('#examples')
-    expect(examples).toBeDefined()
-    expect(examples).not.toBeNull()
-    // 12. Auth CTA (#auth-cta)
+    // 9. Auth CTA (#auth-cta)
     const authCta = container.querySelector('#auth-cta')
     expect(authCta).toBeDefined()
     expect(authCta).not.toBeNull()
 
-    // 13. Footer (#footer)
+    // 10. Footer (#footer)
     const footer = container.querySelector('#footer')
     expect(footer).toBeDefined()
     expect(footer).not.toBeNull()
@@ -111,9 +101,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
       templates!,
       builderPreview!,
       presenterPreview!,
-      analyticsPreview!,
-      examples!,
-            authCta!,
+      authCta!,
       footer!,
     ]
 
@@ -138,7 +126,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
       '#how-it-works',
       '#product',
       '#templates',
-      '#examples',
+      '#scene-builder-preview',
     ]
 
     const nav = container.querySelector('nav')

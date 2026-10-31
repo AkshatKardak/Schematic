@@ -10,10 +10,8 @@
  *  6. Template Gallery — TemplateGallery (8 parametric topologies with interactive previews)
  *  7. Scene Builder Preview — SceneBuilderPreview CAD studio stage list + viewport
  *  8. Presentation Mode Preview — PresentationModePreview walkthrough deck & talking notes
- *  9. Analytics Preview — AnalyticsPreview views, completion rate, & drop-off telemetry
- * 10. Examples — ExamplesSection production flow showcases with live simulation
- * 11. Auth CTA — AuthCTASection start building call-to-action
- * 12. Footer — FooterSection platform status & navigation telemetry
+ *  9. Auth CTA — AuthCTASection start building call-to-action
+ * 10. Footer — FooterSection platform status & navigation telemetry
  */
 
 import { useRef, useState, useEffect } from 'react'
@@ -27,8 +25,6 @@ import ProductSection from '../components/ProductSection'
 import TemplateGallery from '../components/TemplateGallery'
 import SceneBuilderPreview from '../components/SceneBuilderPreview'
 import PresentationModePreview from '../components/PresentationModePreview'
-import AnalyticsPreview from '../components/AnalyticsPreview'
-import ExamplesSection from '../components/ExamplesSection'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
 import useReducedMotion from '../hooks/useReducedMotion'
@@ -80,7 +76,7 @@ export default function Landing() {
         }}
       />
 
-      {/* ─── Continuous Scroll Sections in Exact Required Order (3 through 12) ─── */}
+      {/* ─── Continuous Scroll Sections in Exact Required Order ─── */}
       <main id="main-content" className="relative z-20">
         {/* 3. The Problem: "Why X fails" statements on light blueprint-paper */}
         <ProblemSection />
@@ -100,17 +96,11 @@ export default function Landing() {
         {/* 8. Presentation Mode Preview: Presenter walkthrough & talking notes */}
         <PresentationModePreview />
 
-        {/* 9. Analytics Preview: Audience views, completion, & drop-off telemetry */}
-        <AnalyticsPreview />
-
-        {/* 10. Examples: Production flow showcases with live simulation */}
-        <ExamplesSection />
-
-        {/* 11. Auth CTA: Start building call-to-action */}
+        {/* 9. Auth CTA: Start building call-to-action */}
         <AuthCTASection />
       </main>
 
-      {/* ─── 13. Footer: Platform status & telemetry ─── */}
+      {/* ─── 10. Footer: Platform status & telemetry ─── */}
       <FooterSection />
     </div>
   )

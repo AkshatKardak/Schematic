@@ -10,7 +10,7 @@ const NAV_LINKS = [
   { label: 'Process', href: '#how-it-works' },
   { label: 'Platform', href: '#product' },
   { label: 'Topologies', href: '#templates' },
-  { label: 'Showcase', href: '#examples' },
+  { label: 'Studio', href: '#scene-builder-preview' },
 ]
 
 interface NavProps {

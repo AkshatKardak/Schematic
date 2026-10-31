@@ -81,19 +81,7 @@ from app.core.limiter import limiter
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    env_name = getattr(settings, "ENVIRONMENT", "unknown") if settings else "unknown"
-    ai_provider = getattr(settings, "AI_PROVIDER", "none") if settings else "none"
-    db_host = "unknown"
-    if settings and getattr(settings, "DATABASE_URL", None):
-        try:
-            from urllib.parse import urlsplit
-            parsed = urlsplit(settings.DATABASE_URL)
-            db_host = parsed.hostname or "unknown"
-            if parsed.port:
-                db_host = f"{db_host}:{parsed.port}"
-        except Exception:
-            db_host = "masked"
-    logger.info("Schematic API lifespan starting — env: %s, db_host: %s, ai_provider: %s", env_name, db_host, ai_provider)
+    logger.info("Schematic API service initialized")
 
     # Ensure local upload directory exists
     try:
