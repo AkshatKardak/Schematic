@@ -21,6 +21,12 @@ vi.mock('react-router-dom', async () => {
 vi.mock('@react-three/fiber', () => ({
   Canvas: ({ children }: any) => <div data-testid="mock-canvas">{children}</div>,
   useFrame: vi.fn(),
+  useThree: () => ({
+    camera: {
+      position: { set: vi.fn(), x: 0, y: 2, z: 7 },
+      lookAt: vi.fn(),
+    },
+  }),
 }))
 
 vi.mock('@react-three/drei', () => ({

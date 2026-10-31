@@ -29,6 +29,12 @@ vi.mock('react-router-dom', async () => {
 vi.mock('@react-three/fiber', () => ({
   Canvas: ({ children }: any) => <div data-testid="mock-canvas">{children}</div>,
   useFrame: vi.fn(),
+  useThree: () => ({
+    camera: {
+      position: { set: vi.fn(), x: 0, y: 2, z: 7 },
+      lookAt: vi.fn(),
+    },
+  }),
 }))
 
 vi.mock('@react-three/drei', () => ({
@@ -220,7 +226,7 @@ describe('Fix 20: Scene Builder Automation & One-Shot Flow', () => {
       // Verify canvas and stages list rendered
       await waitFor(() => {
         expect(screen.getByTestId('mock-canvas')).toBeDefined()
-        const stage01Badge = screen.getByText('01')
+        const stage01Badge = screen.getAllByText('01')[0]
         expect(stage01Badge).toBeDefined()
       })
 
@@ -288,7 +294,7 @@ describe('Fix 20: Scene Builder Automation & One-Shot Flow', () => {
 
       // Wait for generation to populate form
       await waitFor(() => {
-        expect(screen.getByDisplayValue('Edge Telemetry Gateway')).toBeDefined()
+        expect(screen.getAllByDisplayValue('Edge Telemetry Gateway')[0]).toBeDefined()
         expect(screen.getByDisplayValue('Kafka Message Broker')).toBeDefined()
         expect(screen.getByDisplayValue('Analytics Worker Swarm')).toBeDefined()
       })
