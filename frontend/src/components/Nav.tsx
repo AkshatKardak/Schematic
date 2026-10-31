@@ -1,3 +1,4 @@
+import { SignedIn, SignedOut, UserButton } from '@clerk/clerk-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import SoundToggle from './SoundToggle'
@@ -10,7 +11,6 @@ const NAV_LINKS = [
   { label: 'Platform', href: '#product' },
   { label: 'Topologies', href: '#templates' },
   { label: 'Showcase', href: '#examples' },
-  { label: 'Pricing', href: '#pricing' },
 ]
 
 interface NavProps {
@@ -68,25 +68,34 @@ export default function Nav({ hideSoundToggle = false }: NavProps) {
             </li>
           ))}
         </ul>
-
         {/* Right Desktop CTAs */}
         <div className="hidden lg:flex items-center gap-3">
-          <Link
-            to="/login"
-            className="font-mono text-xs uppercase tracking-widest text-chalk-line/80 hover:text-chalk-line transition-colors px-3 py-1.5"
-          >
-            Sign In
-          </Link>
-
-          <Link
-            to="/register"
-            className="btn-brass text-xs py-2 px-4"
-          >
-            Start Building Free →
-          </Link>
+          <SignedIn>
+            <Link
+              to="/dashboard"
+              className="btn-brass text-xs py-2 px-4"
+            >
+              Dashboard →
+            </Link>
+            <UserButton afterSignOutUrl="/" appearance={{ elements: { avatarBox: 'w-8 h-8 rounded border border-brass/50' } }} />
+          </SignedIn>
+          <SignedOut>
+            <Link
+              to="/login"
+              className="font-mono text-xs uppercase tracking-widest text-chalk-line/80 hover:text-chalk-line transition-colors px-3 py-1.5"
+            >
+              Sign In
+            </Link>
+            <Link
+              to="/register"
+              className="btn-brass text-xs py-2 px-4"
+            >
+              Start Building Free →
+            </Link>
+          </SignedOut>
         </div>
 
-        {/* Hamburger for Mobile */}
+{/* Hamburger for Mobile */}
         <button
           className="lg:hidden flex flex-col gap-1.5 p-2 text-chalk-line"
           onClick={() => setMenuOpen((o) => !o)}
@@ -129,22 +138,36 @@ export default function Nav({ hideSoundToggle = false }: NavProps) {
             </a>
           ))}
           <div className="pt-4 flex flex-col gap-3">
-            <Link
-              to="/login"
-              className="rounded border border-chalk-line/20 py-2.5 text-center font-mono text-xs uppercase tracking-widest text-chalk-line"
-              onClick={() => setMenuOpen(false)}
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/register"
-              className="btn-brass justify-center text-xs py-2.5"
-              onClick={() => setMenuOpen(false)}
-            >
-              Start Building Free →
-            </Link>
+            <SignedIn>
+              <Link
+                to="/dashboard"
+                className="btn-brass justify-center text-xs py-2.5"
+                onClick={() => setMenuOpen(false)}
+              >
+                Dashboard →
+              </Link>
+              <div className="flex justify-center pt-2">
+                <UserButton afterSignOutUrl="/" appearance={{ elements: { avatarBox: 'w-8 h-8 rounded border border-brass/50' } }} />
+              </div>
+            </SignedIn>
+            <SignedOut>
+              <Link
+                to="/login"
+                className="rounded border border-chalk-line/20 py-2.5 text-center font-mono text-xs uppercase tracking-widest text-chalk-line"
+                onClick={() => setMenuOpen(false)}
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/register"
+                className="btn-brass justify-center text-xs py-2.5"
+                onClick={() => setMenuOpen(false)}
+              >
+                Start Building Free →
+              </Link>
+            </SignedOut>
           </div>
-        </div>
+</div>
       </div>
     </>
   )

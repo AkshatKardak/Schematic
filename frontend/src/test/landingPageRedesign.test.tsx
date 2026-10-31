@@ -91,12 +91,6 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     const examples = container.querySelector('#examples')
     expect(examples).toBeDefined()
     expect(examples).not.toBeNull()
-
-    // 11. Pricing (#pricing)
-    const pricing = container.querySelector('#pricing')
-    expect(pricing).toBeDefined()
-    expect(pricing).not.toBeNull()
-
     // 12. Auth CTA (#auth-cta)
     const authCta = container.querySelector('#auth-cta')
     expect(authCta).toBeDefined()
@@ -119,8 +113,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
       presenterPreview!,
       analyticsPreview!,
       examples!,
-      pricing!,
-      authCta!,
+            authCta!,
       footer!,
     ]
 
@@ -146,7 +139,6 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
       '#product',
       '#templates',
       '#examples',
-      '#pricing',
     ]
 
     const nav = container.querySelector('nav')

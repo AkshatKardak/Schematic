@@ -167,7 +167,8 @@ from app.api.collaboration import websocket_scene_collaboration
 
 app.include_router(api_router, prefix="/api")
 
-# Backward compatibility alias for WebSocket connections (WebSockets bypass HTTP redirect middleware)
+# WebSocket routes
+app.add_api_websocket_route("/api/ws/scenes/{scene_id}", websocket_scene_collaboration)
 app.add_api_websocket_route("/api/v1/ws/scenes/{scene_id}", websocket_scene_collaboration)
 
 logger.info("Schematic API started")

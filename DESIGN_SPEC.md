@@ -86,7 +86,6 @@ frontend/src/
 │   ├── SceneBuilderPreview.tsx    (Section 6)
 │   ├── PresentationModePreview.tsx (Section 7)
 │   ├── AnalyticsPreview.tsx       (Section 8)
-│   ├── PricingSection.tsx         (Section 9)
 │   ├── Footer.tsx                 (Section 10)
 │   ├── AICopilotDrawer.tsx        (3D copilot & ML radar)
 │   ├── ChaosControlDeck.tsx       (Simulation lab controls)
@@ -108,7 +107,6 @@ frontend/src/
 │   ├── Viewer.tsx                 (Public interactive 3D viewer)
 │   ├── AIGenerateWorkspace.tsx    (AI pipeline generation)
 │   ├── Examples.tsx
-│   └── Pricing.tsx
 ├── stores/                        (Zustand stores: authStore, sceneStore)
 ├── lib/                           (API client, sound engine, types)
 └── styles/                        (Blueprint design tokens & animations)
@@ -127,7 +125,7 @@ Silent wayfinding. Never compete with the canvas.
 
 ### Layout
 ```
-[SCHEMATIC logo]  .........  [Product] [Templates] [Examples] [Pricing] [Docs]  [Get Started →]
+[SCHEMATIC logo]  .........  [Product] [Templates] [Examples] [Docs]  [Get Started →]
 ```
 - Fixed top, full width
 - `bg-blueprint-ink/80 backdrop-blur-sm` on scroll; fully transparent at top of page
@@ -138,7 +136,7 @@ Silent wayfinding. Never compete with the canvas.
 ```
 <Nav>
   <Logo />              // "SCH" in brass + "EMATIC" in chalk
-  <NavLinks>            // Product, Templates, Examples, Pricing, Docs
+  <NavLinks>            // Product, Templates, Examples, Docs
   <CTAButton />         // "Get Started" — brass bg, ink text, rounded-sm
 ```
 
@@ -495,49 +493,7 @@ Show engagement intelligence. Where viewers stopped. What they revisited.
 
 ---
 
-## Section 9 — Pricing
-
-### Purpose
-Minimal. Engineering blueprint style. Three tiers. No colorful cards.
-
-### Layout
-```
-┌──────────────────────────────────────────────────────────────┐
-│  PRICING                                                      │
-│                                                                │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐       │
-│  │ FREE         │  │ PRO          │  │ ENTERPRISE   │       │
-│  │ ──────────── │  │ ──────────── │  │ ──────────── │       │
-│  │ $0           │  │ $29/mo       │  │ Custom       │       │
-│  │              │  │              │  │              │       │
-│  │ 3 scenes     │  │ Unlimited    │  │ SSO          │       │
-│  │ 1 user       │  │ 5 members    │  │ SLA          │       │
-│  │ Public share │  │ Private share│  │ On-prem      │       │
-│  │              │  │              │  │              │       │
-│  │ [Get Started]│  │ [Start Trial]│  │ [Contact Us] │       │
-│  └──────────────┘  └──────────────┘  └──────────────┘       │
-└──────────────────────────────────────────────────────────────┘
-```
-
-### Visual Treatment
-- Background: Blueprint Ink
-- Cards: `border: 1px solid chalk-line at 30% opacity`
-- Pro tier: brass border (1px), no filled background — differentiated by border weight not color fill
-- No shadows. No rounded-xl. `rounded-sm` only.
-- Prices in Space Grotesk Bold, 3xl
-- Features in JetBrains Mono, xs
-
-### Motion
-- Cards stagger-fade on scroll: left → center → right, 150ms stagger
-- Hover: card border opacity 30%→80%, transition 200ms
-
-### Accessibility
-- Each pricing card has `aria-label="Free plan"` etc.
-- CTA buttons clearly labeled
-
----
-
-## Section 10 — Footer
+## Section 9 — Footer
 
 ### Purpose
 Simple. Engineering stamp.
@@ -707,7 +663,7 @@ The mission control. Overview of all projects and recent activity.
 │         │                                           │
 │  ─────  │  ─────────────────────────────────────── │
 │  Sett.  │  QUICK STATS                             │
-│  Billing│  Scenes: 7  |  Viewers: 142  |  Avg: 78% │
+│         │  Scenes: 7  |  Viewers: 142  |  Avg: 78% │
 └─────────┴──────────────────────────────────────────┘
 ```
 
@@ -986,14 +942,6 @@ Replay viewer sessions. Understand engagement.
   - Role: dropdown (Admin, Editor, Viewer)
   - `[+ Invite Member]` button top-right → modal with email input
   - Pending invites shown in separate section
-
-## 4. Billing & Subscription Management
-- **Status:** Roadmap
-- Layout:
-  - Current plan card (blueprint ink, brass border for active tier)
-  - Payment method: masked card number, update button
-  - Invoice table: Date | Amount | Status | Download
-  - `[Upgrade Plan]` button → pricing modal
 
 ## 5. User API Keys & Developer Tokens
 - **Status:** Roadmap

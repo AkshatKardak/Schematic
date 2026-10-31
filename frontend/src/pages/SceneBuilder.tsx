@@ -19,6 +19,13 @@ import {
   applyAutoFixPatch,
   type InferredConnection,
 } from '../lib/builderAutomation'
+import {
+  computeSugiyamaLayout3D,
+  getProtocolColor,
+  getPacketSpeedFromLatency,
+  isAsyncQueueProtocol,
+} from '../lib/graphLayout3D'
+import useReducedMotion from '../hooks/useReducedMotion'
 import { compileNaturalLanguageToSystem } from '../lib/nlCompiler'
 import StatusBadge from '../components/StatusBadge'
 import InlinePulse from '../components/Spinner'
@@ -139,6 +146,38 @@ function StageNodeMesh({
   )
 }
 
+
+function ConnectionPacket({
+  p1,
+  p2,
+  color,
+  speed,
+  reducedMotion,
+}: {
+  p1: [number, number, number]
+  p2: [number, number, number]
+  color: string
+  speed: number
+  reducedMotion: boolean
+}) {
+  const meshRef = useRef<THREE.Mesh>(null)
+  const progressRef = useRef(0)
+  const curve = useMemo(() => new THREE.LineCurve3(new THREE.Vector3(...p1), new THREE.Vector3(...p2)), [p1, p2])
+
+  useFrame((_, delta) => {
+    if (!meshRef.current || reducedMotion) return
+    progressRef.current = (progressRef.current + delta * speed) % 1
+    meshRef.current.position.copy(curve.getPoint(progressRef.current))
+  })
+
+  return (
+    <mesh ref={meshRef} position={curve.getPoint(reducedMotion ? 0.5 : 0)}>
+      <sphereGeometry args={[0.12, 10, 10]} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.5} />
+    </mesh>
+  )
+}
+
 function LivePreview({
   stageCount,
   activeIdx,
@@ -158,8 +197,39 @@ function LivePreview({
   connections?: InferredConnection[]
   onSelectStage: (idx: number) => void
 }) {
+  const reducedMotion = useReducedMotion()
+
+  // Sugiyama 3D Layout calculation when template is DAG or when connections exist
+  const sugiyamaPositions = useMemo(() => {
+    if (selectedTemplate !== 'microservices_dag' && (!connections || connections.length === 0)) {
+      return null
+    }
+    const gNodes = stages.map((s, idx) => ({
+      id: s.id || `stage_${idx}`,
+      label: s.title || `Stage ${idx + 1}`,
+      type: idx === 0 ? 'client' : idx === stages.length - 1 ? 'database' : 'service',
+    }))
+    const gEdges = (connections && connections.length > 0 ? connections : []).map((c, idx) => ({
+      from: typeof c.from === 'string' ? c.from : (stages[c.from]?.id || `stage_${c.from}`),
+      to: typeof c.to === 'string' ? c.to : (stages[c.to]?.id || `stage_${c.to}`),
+      protocol: c.protocol || 'HTTPS',
+    }))
+    const res = computeSugiyamaLayout3D(gNodes, gEdges, {
+      layerSpacing: 3.4,
+      rankSpacing: 2.2,
+      depthSpan: 2.0,
+      primaryAxis: 'x',
+    })
+    return res.nodePositions
+  }, [stages, connections, selectedTemplate])
   const positions = useMemo(() => {
     const count = Math.max(stageCount, 1)
+    if (sugiyamaPositions) {
+      return Array.from({ length: count }, (_, idx): [number, number, number] => {
+        const id = stages[idx]?.id || `stage_${idx}`
+        return sugiyamaPositions.get(id) || [idx * 2.4 - ((count - 1) * 2.4) / 2, 0, 0]
+      })
+    }
     if (selectedTemplate === 'hub_spoke') {
       return Array.from({ length: count }, (_, i): [number, number, number] => {
         if (i === 0) return [0, 0, 0]
@@ -234,12 +304,14 @@ function LivePreview({
         let toIdx = typeof c.to === 'number' ? c.to : stages.findIndex((s) => s.id === c.to || s.title === c.to)
         if (fromIdx < 0) fromIdx = 0
         if (toIdx < 0) toIdx = Math.min(1, stageCount - 1)
-        return { fromIdx, toIdx }
+        return { fromIdx, toIdx, protocol: c.protocol, latencyMs: c.latencyMs }
       })
     }
     return Array.from({ length: Math.max(0, stageCount - 1) }, (_, i) => ({
       fromIdx: i,
       toIdx: i + 1,
+      protocol: undefined as string | undefined,
+      latencyMs: undefined as number | undefined,
     }))
   }, [connections, stageCount, stages])
 
@@ -285,22 +357,46 @@ function LivePreview({
         )
       })}
 
-      {/* Animated Conduit Lines */}
+      {/* Animated Conduit Lines with Protocol Colors, Packets & Async Queue Rings */}
       {effectiveConnections.map((conn, i) => {
         const p1 = positions[conn.fromIdx]
         const p2 = positions[conn.toIdx]
         if (!p1 || !p2) return null
         const isHighTraffic = chaosState.trafficRps > 5000
-        const lineColor = isHighTraffic ? '#C99A52' : '#4CB8C4'
+        const protocolColor = conn.protocol ? getProtocolColor(conn.protocol) : (isHighTraffic ? '#C99A52' : '#4CB8C4')
+        const speed = getPacketSpeedFromLatency(conn.latencyMs, conn.protocol)
+        const isAsyncQueue = isAsyncQueueProtocol(conn.protocol)
+        const mid: [number, number, number] = [
+          (p1[0] + p2[0]) / 2,
+          (p1[1] + p2[1]) / 2 + 0.1,
+          (p1[2] + p2[2]) / 2,
+        ]
+
         return (
-          <Line
-            key={`conn-${i}-${conn.fromIdx}-${conn.toIdx}`}
-            points={[p1, p2]}
-            color={lineColor}
-            lineWidth={isHighTraffic ? 2.5 : 1.5}
-            transparent
-            opacity={0.8}
-          />
+          <group key={`conn-${i}-${conn.fromIdx}-${conn.toIdx}`}>
+            <Line
+              points={[p1, p2]}
+              color={protocolColor}
+              lineWidth={isHighTraffic ? 2.5 : 1.5}
+              transparent
+              opacity={0.8}
+            />
+            {/* Packet Traveling Along Edge */}
+            <ConnectionPacket
+              p1={p1}
+              p2={p2}
+              color={protocolColor}
+              speed={speed}
+              reducedMotion={reducedMotion}
+            />
+            {/* Async Queue Indicator Ring */}
+            {isAsyncQueue && (
+              <mesh position={mid} rotation={[Math.PI / 4, 0, 0]}>
+                <torusGeometry args={[0.35, 0.04, 8, 20]} />
+                <meshStandardMaterial color="#D97706" emissive="#D97706" emissiveIntensity={2} />
+              </mesh>
+            )}
+          </group>
         )
       })}
     </Canvas>

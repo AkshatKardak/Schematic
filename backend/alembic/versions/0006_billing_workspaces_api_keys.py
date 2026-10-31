@@ -10,7 +10,13 @@ import json
 from datetime import datetime
 from alembic import op
 import sqlalchemy as sa
-from app.core.plans import PLAN_TIERS
+
+_SEEDED_PLANS = [
+    {"code": "free", "name": "Free", "price_inr": 0, "annual_price_inr": 0, "interval": "month", "limits": {}},
+    {"code": "solo", "name": "Solo", "price_inr": 299, "annual_price_inr": 2990, "interval": "month", "limits": {}},
+    {"code": "pro", "name": "Pro", "price_inr": 699, "annual_price_inr": 6990, "interval": "month", "limits": {}},
+    {"code": "team", "name": "Team", "price_inr": 1499, "annual_price_inr": 14990, "interval": "month", "limits": {}},
+]
 
 revision: str = '0006'
 down_revision: Union[str, None] = 'cc0b9c6e47ad'
@@ -113,7 +119,7 @@ def upgrade() -> None:
             "created_at": now,
             "updated_at": now,
         }
-        for tier in PLAN_TIERS.values()
+        for tier in _SEEDED_PLANS
     ]
     op.bulk_insert(plans_table, initial_plans)
 

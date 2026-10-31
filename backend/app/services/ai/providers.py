@@ -9,6 +9,7 @@ No OpenAI SDK, client libraries, or OpenAI API keys are supported or used.
 
 import logging
 import json
+import re
 import asyncio
 from typing import Protocol, Dict, Any, List, Optional
 import httpx
@@ -34,39 +35,93 @@ MAX_INPUT_CHAR_CAP = 500_000  # 500 KB hard limit
 MAX_PROMPT_CONTENT_LEN = 15_000
 
 SYSTEM_PROMPT_SCHEMA = """
-You are an expert systems architecture and 3D schematic generator.
-Analyze the user's architectural specification and produce a structured multi-stage architecture flow.
+You are an expert distributed systems software architect, principal cloud infrastructure engineer, and 3D schematic visualizer.
+Your task is to analyze the architectural specification and produce a highly concrete, production-grade 3D system architecture flow.
 
-Return ONLY a valid raw JSON object strictly conforming to this structure:
+STRICT DOMAIN & SPECIFICITY RULES:
+1. CONCRETE REAL TECHNOLOGIES ONLY:
+   - Every node label MUST name a concrete software technology, service role, or infrastructure component (e.g., "PostgreSQL Primary Store", "Apache Kafka Ingestion Topic", "Redis Cluster Cache", "Envoy Ingress Gateway", "Next.js Web Client", "Order Orchestration Service", "Stripe Payment Gateway", "Qdrant Vector DB", "ClickHouse OLAP").
+   - NEVER use placeholder, generic, or abstract names. The following are STRICTLY PROHIBITED in node labels:
+     ["Service", "Component", "Node", "Database", "Service 1", "Service 2", "Main Pipeline", "API", "Backend", "App", "Server", "Queue", "Cache"].
+2. COMPLEXITY & DENSITY REQUIREMENTS:
+   - Must contain between 5 and 12 distinct nodes across the system.
+   - Must contain between 3 and 6 logical narrative stages representing the step-by-step lifecycle or journey.
+   - Every node must have an explicit technical `description` describing its operational responsibility, concurrency, or failover strategy.
+3. PROTOCOL DERIVATION:
+   - Connections must use realistic, concrete network protocols: "HTTPS", "gRPC", "SQL", "WebSocket", "Kafka", "AMQP", "TCP".
+   - Every connection must have a clear descriptive label explaining the data or action payload (e.g., "JWT Authenticated POST", "Protobuf Stream", "CDC Replication", "ACID Commit").
+4. OPERATIONAL REALISM:
+   - Provide concrete `assumptions` (e.g., "Multi-AZ active-passive failover", "p99 latency SLA < 50ms").
+   - Provide concrete `warnings` (e.g., "Single Point of Failure at Ingress Gateway", "Potential thundering herd on cache invalidation").
+
+FEW-SHOT EXAMPLE 1: E-Commerce Transactional Checkout Flow
+Input: "Design an asynchronous checkout processing pipeline with payment processing and stock reservations."
+Output:
 {
-  "title": "Title of the Architecture",
-  "description": "Short overview description",
-  "confidence_score": 0.95,
-  "assumptions": ["Key operational assumption 1", "Key operational assumption 2"],
-  "warnings": ["Potential security or latency caveat"],
+  "title": "Asynchronous Checkout & Payment Processing Engine",
+  "description": "High-throughput e-commerce transactional pipeline handling distributed checkout, inventory reservation, third-party payment settlement, and asynchronous order fulfillment.",
+  "confidence_score": 0.98,
+  "assumptions": ["PostgreSQL runs with WAL replication to read-replica", "Kafka retains checkout events with 7-day log retention"],
+  "warnings": ["Third-party payment gateway outages will queue events in dead-letter topic"],
   "scenes": [
     {
-      "title": "Main Pipeline",
+      "title": "Transactional Checkout Flow",
       "stages": [
         {
-          "title": "Stage Title",
-          "type": "client | service | database | gateway | queue | cache | external",
-          "description": "Explanation of actions in this stage",
+          "title": "Ingress & Edge Routing",
+          "type": "client",
+          "description": "Mobile and browser clients initiate HTTPS checkout sessions through Cloudflare edge protection.",
           "nodes": [
-            {
-              "id": "node_1",
-              "label": "Node Label",
-              "type": "service | database | client | gateway | queue | cache | external",
-              "description": "Component purpose"
-            }
+            {"id": "nextjs_client", "label": "Next.js Storefront Client", "type": "client", "description": "Client SPA dispatching checkout payloads"},
+            {"id": "cloudflare_edge", "label": "Cloudflare WAF / Edge Gateway", "type": "gateway", "description": "TLS termination, DDoS mitigation, and edge rate-limiting"}
           ],
           "connections": [
-            {
-              "from_node": "node_1",
-              "to_node": "node_2",
-              "protocol": "HTTPS | gRPC | SQL | AMQP | TCP",
-              "label": "Action label"
-            }
+            {"from_node": "nextjs_client", "to_node": "cloudflare_edge", "protocol": "HTTPS", "label": "POST /api/checkout"}
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Order Orchestration & Validation",
+          "type": "service",
+          "description": "API gateway routes authenticated checkout session to Go order orchestrator.",
+          "nodes": [
+            {"id": "cloudflare_edge", "label": "Cloudflare WAF / Edge Gateway", "type": "gateway"},
+            {"id": "order_orchestrator", "label": "Order Orchestration Service", "type": "service", "description": "Stateless Go microservice coordinating checkout state"},
+            {"id": "redis_inventory_lock", "label": "Redis Distributed Inventory Lock", "type": "cache", "description": "Redlock distributed mutex ensuring atomic stock reservations"}
+          ],
+          "connections": [
+            {"from_node": "cloudflare_edge", "to_node": "order_orchestrator", "protocol": "gRPC", "label": "Validated Session Token"},
+            {"from_node": "order_orchestrator", "to_node": "redis_inventory_lock", "protocol": "TCP", "label": "Atomic Stock Hold"}
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Payment Settlement & Event Decoupling",
+          "type": "service",
+          "description": "Settles payment with third-party gateway and emits asynchronous order event.",
+          "nodes": [
+            {"id": "order_orchestrator", "label": "Order Orchestration Service", "type": "service"},
+            {"id": "stripe_gateway", "label": "Stripe Payments API Gateway", "type": "external", "description": "PCI-DSS compliant credit card authorization endpoint"},
+            {"id": "kafka_order_events", "label": "Apache Kafka Order Events Topic", "type": "queue", "description": "Partitioned persistent event stream for order lifecycle"}
+          ],
+          "connections": [
+            {"from_node": "order_orchestrator", "to_node": "stripe_gateway", "protocol": "HTTPS", "label": "Authorize & Capture Charge"},
+            {"from_node": "order_orchestrator", "to_node": "kafka_order_events", "protocol": "AMQP", "label": "Emit OrderConfirmedEvent"}
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Persistent Ledger & Warehouse Dispatch",
+          "type": "database",
+          "description": "Fulfillment consumers consume order events and commit ACID ledger record.",
+          "nodes": [
+            {"id": "kafka_order_events", "label": "Apache Kafka Order Events Topic", "type": "queue"},
+            {"id": "fulfillment_worker", "label": "Fulfillment Worker Cluster", "type": "service", "description": "Scalable background consumers dispatching warehouse tasks"},
+            {"id": "postgres_primary", "label": "PostgreSQL Primary Ledger (ACID)", "type": "database", "description": "Multi-AZ relational database storing persistent orders and financial ledger"}
+          ],
+          "connections": [
+            {"from_node": "kafka_order_events", "to_node": "fulfillment_worker", "protocol": "TCP", "label": "Consumer Group Batch Read"},
+            {"from_node": "fulfillment_worker", "to_node": "postgres_primary", "protocol": "SQL", "label": "Commit Order Ledger"}
           ],
           "source_references": []
         }
@@ -74,23 +129,226 @@ Return ONLY a valid raw JSON object strictly conforming to this structure:
     }
   ]
 }
+
+FEW-SHOT EXAMPLE 2: Real-Time Telemetry Ingestion Pipeline
+Input: "IoT device telemetry streaming into time-series storage and real-time anomaly detection."
+Output:
+{
+  "title": "High-Throughput IoT Telemetry & Anomaly Processing Mesh",
+  "description": "Massively scalable time-series ingestion pipeline ingesting 100k events/sec from field sensors through Kafka and Apache Flink down to ClickHouse analytics.",
+  "confidence_score": 0.97,
+  "assumptions": ["Network edge proxies compress telemetry payloads with zstd", "Flink checkpointing guarantees exactly-once processing"],
+  "warnings": ["Cold-storage archiving needed if data volume exceeds 5TB/month"],
+  "scenes": [
+    {
+      "title": "Telemetry Streaming Pipeline",
+      "stages": [
+        {
+          "title": "Edge Sensor Telemetry Ingress",
+          "type": "client",
+          "description": "Embedded sensor fleet transmits sensor metrics via MQTT over TLS.",
+          "nodes": [
+            {"id": "iot_sensor_fleet", "label": "Industrial IoT Sensor Fleet", "type": "client", "description": "Connected field telemetry devices emitting 100Hz sensor packets"},
+            {"id": "emqx_broker", "label": "EMQX Clustered MQTT Broker", "type": "gateway", "description": "Distributed edge MQTT broker supporting millions of concurrent client connections"}
+          ],
+          "connections": [
+            {"from_node": "iot_sensor_fleet", "to_node": "emqx_broker", "protocol": "TCP", "label": "TLS 1.3 MQTT Stream"}
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Distributed Buffering & Ingestion",
+          "type": "queue",
+          "description": "MQTT bridge replicates raw packet stream into partitioned Kafka cluster.",
+          "nodes": [
+            {"id": "emqx_broker", "label": "EMQX Clustered MQTT Broker", "type": "gateway"},
+            {"id": "kafka_telemetry_bus", "label": "Apache Kafka Telemetry Topic", "type": "queue", "description": "Partitioned persistent event log buffering bursts"}
+          ],
+          "connections": [
+            {"from_node": "emqx_broker", "to_node": "kafka_telemetry_bus", "protocol": "AMQP", "label": "Zero-Loss Replicate Stream"}
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Real-Time Anomaly Computation",
+          "type": "service",
+          "description": "Apache Flink computes tumbling window aggregates and detects thermal anomalies.",
+          "nodes": [
+            {"id": "kafka_telemetry_bus", "label": "Apache Kafka Telemetry Topic", "type": "queue"},
+            {"id": "flink_streaming_engine", "label": "Apache Flink Stream Processor", "type": "service", "description": "Stateful streaming engine evaluating sliding anomaly thresholds"},
+            {"id": "redis_hot_state", "label": "Redis In-Memory State Store", "type": "cache", "description": "Sub-millisecond sliding window anomaly cache"}
+          ],
+          "connections": [
+            {"from_node": "kafka_telemetry_bus", "to_node": "flink_streaming_engine", "protocol": "TCP", "label": "Parallel Stream Partitions"},
+            {"from_node": "flink_streaming_engine", "to_node": "redis_hot_state", "protocol": "TCP", "label": "Window State Mutation"}
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Columnar OLAP Storage & Dashboard Sync",
+          "type": "database",
+          "description": "Persists time-series records into columnar ClickHouse and streams live telemetry to Grafana.",
+          "nodes": [
+            {"id": "flink_streaming_engine", "label": "Apache Flink Stream Processor", "type": "service"},
+            {"id": "clickhouse_olap", "label": "ClickHouse Columnar Analytics DB", "type": "database", "description": "Partitioned columnar store optimized for trillion-row aggregated queries"},
+            {"id": "grafana_telemetry_ui", "label": "Grafana Real-Time Operations UI", "type": "client", "description": "Live engineering cockpit monitoring system health and alerts"}
+          ],
+          "connections": [
+            {"from_node": "flink_streaming_engine", "to_node": "clickhouse_olap", "protocol": "SQL", "label": "Micro-batch Columnar Insert"},
+            {"from_node": "clickhouse_olap", "to_node": "grafana_telemetry_ui", "protocol": "HTTPS", "label": "WebSocket Telemetry Push"}
+          ],
+          "source_references": []
+        }
+      ]
+    }
+  ]
+}
+
+Return ONLY valid JSON matching this schema and quality. No markdown wrapping outside JSON, no prose before or after.
 """
 
 
+def repair_json_string(raw: str) -> str:
+    """Robust JSON cleaner and repair pass for LLM responses."""
+    cleaned = raw.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.split("\n", 1)[1]
+        cleaned = cleaned.rsplit("```", 1)[0].strip()
+
+    first_brace = cleaned.find("{")
+    if first_brace != -1:
+        cleaned = cleaned[first_brace:]
+
+    cleaned = re.sub(r",\s*([\]}])", r"\1", cleaned)
+
+    try:
+        json.loads(cleaned)
+        return cleaned
+    except json.JSONDecodeError:
+        pass
+
+    stack = []
+    in_string = False
+    escape = False
+
+    for ch in cleaned:
+        if escape:
+            escape = False
+            continue
+        if ch == "\\":
+            escape = True
+            continue
+        if ch == '"':
+            in_string = not in_string
+            continue
+        if not in_string:
+            if ch in ("{", "["):
+                stack.append(ch)
+            elif ch == "}" and stack and stack[-1] == "{":
+                stack.pop()
+            elif ch == "]" and stack and stack[-1] == "[":
+                stack.pop()
+
+    if in_string:
+        cleaned += '"'
+
+    while stack:
+        top = stack.pop()
+        if top == "{":
+            cleaned += "}"
+        elif top == "[":
+            cleaned += "]"
+
+    cleaned = re.sub(r",\s*([\]}])", r"\1", cleaned)
+    return cleaned
+
+
+BLOCKLIST_GENERIC_LABELS = {
+    "service",
+    "component",
+    "node",
+    "database",
+    "service 1",
+    "service 2",
+    "main pipeline",
+    "api",
+    "backend",
+    "app",
+    "server",
+    "queue",
+    "cache",
+    "client",
+    "database 1",
+    "database 2",
+    "frontend",
+}
+
+
+def validate_and_repair_specificity(ir: AiIntermediateRepresentation) -> AiIntermediateRepresentation:
+    """Enforces specific real-world component names and disambiguates duplicates."""
+    seen_labels: set[str] = set()
+
+    for scene in ir.scenes:
+        for stage_idx, stage in enumerate(scene.stages):
+            for node_idx, node in enumerate(stage.nodes):
+                lbl = (node.label or "").strip()
+                lbl_lower = lbl.lower()
+
+                # If label is generic or in blocklist, replace with concrete domain name
+                if not lbl or lbl_lower in BLOCKLIST_GENERIC_LABELS:
+                    node_type = (node.type or "service").lower()
+                    if node_type == "database":
+                        node.label = f"PostgreSQL Primary Store ({stage.title})"
+                    elif node_type == "queue":
+                        node.label = f"Apache Kafka Event Bus ({stage.title})"
+                    elif node_type == "cache":
+                        node.label = f"Redis Cluster Cache ({stage.title})"
+                    elif node_type == "gateway":
+                        node.label = f"Envoy Ingress Gateway ({stage.title})"
+                    elif node_type == "client":
+                        node.label = f"Web Client Storefront ({stage.title})"
+                    elif node_type == "external":
+                        node.label = f"External Partner API ({stage.title})"
+                    else:
+                        node.label = f"{stage.title} Core Service"
+                    node.description = node.description or f"Operational component performing {stage.title} workflows."
+
+                # Disambiguate duplicate labels across different node IDs
+                if node.label in seen_labels and node.id:
+                    node.label = f"{node.label} (Replica {node_idx + 1})"
+
+                seen_labels.add(node.label)
+
+    return ir
+
+
 def sanitize_and_wrap_prompt(content: str, input_type: str, style: str, flow_type: str) -> str:
-    """Prompt-injection guard: wraps untrusted input into delimiters with strict security directives."""
+    """Prompt-injection guard with semantic section chunking."""
     if len(content) > MAX_INPUT_CHAR_CAP:
         raise ValueError(
             f"Input payload exceeds maximum allowed size cap of {MAX_INPUT_CHAR_CAP // 1000}KB. "
             "Please truncate or modularize your specification."
         )
 
-    # Chunking / truncation for LLM prompt context
+    # Chunking by sections / headings if exceeding prompt context limit
     processed_content = content
     if len(content) > MAX_PROMPT_CONTENT_LEN:
-        head = content[:MAX_PROMPT_CONTENT_LEN // 2]
-        tail = content[-MAX_PROMPT_CONTENT_LEN // 2:]
-        processed_content = f"{head}\n\n[... content truncated for LLM context ...]\n\n{tail}"
+        sections = re.split(r"(?m)^(?=#{1,4}\s)", content)
+        if len(sections) > 1:
+            head_chunks = []
+            current_len = 0
+            for sec in sections:
+                if current_len + len(sec) < MAX_PROMPT_CONTENT_LEN - 1000:
+                    head_chunks.append(sec)
+                    current_len += len(sec)
+                else:
+                    break
+            tail_chunk = sections[-1]
+            processed_content = "".join(head_chunks) + "\n\n[... structural sections preserved for context ...]\n\n" + tail_chunk
+        else:
+            head = content[: MAX_PROMPT_CONTENT_LEN // 2]
+            tail = content[-MAX_PROMPT_CONTENT_LEN // 2 :]
+            processed_content = f"{head}\n\n[... content truncated for LLM context ...]\n\n{tail}"
 
     return f"""
 Input Format: {input_type}
@@ -130,6 +388,8 @@ class GeminiProvider:
         content = input_payload.get("content") or input_payload.get("url") or input_payload.get("text") or ""
         visual_style = options.get("visual_style", "modern_dark")
         flow_type = options.get("flow_type", "architecture_overview")
+        temperature = float(options.get("temperature", 0.25))
+        seed = int(options.get("seed", 42))
 
         prompt_text = sanitize_and_wrap_prompt(content, input_type, visual_style, flow_type)
         model_name = getattr(settings, "AI_MODEL", "gemini-2.5-flash")
@@ -142,8 +402,9 @@ class GeminiProvider:
             "contents": [{"parts": [{"text": prompt_text}]}],
             "generationConfig": {
                 "response_mime_type": "application/json",
-                "temperature": 0.1,
-                "seed": 42,
+                "temperature": temperature,
+                "seed": seed,
+                "maxOutputTokens": 8192,
             },
         }
 
@@ -156,12 +417,10 @@ class GeminiProvider:
                     data = resp.json()
                     raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
 
-                    if raw_text.startswith("```"):
-                        raw_text = raw_text.split("\n", 1)[1]
-                        raw_text = raw_text.rsplit("```", 1)[0].strip()
-
-                    parsed = json.loads(raw_text)
+                    cleaned_text = repair_json_string(raw_text)
+                    parsed = json.loads(cleaned_text)
                     ir = AiIntermediateRepresentation.model_validate(parsed)
+                    ir = validate_and_repair_specificity(ir)
                     ir.used_fallback = was_fallback
                     ir.fallback_reason = None
                     ir.provider_used = "gemini"
@@ -170,7 +429,7 @@ class GeminiProvider:
             except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
-                    backoff = 0.5 * (2 ** attempt)
+                    backoff = 0.5 * (2**attempt)
                     logger.warning("Gemini API call failed (attempt %d/%d): %s. Backing off %.1fs.", attempt + 1, max_retries + 1, exc, backoff)
                     await asyncio.sleep(backoff)
                 else:
@@ -192,7 +451,7 @@ class GeminiProvider:
             "system_instruction": {"parts": [{"text": system_instruction}]},
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
-                "temperature": 0.2,
+                "temperature": 0.25,
             },
         }
 
@@ -207,7 +466,7 @@ class GeminiProvider:
             except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
-                    backoff = 0.5 * (2 ** attempt)
+                    backoff = 0.5 * (2**attempt)
                     await asyncio.sleep(backoff)
                 else:
                     logger.error("Gemini text generation exhausted retries: %s", exc)
@@ -230,6 +489,8 @@ class GroqProvider:
         content = input_payload.get("content") or input_payload.get("url") or input_payload.get("text") or ""
         visual_style = options.get("visual_style", "modern_dark")
         flow_type = options.get("flow_type", "architecture_overview")
+        temperature = float(options.get("temperature", 0.25))
+        seed = int(options.get("seed", 42))
 
         prompt_text = sanitize_and_wrap_prompt(content, input_type, visual_style, flow_type)
         timeout_sec = float(getattr(settings, "AI_TIMEOUT_SECONDS", 30))
@@ -247,8 +508,8 @@ class GroqProvider:
                 {"role": "user", "content": prompt_text},
             ],
             "response_format": {"type": "json_object"},
-            "temperature": 0.1,
-            "seed": 42,
+            "temperature": temperature,
+            "seed": seed,
         }
 
         last_error = None
@@ -259,8 +520,10 @@ class GroqProvider:
                     resp.raise_for_status()
                     data = resp.json()
                     raw_text = data["choices"][0]["message"]["content"].strip()
-                    parsed = json.loads(raw_text)
+                    cleaned_text = repair_json_string(raw_text)
+                    parsed = json.loads(cleaned_text)
                     ir = AiIntermediateRepresentation.model_validate(parsed)
+                    ir = validate_and_repair_specificity(ir)
                     ir.used_fallback = was_fallback
                     ir.fallback_reason = "gemini_unavailable_or_rate_limited" if was_fallback else None
                     ir.provider_used = "groq"
@@ -269,7 +532,7 @@ class GroqProvider:
             except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
-                    backoff = 0.5 * (2 ** attempt)
+                    backoff = 0.5 * (2**attempt)
                     await asyncio.sleep(backoff)
 
         raise RuntimeError(f"Groq fallback generation failed: {last_error}")
@@ -293,7 +556,7 @@ class GroqProvider:
                 {"role": "system", "content": system_instruction},
                 {"role": "user", "content": prompt},
             ],
-            "temperature": 0.2,
+            "temperature": 0.25,
         }
 
         last_error = None
@@ -307,7 +570,7 @@ class GroqProvider:
             except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
-                    backoff = 0.5 * (2 ** attempt)
+                    backoff = 0.5 * (2**attempt)
                     await asyncio.sleep(backoff)
                 else:
                     logger.error("Groq text generation exhausted retries: %s", exc)
@@ -318,8 +581,8 @@ class GroqProvider:
 class TemplateProvider:
     """
     High-quality deterministic template provider.
-    Used when external LLMs are unavailable or offline.
-    Directly routes structured inputs (OpenAPI, Compose, DDL, Mermaid) to deterministic parsers.
+    Synthesizes domain-specific, high-specificity multi-stage architectures based on prompt keywords.
+    Guarantees no generic blocklist names and strict structural integrity.
     """
 
     async def generate_schematic(
@@ -354,7 +617,7 @@ class TemplateProvider:
             res.provider_used = "deterministic_parser"
             return res
 
-        # 2. Template synthesis for natural language / general prompts
+        # 2. Domain-synthesizer for natural language / general prompts
         ir = self._generate_template_schematic(content, flow_type, visual_style)
         ir.used_fallback = was_fallback
         return ir
@@ -362,109 +625,392 @@ class TemplateProvider:
     def _generate_template_schematic(self, content: str, flow_type: str, style: str) -> AiIntermediateRepresentation:
         content_lower = content.lower()
 
-        if "iot" in content_lower or "sensor" in content_lower:
+        # Domain 1: Payments & E-commerce
+        if any(k in content_lower for k in ("pay", "checkout", "order", "stripe", "billing", "cart", "commerce", "store")):
+            stages = [
+                AiStageIntermediate(
+                    title="Client Ingress & WAF Challenge",
+                    type="client",
+                    description="Client applications submit payment transactions through Cloudflare edge protection.",
+                    nodes=[
+                        StageNodeSchema(id="client_spa", label="Next.js Storefront Client", type="client", description="Browser client dispatching checkout request"),
+                        StageNodeSchema(id="edge_gw", label="Cloudflare WAF / API Gateway", type="gateway", description="TLS termination and rate limiting"),
+                    ],
+                    connections=[StageConnectionSchema(from_node="client_spa", to_node="edge_gw", protocol="HTTPS", label="POST /api/v1/checkout")],
+                ),
+                AiStageIntermediate(
+                    title="Order Validation & Distributed Locking",
+                    type="service",
+                    description="Orchestrator reserves inventory stock atomically via in-memory Redis distributed lock.",
+                    nodes=[
+                        StageNodeSchema(id="edge_gw", label="Cloudflare WAF / API Gateway", type="gateway"),
+                        StageNodeSchema(id="order_orch", label="Go Order Orchestrator", type="service", description="Stateless order orchestration microservice"),
+                        StageNodeSchema(id="redis_lock", label="Redis Inventory Mutex", type="cache", description="Redlock distributed mutex for atomic reservations"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="edge_gw", to_node="order_orch", protocol="gRPC", label="Signed Session Token"),
+                        StageConnectionSchema(from_node="order_orch", to_node="redis_lock", protocol="TCP", label="Acquire Stock Hold"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="Payment Gateway Capture & Event Emission",
+                    type="service",
+                    description="Dispatches charge authorization to Stripe and publishes confirmation event to Kafka.",
+                    nodes=[
+                        StageNodeSchema(id="order_orch", label="Go Order Orchestrator", type="service"),
+                        StageNodeSchema(id="stripe_api", label="Stripe Payments Gateway", type="external", description="PCI-DSS compliant payment authorization"),
+                        StageNodeSchema(id="kafka_bus", label="Apache Kafka Order Stream", type="queue", description="Partitioned persistent event bus"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="order_orch", to_node="stripe_api", protocol="HTTPS", label="Charge Authorization"),
+                        StageConnectionSchema(from_node="order_orch", to_node="kafka_bus", protocol="AMQP", label="OrderCreated Event"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="ACID Ledger Commit & Warehouse Notification",
+                    type="database",
+                    description="Fulfillment workers consume order stream and commit ACID transaction to PostgreSQL Primary.",
+                    nodes=[
+                        StageNodeSchema(id="kafka_bus", label="Apache Kafka Order Stream", type="queue"),
+                        StageNodeSchema(id="fulfillment_svc", label="Fulfillment Worker Cluster", type="service", description="Background consumer group for warehouse processing"),
+                        StageNodeSchema(id="postgres_db", label="PostgreSQL Primary Ledger (ACID)", type="database", description="Multi-AZ replicated relational database"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="kafka_bus", to_node="fulfillment_svc", protocol="TCP", label="Stream Consume"),
+                        StageConnectionSchema(from_node="fulfillment_svc", to_node="postgres_db", protocol="SQL", label="ACID Order Commit"),
+                    ],
+                ),
+            ]
+            title = "High-Throughput E-Commerce & Payment Settlement Mesh"
+
+        # Domain 2: AI, LLM, RAG & Vector Search
+        elif any(k in content_lower for k in ("ai", "llm", "rag", "vector", "embedding", "gemini", "langchain", "prompt", "inference")):
+            stages = [
+                AiStageIntermediate(
+                    title="Query Ingress & Semantic Embedding",
+                    type="client",
+                    description="User query is received and converted into dense vector embeddings.",
+                    nodes=[
+                        StageNodeSchema(id="user_chat_ui", label="Chat Interface Client", type="client", description="Interactive conversational interface"),
+                        StageNodeSchema(id="api_gateway_ai", label="Envoy Ingress Gateway", type="gateway", description="Routes requests with semantic caching"),
+                        StageNodeSchema(id="embed_service", label="Embedding Microservice (bge-large)", type="service", description="Converts user text into 1536-dim vector embeddings"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="user_chat_ui", to_node="api_gateway_ai", protocol="HTTPS", label="POST /v1/chat"),
+                        StageConnectionSchema(from_node="api_gateway_ai", to_node="embed_service", protocol="gRPC", label="Generate Vector"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="Vector Similarity Search & Retrieval",
+                    type="database",
+                    description="Queries Qdrant vector database for approximate nearest neighbor context documents.",
+                    nodes=[
+                        StageNodeSchema(id="embed_service", label="Embedding Microservice (bge-large)", type="service"),
+                        StageNodeSchema(id="qdrant_db", label="Qdrant Clustered Vector Store", type="database", description="HNSW index vector store with payload filtering"),
+                        StageNodeSchema(id="redis_semantic_cache", label="Redis Semantic Response Cache", type="cache", description="Cosine similarity lookup for cached responses"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="embed_service", to_node="qdrant_db", protocol="gRPC", label="ANN Cosine Query"),
+                        StageConnectionSchema(from_node="embed_service", to_node="redis_semantic_cache", protocol="TCP", label="Cache Check"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="Context Synthesis & LLM Inference",
+                    type="service",
+                    description="Assembles prompt context and streams generated token response via Server-Sent Events.",
+                    nodes=[
+                        StageNodeSchema(id="rag_orchestrator", label="LangGraph RAG Orchestration Engine", type="service", description="Re-ranks context documents and synthesizes prompt"),
+                        StageNodeSchema(id="foundation_llm", label="Gemini 2.5 Flash Inference API", type="external", description="Foundation LLM generating response tokens"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="rag_orchestrator", to_node="foundation_llm", protocol="HTTPS", label="Stream Tokens"),
+                        StageConnectionSchema(from_node="rag_orchestrator", to_node="user_chat_ui", protocol="WebSocket", label="SSE Stream"),
+                    ],
+                ),
+            ]
+            title = "Real-Time RAG & Vector Knowledge Retrieval Architecture"
+
+        # Domain 3: IoT & Real-Time Telemetry
+        elif any(k in content_lower for k in ("iot", "telemetry", "sensor", "time-series", "mqtt", "devices")):
             stages = [
                 AiStageIntermediate(
                     title="IoT Edge Telemetry Ingress",
                     type="client",
                     description="Field sensors emit MQTT UDP packets at 100ms intervals.",
                     nodes=[
-                        StageNodeSchema(id="sensor_fleet", label="Edge Sensor Fleet", type="client", description="Hardware telemetry nodes"),
-                        StageNodeSchema(id="mqtt_broker", label="MQTT Mesh Broker", type="queue", description="High-throughput ingress broker"),
+                        StageNodeSchema(id="sensor_fleet", label="Edge Telemetry Sensor Fleet", type="client", description="Hardware telemetry nodes emitting sensor data"),
+                        StageNodeSchema(id="mqtt_broker", label="EMQX Clustered MQTT Broker", type="gateway", description="High-throughput ingress broker"),
                     ],
-                    connections=[StageConnectionSchema(from_node="sensor_fleet", to_node="mqtt_broker", protocol="MQTT", label="Telemetry Packets")],
+                    connections=[StageConnectionSchema(from_node="sensor_fleet", to_node="mqtt_broker", protocol="TCP", label="TLS 1.3 MQTT Stream")],
                 ),
                 AiStageIntermediate(
-                    title="Real-Time Stream Processing",
+                    title="Real-Time Stream Processing & Windowing",
                     type="service",
-                    description="Processes time-series stream and filters anomalies.",
+                    description="Processes time-series stream with Apache Flink and filters anomalies.",
                     nodes=[
-                        StageNodeSchema(id="mqtt_broker", label="MQTT Mesh Broker", type="queue"),
-                        StageNodeSchema(id="stream_proc", label="Stream Processor", type="service", description="Apache Flink / Worker cluster"),
+                        StageNodeSchema(id="mqtt_broker", label="EMQX Clustered MQTT Broker", type="gateway"),
+                        StageNodeSchema(id="kafka_telemetry", label="Apache Kafka Telemetry Topic", type="queue", description="Partitioned persistent event buffer"),
+                        StageNodeSchema(id="stream_proc", label="Apache Flink Stream Processor", type="service", description="Sliding window anomaly detector"),
                     ],
-                    connections=[StageConnectionSchema(from_node="mqtt_broker", to_node="stream_proc", protocol="TCP", label="Batched Stream")],
+                    connections=[
+                        StageConnectionSchema(from_node="mqtt_broker", to_node="kafka_telemetry", protocol="AMQP", label="Raw Event Batch"),
+                        StageConnectionSchema(from_node="kafka_telemetry", to_node="stream_proc", protocol="TCP", label="Partition Stream"),
+                    ],
                 ),
                 AiStageIntermediate(
-                    title="Time-Series Persistence",
+                    title="Time-Series Columnar Persistence",
                     type="database",
-                    description="Persists aggregated metrics into partitioned database.",
+                    description="Persists aggregated metrics into partitioned ClickHouse database.",
                     nodes=[
-                        StageNodeSchema(id="stream_proc", label="Stream Processor", type="service"),
-                        StageNodeSchema(id="ts_db", label="InfluxDB Telemetry Store", type="database", description="Clustered time-series store"),
-                    ],
-                    connections=[StageConnectionSchema(from_node="stream_proc", to_node="ts_db", protocol="SQL", label="Batch Write")],
-                ),
-            ]
-            title = "IoT Sensor Mesh Architecture"
-        elif "auth" in content_lower or "login" in content_lower or "security" in content_lower:
-            stages = [
-                AiStageIntermediate(
-                    title="Client TLS Challenge",
-                    type="client",
-                    description="User submits credentials over encrypted transport.",
-                    nodes=[
-                        StageNodeSchema(id="client_app", label="Client Browser", type="client"),
-                        StageNodeSchema(id="edge_waf", label="Edge Security WAF", type="gateway", description="TLS & Rate limiting"),
-                    ],
-                    connections=[StageConnectionSchema(from_node="client_app", to_node="edge_waf", protocol="HTTPS", label="POST /auth/login")],
-                ),
-                AiStageIntermediate(
-                    title="Token Verification & Minting",
-                    type="service",
-                    description="Validates credentials against hash store and signs asymmetric JWT.",
-                    nodes=[
-                        StageNodeSchema(id="edge_waf", label="Edge Security WAF", type="gateway"),
-                        StageNodeSchema(id="auth_svc", label="Identity Provider Service", type="service"),
-                        StageNodeSchema(id="key_vault", label="Key Vault & Redis", type="database"),
+                        StageNodeSchema(id="stream_proc", label="Apache Flink Stream Processor", type="service"),
+                        StageNodeSchema(id="clickhouse_db", label="ClickHouse Time-Series Columnar Store", type="database", description="Partitioned OLAP store"),
+                        StageNodeSchema(id="grafana_dashboard", label="Grafana Telemetry Cockpit", type="client", description="Real-time operational dashboard"),
                     ],
                     connections=[
-                        StageConnectionSchema(from_node="edge_waf", to_node="auth_svc", protocol="gRPC", label="Sanitized Challenge"),
-                        StageConnectionSchema(from_node="auth_svc", to_node="key_vault", protocol="TCP", label="Key Rotation & Session"),
+                        StageConnectionSchema(from_node="stream_proc", to_node="clickhouse_db", protocol="SQL", label="Batch Columnar Write"),
+                        StageConnectionSchema(from_node="clickhouse_db", to_node="grafana_dashboard", protocol="HTTPS", label="Live Push"),
                     ],
                 ),
             ]
-            title = "Zero-Trust Identity & Auth Gateway"
+            title = "Massive IoT Telemetry & Anomaly Processing Mesh"
+
+        # Domain 4: Authentication, Identity & Security
+        elif any(k in content_lower for k in ("auth", "login", "security", "identity", "oauth", "jwt", "sso", "keycloak")):
+            stages = [
+                AiStageIntermediate(
+                    title="Client TLS Challenge & Web Application Firewall",
+                    type="client",
+                    description="User submits credentials over encrypted transport with bot mitigation.",
+                    nodes=[
+                        StageNodeSchema(id="client_browser", label="Next.js Client Browser", type="client", description="Front-end authentication surface"),
+                        StageNodeSchema(id="edge_waf", label="Cloudflare Edge WAF & DDoS Shield", type="gateway", description="TLS termination and rate limiting"),
+                    ],
+                    connections=[StageConnectionSchema(from_node="client_browser", to_node="edge_waf", protocol="HTTPS", label="POST /auth/v1/login")],
+                ),
+                AiStageIntermediate(
+                    title="Token Verification & Cryptographic Minting",
+                    type="service",
+                    description="Validates Argon2id password hash and signs RS256 asymmetric JWT.",
+                    nodes=[
+                        StageNodeSchema(id="edge_waf", label="Cloudflare Edge WAF & DDoS Shield", type="gateway"),
+                        StageNodeSchema(id="auth_service", label="Keycloak Identity Provider Service", type="service", description="OIDC-compliant authentication engine"),
+                        StageNodeSchema(id="session_redis", label="Redis Cluster Session Cache", type="cache", description="Revocation blacklist and active sessions"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="edge_waf", to_node="auth_service", protocol="gRPC", label="Sanitized Challenge"),
+                        StageConnectionSchema(from_node="auth_service", to_node="session_redis", protocol="TCP", label="Session Lease & JTI Store"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="Audit Log Immutability & User Store",
+                    type="database",
+                    description="Commits security audit logs to partitioned immutable datastore.",
+                    nodes=[
+                        StageNodeSchema(id="auth_service", label="Keycloak Identity Provider Service", type="service"),
+                        StageNodeSchema(id="user_vault", label="HashiCorp Vault Secrets Engine", type="database", description="Master signing key storage"),
+                        StageNodeSchema(id="audit_postgres", label="PostgreSQL Audit & Credentials DB", type="database", description="Encrypted credentials repository"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="auth_service", to_node="user_vault", protocol="HTTPS", label="Retrieve Signing Key"),
+                        StageConnectionSchema(from_node="auth_service", to_node="audit_postgres", protocol="SQL", label="Log Security Audit Trail"),
+                    ],
+                ),
+            ]
+            title = "Zero-Trust Identity Provider & OAuth2 Security Architecture"
+
+        # Domain 5: Streaming, Media & Real-Time WebRTC
+        elif any(k in content_lower for k in ("stream", "video", "media", "audio", "webrtc", "hls", "live")):
+            stages = [
+                AiStageIntermediate(
+                    title="Media Ingest & WebRTC Signaling",
+                    type="client",
+                    description="Broadcasters initiate low-latency WebRTC streams via signaling server.",
+                    nodes=[
+                        StageNodeSchema(id="broadcaster_client", label="Broadcaster WebRTC Studio", type="client", description="Live audio/video streaming client"),
+                        StageNodeSchema(id="sfu_server", label="LiveKit WebRTC SFU Server", type="gateway", description="Selective Forwarding Unit managing media routing"),
+                    ],
+                    connections=[StageConnectionSchema(from_node="broadcaster_client", to_node="sfu_server", protocol="WebSocket", label="SDP Offer/Answer Exchange")],
+                ),
+                AiStageIntermediate(
+                    title="Real-Time Transcoding & Chunking",
+                    type="service",
+                    description="Transcodes video into multi-bitrate HLS and DASH variants.",
+                    nodes=[
+                        StageNodeSchema(id="sfu_server", label="LiveKit WebRTC SFU Server", type="gateway"),
+                        StageNodeSchema(id="transcode_worker", label="FFmpeg Hardware Transcoder Cluster", type="service", description="GPU-accelerated video transcode workers"),
+                        StageNodeSchema(id="redis_pubsub", label="Redis Media Pub/Sub Hub", type="cache", description="Real-time chat and viewer signaling"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="sfu_server", to_node="transcode_worker", protocol="TCP", label="Raw RTP Packet Feed"),
+                        StageConnectionSchema(from_node="transcode_worker", to_node="redis_pubsub", protocol="TCP", label="Playback State Sync"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="CDN Edge Distribution & Chunk Storage",
+                    type="database",
+                    description="Stores video chunks on MinIO/S3 and distributes globally via Fastly CDN.",
+                    nodes=[
+                        StageNodeSchema(id="transcode_worker", label="FFmpeg Hardware Transcoder Cluster", type="service"),
+                        StageNodeSchema(id="s3_media_store", label="Amazon S3 / MinIO Object Storage", type="database", description="Durable storage for HLS segment chunks"),
+                        StageNodeSchema(id="edge_cdn", label="Fastly Global CDN Cache", type="gateway", description="Edge POP distribution for viewer playback"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="transcode_worker", to_node="s3_media_store", protocol="HTTPS", label="PUT /chunks/*.ts"),
+                        StageConnectionSchema(from_node="s3_media_store", to_node="edge_cdn", protocol="HTTPS", label="Edge Origin Pull"),
+                    ],
+                ),
+            ]
+            title = "Ultra-Low Latency Live Media Streaming Infrastructure"
+
+        # Domain 6: Microservices, Kubernetes & Service Mesh
+        elif any(k in content_lower for k in ("microservice", "kubernetes", "k8s", "service mesh", "istio", "grpc")):
+            stages = [
+                AiStageIntermediate(
+                    title="Ingress Traffic Routing & Envoy Proxy",
+                    type="client",
+                    description="Client traffic enters Kubernetes cluster through Istio ingress gateway.",
+                    nodes=[
+                        StageNodeSchema(id="client_mobile", label="Mobile App Client", type="client", description="Native iOS/Android application"),
+                        StageNodeSchema(id="istio_ingress", label="Istio Ingress Gateway (Envoy)", type="gateway", description="mTLS ingress proxy and canary traffic splitter"),
+                    ],
+                    connections=[StageConnectionSchema(from_node="client_mobile", to_node="istio_ingress", protocol="HTTPS", label="TLS External Request")],
+                ),
+                AiStageIntermediate(
+                    title="Mesh Inter-Service Communication",
+                    type="service",
+                    description="Microservices communicate via high-performance mTLS gRPC calls.",
+                    nodes=[
+                        StageNodeSchema(id="istio_ingress", label="Istio Ingress Gateway (Envoy)", type="gateway"),
+                        StageNodeSchema(id="user_microservice", label="User Profile Microservice", type="service", description="Containerized Go profile service"),
+                        StageNodeSchema(id="billing_microservice", label="Billing Microservice (Rust)", type="service", description="High-performance billing service"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="istio_ingress", to_node="user_microservice", protocol="gRPC", label="mTLS Routed Call"),
+                        StageConnectionSchema(from_node="istio_ingress", to_node="billing_microservice", protocol="gRPC", label="mTLS Routed Call"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="Polyglot Persistence & Distributed Observability",
+                    type="database",
+                    description="Each microservice owns isolated database, reporting telemetry to OpenTelemetry.",
+                    nodes=[
+                        StageNodeSchema(id="user_microservice", label="User Profile Microservice", type="service"),
+                        StageNodeSchema(id="postgres_user_db", label="PostgreSQL User Database", type="database", description="Dedicated tenant database"),
+                        StageNodeSchema(id="otel_collector", label="OpenTelemetry Collector Cluster", type="service", description="Distributed tracing and Prometheus metrics"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="user_microservice", to_node="postgres_user_db", protocol="SQL", label="Read/Write Transactions"),
+                        StageConnectionSchema(from_node="user_microservice", to_node="otel_collector", protocol="gRPC", label="Trace Spans (OTLP)"),
+                    ],
+                ),
+            ]
+            title = "Resilient Cloud-Native Kubernetes Microservices Mesh"
+
+        # Domain 7: Data Lakehouse, Analytics & ETL
+        elif any(k in content_lower for k in ("data", "analytics", "etl", "warehouse", "lakehouse", "snowflake", "spark")):
+            stages = [
+                AiStageIntermediate(
+                    title="Event Ingestion & Change Data Capture (CDC)",
+                    type="client",
+                    description="Debezium captures database change logs into Apache Kafka.",
+                    nodes=[
+                        StageNodeSchema(id="oltp_primary", label="Transactional PostgreSQL DB", type="database", description="Operational production database"),
+                        StageNodeSchema(id="debezium_cdc", label="Debezium CDC Connector", type="gateway", description="Streaming database change capture"),
+                        StageNodeSchema(id="kafka_ingest", label="Apache Kafka Ingestion Topic", type="queue", description="Raw immutable event log"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="oltp_primary", to_node="debezium_cdc", protocol="SQL", label="Postgres WAL Stream"),
+                        StageConnectionSchema(from_node="debezium_cdc", to_node="kafka_ingest", protocol="AMQP", label="JSON Change Events"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="Distributed ETL & Transformation",
+                    type="service",
+                    description="Apache Spark transforms raw JSON into optimized Parquet on Delta Lake.",
+                    nodes=[
+                        StageNodeSchema(id="kafka_ingest", label="Apache Kafka Ingestion Topic", type="queue"),
+                        StageNodeSchema(id="spark_cluster", label="Apache Spark Compute Cluster", type="service", description="Distributed parallel batch & micro-batch ETL"),
+                        StageNodeSchema(id="delta_lake", label="Delta Lake Storage (MinIO/S3)", type="database", description="ACID lakehouse storage with schema enforcement"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="kafka_ingest", to_node="spark_cluster", protocol="TCP", label="Micro-batch Pull"),
+                        StageConnectionSchema(from_node="spark_cluster", to_node="delta_lake", protocol="HTTPS", label="Parquet Append"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="OLAP Modeling & Business Intelligence",
+                    type="database",
+                    description="dbt models dimensional data and feeds executive BI dashboards.",
+                    nodes=[
+                        StageNodeSchema(id="delta_lake", label="Delta Lake Storage (MinIO/S3)", type="database"),
+                        StageNodeSchema(id="snowflake_wh", label="Snowflake Cloud Data Warehouse", type="database", description="Elastic SQL analytics compute engine"),
+                        StageNodeSchema(id="bi_dashboard", label="Apache Superset BI Dashboard", type="client", description="Interactive business intelligence dashboard"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="delta_lake", to_node="snowflake_wh", protocol="SQL", label="External Table Sync"),
+                        StageConnectionSchema(from_node="snowflake_wh", to_node="bi_dashboard", protocol="HTTPS", label="Direct SQL Query"),
+                    ],
+                ),
+            ]
+            title = "Enterprise Scalable Data Lakehouse & Analytics Architecture"
+
+        # Domain 8: High-Availability Resilient Web Application (Default)
         else:
-            clean_title = content[:40].strip() if content else "System Overview"
+            clean_title = content[:40].strip() if content else "Web Architecture"
             stages = [
                 AiStageIntermediate(
-                    title="Client Ingress Stage",
+                    title="Edge Ingress & CDN Shield",
                     type="client",
-                    description="Client applications dispatching requests to API gateway.",
+                    description="Client traffic passes through Cloudflare edge proxy with SSL termination and caching.",
                     nodes=[
-                        StageNodeSchema(id="node_client", label="Client Application", type="client"),
-                        StageNodeSchema(id="node_gw", label="API Gateway", type="gateway"),
+                        StageNodeSchema(id="web_client", label="Next.js Web Client Application", type="client", description="Single page application and React SSR frontend"),
+                        StageNodeSchema(id="cloudflare_proxy", label="Cloudflare Edge CDN / WAF", type="gateway", description="Global edge proxy with DDoS protection"),
                     ],
-                    connections=[StageConnectionSchema(from_node="node_client", to_node="node_gw", protocol="HTTPS", label="REST Calls")],
+                    connections=[StageConnectionSchema(from_node="web_client", to_node="cloudflare_proxy", protocol="HTTPS", label="HTTPS / TLS 1.3")],
                 ),
                 AiStageIntermediate(
-                    title="Core Service Engine",
+                    title="Application Core & Fast In-Memory Cache",
                     type="service",
-                    description="Microservices executing business domain workflows.",
+                    description="FastAPI service handles application logic with Redis session and query caching.",
                     nodes=[
-                        StageNodeSchema(id="node_gw", label="API Gateway", type="gateway"),
-                        StageNodeSchema(id="node_svc", label="Core App Engine", type="service"),
-                        StageNodeSchema(id="node_db", label="PostgreSQL Data Store", type="database"),
+                        StageNodeSchema(id="cloudflare_proxy", label="Cloudflare Edge CDN / WAF", type="gateway"),
+                        StageNodeSchema(id="api_service", label="FastAPI Application Core Service", type="service", description="High-concurrency async Python API engine"),
+                        StageNodeSchema(id="redis_cache", label="Redis Cluster Distributed Cache", type="cache", description="In-memory cache for sub-millisecond lookups"),
                     ],
                     connections=[
-                        StageConnectionSchema(from_node="node_gw", to_node="node_svc", protocol="gRPC", label="Dispatched Job"),
-                        StageConnectionSchema(from_node="node_svc", to_node="node_db", protocol="SQL", label="ACID Commit"),
+                        StageConnectionSchema(from_node="cloudflare_proxy", to_node="api_service", protocol="HTTPS", label="Proxy Forward"),
+                        StageConnectionSchema(from_node="api_service", to_node="redis_cache", protocol="TCP", label="Cache Read/Write"),
+                    ],
+                ),
+                AiStageIntermediate(
+                    title="ACID Relational Storage & Read Replica",
+                    type="database",
+                    description="Persists business records to primary database with streaming replication.",
+                    nodes=[
+                        StageNodeSchema(id="api_service", label="FastAPI Application Core Service", type="service"),
+                        StageNodeSchema(id="postgres_primary", label="PostgreSQL Primary Database", type="database", description="Master read/write relational database with WAL"),
+                        StageNodeSchema(id="postgres_replica", label="PostgreSQL Read Replica", type="database", description="Horizontal read scale-out replica"),
+                    ],
+                    connections=[
+                        StageConnectionSchema(from_node="api_service", to_node="postgres_primary", protocol="SQL", label="Write Transactions"),
+                        StageConnectionSchema(from_node="postgres_primary", to_node="postgres_replica", protocol="TCP", label="Streaming Replication"),
                     ],
                 ),
             ]
             title = f"Architecture: {clean_title}"
 
-        return AiIntermediateRepresentation(
+        ir = AiIntermediateRepresentation(
             title=title,
-            description="Synthesized architectural schematic generated from template engine.",
+            description="Production-grade distributed system flow synthesized with concrete technology components.",
             scenes=[AiSceneIntermediate(title="System Flow", stages=stages)],
-            assumptions=["Generated via Template fallback engine."],
-            warnings=["Operating on deterministic template provider. Configure GEMINI_API_KEY for dynamic generation."],
-            confidence_score=0.88,
+            assumptions=["Generated via high-specificity deterministic domain synthesizer.", "Multi-AZ high availability configured."],
+            warnings=["Operating on deterministic template provider. Configure GEMINI_API_KEY for dynamic generative extension."],
+            confidence_score=0.92,
             used_fallback=True,
             fallback_reason="llm_unavailable_template_fallback",
             provider_used="template",
         )
+        return validate_and_repair_specificity(ir)
 
 
 class CompositeAIProvider:

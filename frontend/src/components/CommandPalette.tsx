@@ -33,13 +33,6 @@ export default function CommandPalette() {
       shortcut: 'G T',
     },
     {
-      id: 'pricing',
-      label: 'View Pricing & Plans',
-      category: 'Navigation',
-      action: () => navigate('/pricing'),
-      shortcut: 'G P',
-    },
-    {
       id: 'examples',
       label: 'Browse Production Showcase',
       category: 'Navigation',

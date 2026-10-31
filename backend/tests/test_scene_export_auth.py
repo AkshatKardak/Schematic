@@ -119,29 +119,6 @@ async def test_export_scene_happy_path_pdf(client: AsyncClient):
     )
     scene_id = scene.json()["id"]
 
-    # Free tier user attempting export gets 402 Payment Required
-    unpaid_resp = await client.post(
-        f"/api/v1/scenes/{scene_id}/export",
-        json={"format": "pdf", "include_qr": True},
-        headers=headers,
-    )
-    assert unpaid_resp.status_code == 402
-    assert "requires the Solo, Pro, or Team plan" in unpaid_resp.json()["detail"]["message"]
-    assert unpaid_resp.json()["detail"]["upgrade_required"] is True
-
-    # Upgrade to Solo plan
-    await client.post(
-        "/api/v1/billing/verify-payment",
-        json={
-            "plan_code": "solo",
-            "razorpay_order_id": "ord_test_pdf",
-            "razorpay_payment_id": "pay_test_pdf",
-            "razorpay_signature": "sig_mock",
-            "billing_interval": "month",
-        },
-        headers=headers,
-    )
-
     export_resp = await client.post(
         f"/api/v1/scenes/{scene_id}/export",
         json={"format": "pdf", "include_qr": True},
@@ -163,19 +140,6 @@ async def test_export_scene_happy_path_pptx(client: AsyncClient):
     })
     token = resp.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
-
-    # Upgrade to Solo plan
-    await client.post(
-        "/api/v1/billing/verify-payment",
-        json={
-            "plan_code": "solo",
-            "razorpay_order_id": "ord_test_pptx",
-            "razorpay_payment_id": "pay_test_pptx",
-            "razorpay_signature": "sig_mock",
-            "billing_interval": "month",
-        },
-        headers=headers,
-    )
 
     proj = await client.post(
         "/api/v1/projects",

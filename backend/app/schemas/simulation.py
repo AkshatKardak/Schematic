@@ -16,7 +16,7 @@ class SimulationStepConfig(BaseModel):
     step_index: int = 0
     action: str = "http_request"  # http_request | webhook | database_query | queue_publish | iot_telemetry | auth_verify
     method: str = "POST"
-    path: str = "/api/v1/resource"
+    path: str = "/api/resource"
     headers: Dict[str, str] = Field(default_factory=dict)
     input_payload: Dict[str, Any] = Field(default_factory=dict)
     mock_response: Dict[str, Any] = Field(default_factory=dict)

@@ -13,6 +13,8 @@ export interface InferredConnection {
   from: number | string
   to: number | string
   label?: string
+  protocol?: string
+  latencyMs?: number
 }
 
 /**

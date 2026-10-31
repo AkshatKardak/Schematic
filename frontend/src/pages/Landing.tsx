@@ -12,9 +12,8 @@
  *  8. Presentation Mode Preview — PresentationModePreview walkthrough deck & talking notes
  *  9. Analytics Preview — AnalyticsPreview views, completion rate, & drop-off telemetry
  * 10. Examples — ExamplesSection production flow showcases with live simulation
- * 11. Pricing — PricingSection transparent architectural tiers
- * 12. Auth CTA — AuthCTASection start building call-to-action
- * 13. Footer — FooterSection platform status & navigation telemetry
+ * 11. Auth CTA — AuthCTASection start building call-to-action
+ * 12. Footer — FooterSection platform status & navigation telemetry
  */
 
 import { useRef, useState, useEffect } from 'react'
@@ -30,7 +29,6 @@ import SceneBuilderPreview from '../components/SceneBuilderPreview'
 import PresentationModePreview from '../components/PresentationModePreview'
 import AnalyticsPreview from '../components/AnalyticsPreview'
 import ExamplesSection from '../components/ExamplesSection'
-import PricingSection from '../components/PricingSection'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
 import useReducedMotion from '../hooks/useReducedMotion'
@@ -108,10 +106,7 @@ export default function Landing() {
         {/* 10. Examples: Production flow showcases with live simulation */}
         <ExamplesSection />
 
-        {/* 11. Pricing: Predictable architectural pricing tiers */}
-        <PricingSection />
-
-        {/* 12. Auth CTA: Start building call-to-action */}
+        {/* 11. Auth CTA: Start building call-to-action */}
         <AuthCTASection />
       </main>
 

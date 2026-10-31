@@ -224,18 +224,6 @@ button { cursor: pointer; }
            w-full max-w-[480px] p-6 animate-fade-in;
   }
 
-  /* Pricing card */
-  .pricing-card {
-    @apply flex flex-col gap-6 p-8
-           bg-transparent border border-chalk-line/30 rounded-sm
-           transition-[color,background-color,border-color,opacity,transform] duration-200;
-  }
-  .pricing-card:hover {
-    @apply border-chalk-line/70;
-  }
-  .pricing-card.featured {
-    @apply border-brass;
-  }
 
   /* Tag / chip */
   .tag {

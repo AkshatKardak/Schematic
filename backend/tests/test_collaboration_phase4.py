@@ -39,12 +39,22 @@ def test_websocket_rejects_invalid_token():
 
 from starlette.websockets import WebSocketDisconnect
 from fastapi import status
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.deps import get_db
+from tests.conftest import TestSession
 
 
-def test_websocket_accepts_valid_jwt_and_derives_identity_server_side():
+async def _test_get_db():
+    async with TestSession() as session:
+        yield session
+        await session.commit()
+
+
+def test_websocket_accepts_valid_jwt_and_derives_identity_server_side(db: AsyncSession):
+    app.dependency_overrides[get_db] = _test_get_db
     client = TestClient(app)
     # Register user Alice
-    resp = client.post("/api/v1/auth/register", json={
+    resp = client.post("/api/auth/register", json={
         "email": f"alice_{time.time()}@schematic.io",
         "password": "password123",
         "name": "Verified Alice"
@@ -55,11 +65,11 @@ def test_websocket_accepts_valid_jwt_and_derives_identity_server_side():
 
     # Create project and scene for Alice
     headers = {"Authorization": f"Bearer {token}"}
-    p_resp = client.post("/api/v1/projects/", json={"name": "Alice Architecture"}, headers=headers)
+    p_resp = client.post("/api/projects/", json={"name": "Alice Architecture"}, headers=headers)
     assert p_resp.status_code == 201
     project_id = p_resp.json()["id"]
 
-    s_resp = client.post(f"/api/v1/projects/{project_id}/scenes", json={
+    s_resp = client.post(f"/api/projects/{project_id}/scenes", json={
         "template_type": "linear_pipeline",
         "config_json": {"template": "linear_pipeline", "stages": []}
     }, headers=headers)
@@ -67,7 +77,7 @@ def test_websocket_accepts_valid_jwt_and_derives_identity_server_side():
     scene_id = s_resp.json()["id"]
 
     # Even if client sends spoofed name/color in query, server ignores them
-    with client.websocket_connect(f"/api/v1/ws/scenes/{scene_id}?token={token}&name=SpoofedBob&color=%23000000") as websocket:
+    with client.websocket_connect(f"/api/ws/scenes/{scene_id}?token={token}&name=SpoofedBob&color=%23000000") as websocket:
         # Receive initial presence update
         data = websocket.receive_json()
         assert data["type"] == "presence_update"
@@ -81,11 +91,12 @@ def test_websocket_accepts_valid_jwt_and_derives_identity_server_side():
         assert collabs[0]["color"] != "#000000"
 
 
-def test_websocket_rejects_unauthorized_user_for_scene():
+def test_websocket_rejects_unauthorized_user_for_scene(db: AsyncSession):
+    app.dependency_overrides[get_db] = _test_get_db
     client = TestClient(app)
     # 1. Register User 1 (Scene Owner)
     unique_ts = int(time.time() * 1000)
-    resp1 = client.post("/api/v1/auth/register", json={
+    resp1 = client.post("/api/auth/register", json={
         "email": f"owner_{unique_ts}@schematic.io",
         "password": "password123",
         "name": "Scene Owner"
@@ -94,16 +105,16 @@ def test_websocket_rejects_unauthorized_user_for_scene():
     headers_owner = {"Authorization": f"Bearer {token_owner}"}
 
     # Owner creates project and scene
-    p_resp = client.post("/api/v1/projects/", json={"name": "Private Project"}, headers=headers_owner)
+    p_resp = client.post("/api/projects/", json={"name": "Private Project"}, headers=headers_owner)
     project_id = p_resp.json()["id"]
-    s_resp = client.post(f"/api/v1/projects/{project_id}/scenes", json={
+    s_resp = client.post(f"/api/projects/{project_id}/scenes", json={
         "template_type": "linear_pipeline",
         "config_json": {"template": "linear_pipeline", "stages": []}
     }, headers=headers_owner)
     scene_id = s_resp.json()["id"]
 
     # 2. Register User 2 (Intruder)
-    resp2 = client.post("/api/v1/auth/register", json={
+    resp2 = client.post("/api/auth/register", json={
         "email": f"intruder_{unique_ts}@schematic.io",
         "password": "password123",
         "name": "Intruder"
@@ -113,25 +124,25 @@ def test_websocket_rejects_unauthorized_user_for_scene():
 
     # 3. User 2 attempts to connect to User 1's scene -> must be rejected with 1008
     with pytest.raises(WebSocketDisconnect) as exc_info:
-        with client.websocket_connect(f"/api/v1/ws/scenes/{scene_id}?token={token_intruder}") as websocket:
+        with client.websocket_connect(f"/api/ws/scenes/{scene_id}?token={token_intruder}") as websocket:
             websocket.receive_json()
 
     assert exc_info.value.code == status.WS_1008_POLICY_VIOLATION
 
     # 4. Gate REST routes behind authentication and ownership
     # Unauthenticated -> 401
-    anon_resp = client.get(f"/api/v1/scenes/{scene_id}/collaborators")
+    anon_resp = client.get(f"/api/scenes/{scene_id}/collaborators")
     assert anon_resp.status_code == 401
 
     # Intruder -> 404 (ownership isolation)
-    intruder_get = client.get(f"/api/v1/scenes/{scene_id}/collaborators", headers=headers_intruder)
+    intruder_get = client.get(f"/api/scenes/{scene_id}/collaborators", headers=headers_intruder)
     assert intruder_get.status_code == 404
 
-    intruder_post = client.post(f"/api/v1/scenes/{scene_id}/collaborate", headers=headers_intruder)
+    intruder_post = client.post(f"/api/scenes/{scene_id}/collaborate", headers=headers_intruder)
     assert intruder_post.status_code == 404
 
     # Owner -> 200
-    owner_get = client.get(f"/api/v1/scenes/{scene_id}/collaborators", headers=headers_owner)
+    owner_get = client.get(f"/api/scenes/{scene_id}/collaborators", headers=headers_owner)
     assert owner_get.status_code == 200
     assert owner_get.json()["scene_id"] == scene_id
 

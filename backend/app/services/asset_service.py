@@ -99,7 +99,7 @@ def validate_magic_bytes(header: bytes, asset_type: str) -> bool:
 
 def generate_presigned_put_url(s3_key: str) -> str:
     """Generates direct local upload URL for browser or client uploads."""
-    return f"/api/v1/assets/upload-file/{s3_key}"
+    return f"/api/assets/upload-file/{s3_key}"
 
 
 async def verify_object_exists(s3_key: str) -> bool:

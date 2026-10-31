@@ -67,13 +67,6 @@ async def create_scene(
     current_user: User = Depends(get_current_user),
 ):
     project = await _get_project_for_user(project_id, current_user, db)
-    from app.services.billing_service import check_quota
-    allowed, reason, meta = await check_quota(db, current_user.id, "scenes", project_id=project.id)
-    if not allowed:
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail={"message": reason, "upgrade_required": True, "feature": "scenes", **meta},
-        )
     if body.config_json:
         error = validate_scene_config(body.config_json)
         if error:
@@ -132,14 +125,13 @@ async def update_scene(
             scene_id=scene.id,
             version_number=max_ver + 1,
             config_json_snapshot=scene.config_json,
-            change_summary=f"Update version v{max_ver + 1}",
+            change_summary=f"Update version {max_ver + 1}",
             created_by=str(current_user.id),
         )
         db.add(version)
         await db.flush()
 
     return scene
-
 
 
 @router.get("/scenes/{scene_id}/publish-checklist")
@@ -219,8 +211,6 @@ async def publish_scene(
             logger.warning("Non-blocking publish email dispatch failed: %s", exc)
 
     return scene
-
-
 
 
 @router.delete("/scenes/{scene_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -127,7 +127,7 @@ async def generate_and_save_og_image(scene_data: dict[str, Any], scene_id: str) 
         filepath = UPLOAD_DIR / filename
         filepath.write_bytes(png_bytes)
         logger.info("Generated Open Graph image for scene %s at %s", scene_id, filepath)
-        return f"/api/v1/public/og-image/{filename}"
+        return f"/api/public/og-image/{filename}"
     except Exception as exc:
         logger.warning("OG image generation failed for scene %s: %s", scene_id, exc)
         return None

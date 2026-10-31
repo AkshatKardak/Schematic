@@ -38,7 +38,7 @@ async def get_or_create_default_simulation(
             "step_index": idx,
             "action": "http_request" if idx == 0 else "database_query" if "data" in stg.title.lower() else "service_call",
             "method": "POST" if idx == 0 else "GET",
-            "path": f"/api/v1/stage/{idx+1}",
+            "path": f"/api/stage/{idx+1}",
             "headers": {"Content-Type": "application/json"},
             "input_payload": {"stage_title": stg.title, "payload_id": f"req_{idx+100}"},
             "mock_response": {"status": "ok", "processed_by": stg.title, "latency_ms": 45 + (idx * 15)},
@@ -56,7 +56,7 @@ async def get_or_create_default_simulation(
                 "step_index": 0,
                 "action": "http_request",
                 "method": "GET",
-                "path": "/api/v1/health",
+                "path": "/api/health",
                 "headers": {"Accept": "application/json"},
                 "input_payload": {"test": "ping"},
                 "mock_response": {"status": "ok"},
@@ -94,7 +94,7 @@ async def execute_simulation_run(
     mode_str = mode.value if isinstance(mode, SimulationMode) else str(mode)
 
     if mode_str == SimulationMode.REPLAY.value or mode == SimulationMode.REPLAY:
-        await execute_trace_replay(trace_payload or {})
+        raise NotImplementedError("Trace replay mode is not implemented yet")
 
     run = SimulationRun(
         simulation_definition_id=simulation_def.id,

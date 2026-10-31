@@ -55,7 +55,7 @@ async def join_collaboration_room(
 ):
     """Signals intention to join real-time collaboration session."""
     await get_scene_for_user(db, scene_id, current_user.id)
-    return {"status": "ok", "scene_id": scene_id, "websocket_url": f"/api/v1/ws/scenes/{scene_id}"}
+    return {"status": "ok", "scene_id": scene_id, "websocket_url": f"/api/ws/scenes/{scene_id}"}
 
 
 @router.websocket("/ws/scenes/{scene_id}")

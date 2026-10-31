@@ -7,6 +7,7 @@ import { api, API_BASE_URL } from '../lib/api'
 import type { Scene, Stage, StageConfig } from '../lib/types'
 import InlinePulse from '../components/Spinner'
 import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
+import GraphFlow3DScene from '../components/GraphFlow3DScene'
 import { Mic, Volume2, VolumeX, Eye, EyeOff, Play, Pause, ChevronRight } from 'lucide-react'
 
 type PresentableStage = Stage | (StageConfig & { presenter_notes?: string; narration_asset_id?: string | null })
@@ -170,7 +171,7 @@ export default function PresentationMode() {
             </div>
           }
         >
-          <PresentScene stageCount={stageList.length} activeIdx={activeIdx} />
+          <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} onSelectStage={(idx) => setActiveIdx(idx)} />
         </CanvasErrorBoundary>
       </div>
 

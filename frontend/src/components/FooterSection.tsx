@@ -28,7 +28,6 @@ export default function FooterSection() {
               <li><a href="#product" className="hover:text-chalk-line transition-colors">Product Specs</a></li>
               <li><a href="#templates" className="hover:text-chalk-line transition-colors">3D Topologies</a></li>
               <li><a href="#examples" className="hover:text-chalk-line transition-colors">Showcase Flows</a></li>
-              <li><a href="#pricing" className="hover:text-chalk-line transition-colors">Pricing Tiers</a></li>
             </ul>
           </div>
 

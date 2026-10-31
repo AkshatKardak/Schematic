@@ -101,9 +101,6 @@ export default function Examples() {
           <Link to="/examples" className="font-mono text-xs text-brass uppercase tracking-widest font-bold">
             Showcase
           </Link>
-          <Link to="/pricing" className="font-mono text-xs text-chalk-line/60 uppercase tracking-widest hover:text-chalk-line transition-colors">
-            Pricing
-          </Link>
           <Link to="/login" className="font-mono text-xs text-chalk-line/80 hover:text-chalk-line uppercase tracking-widest">
             Sign In
           </Link>

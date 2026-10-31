@@ -34,21 +34,12 @@ async def export_scene(
     Requires authentication and verifies project ownership to prevent IDOR."""
     scene, project = await get_scene_for_user(db, scene_id, current_user.id)
 
-    from app.services.billing_service import check_quota, record_usage
-    allowed, reason, meta = await check_quota(db, current_user.id, "exports")
-    if not allowed:
-        raise HTTPException(
-            status_code=status.HTTP_402_PAYMENT_REQUIRED,
-            detail={"message": reason, "upgrade_required": True, "feature": "exports", **meta},
-        )
-
     if not scene.config_json:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Scene configuration is empty or not found",
         )
 
-    await record_usage(db, current_user.id, "exports", 1)
     scene_data = scene.config_json
     qr_target_url = body.qr_url or f"https://schematic.app/view/{scene_id}"
 

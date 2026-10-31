@@ -31,8 +31,8 @@ export function useSceneCollaboration(sceneId?: string | number) {
     const host = import.meta.env.VITE_WS_URL || defaultHost
     const userName = user?.name || user?.email || 'Architect'
     const url = host.startsWith('ws://') || host.startsWith('wss://')
-      ? `${host}/api/v1/ws/scenes/${sceneId}?name=${encodeURIComponent(userName)}&color=${encodeURIComponent(userColor)}${token ? `&token=${token}` : ''}`
-      : `${protocol}//${host}/api/v1/ws/scenes/${sceneId}?name=${encodeURIComponent(userName)}&color=${encodeURIComponent(userColor)}${token ? `&token=${token}` : ''}`
+      ? `${host}/api/ws/scenes/${sceneId}?name=${encodeURIComponent(userName)}&color=${encodeURIComponent(userColor)}${token ? `&token=${token}` : ''}`
+      : `${protocol}//${host}/api/ws/scenes/${sceneId}?name=${encodeURIComponent(userName)}&color=${encodeURIComponent(userColor)}${token ? `&token=${token}` : ''}`
 
     let ws: WebSocket
     try {

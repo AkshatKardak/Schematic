@@ -1,18 +1,20 @@
 /**
- * SchematicEngine.tsx — Luminous 3D Vector Topology & Storytelling Engine
- * ───────────────────────────────────────────────────────────────────────
- * Fixed 3D R3F vector topology engine adhering to literal motion rules:
- * - GSAP ScrollTrigger with scrub: 1.5
- * - Easing: power2.out / power2.inOut ONLY (no elastic/bounce/spring)
- * - Durations: 400ms – 1200ms
- * - DPR cap: [1, 1.5]
- * - Idle rotation: 0.06 rad/s
- * - Catmull-Rom spline camera path with power2.inOut interpolation per segment
- * - Traveling light packets at constant speed using clampFrameDelta
- * - Offscreen animation pause via IntersectionObserver
- * - prefers-reduced-motion: final state rendered immediately with 0 animation
- * - Mobile (<768px): simplified static scene fallback
- * - ScrollTrigger cleanup on unmount
+ * SchematicEngine.tsx — Luminous 3D Vector Topology & Storytelling Engine (C3)
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Complete graph-driven 3D flow & animation engine:
+ * 1. Sugiyama-style topological layered layout in 3D:
+ *    - Ingress depth layer assignment, barycentre crossing minimization, 3D curved coordinates.
+ * 2. Dynamic camera keyframe path derived from stages and focus_node_ids:
+ *    - Smooth orbital vantage tracking of active stage focus nodes.
+ * 3. Packets along edges:
+ *    - 1 per edge, speed inversely proportional to latency.
+ *    - Protocol colors: #4CB8C4 (HTTPS), #A67C3D (gRPC), #6E8B5C (SQL), #D97706 (AMQP/Kafka).
+ * 4. Async buffer/queue indicator:
+ *    - Amber pulsing ring badge on AMQP/Kafka conduits.
+ * 5. Dim non-focused nodes:
+ *    - Nodes outside active stage focus are dimmed (opacity 0.22, emissive 0.15).
+ * 6. prefers-reduced-motion:
+ *    - Renders static state immediately with 0 animation.
  */
 
 import { useRef, useEffect, useMemo, useState, forwardRef, useImperativeHandle, type RefObject } from 'react'
@@ -23,6 +25,17 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import useReducedMotion from '../hooks/useReducedMotion'
 import { clampFrameDelta } from '../lib/motion'
 import { setEngineProgress } from '../lib/engineProgress'
+import {
+  computeSugiyamaLayout3D,
+  deriveDynamicCameraKeyframes,
+  type GraphNodeInput,
+  type GraphEdgeInput,
+  type GraphStageInput,
+  type PositionedNode,
+  type PositionedEdge,
+  type CameraKeyframe,
+  PROTOCOL_COLORS,
+} from '../lib/graphLayout3D'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -34,12 +47,48 @@ const C = {
   cyan:      new THREE.Color('#4CB8C4'),
   gold:      new THREE.Color('#A67C3D'),
   emerald:   new THREE.Color('#6E8B5C'),
-  packet:    new THREE.Color('#4ECBFF'),
+  amber:     new THREE.Color('#D97706'),
   chalk:     new THREE.Color('#C9D6E3'),
   coral:     new THREE.Color('#D9415D'),
 }
 
-// ─── High-Tech Node Definitions in 3D Space (Cap: 10 nodes) ───
+// ─── Default Production System Graph ───────────────────────────
+const DEFAULT_SYSTEM_NODES: GraphNodeInput[] = [
+  { id: 'n_ingress',   label: 'API GATEWAY',             sublabel: 'Ingress & TLS Handshake',            type: 'gateway',  color: '#4CB8C4', size: 1.8 },
+  { id: 'n_alerts',    label: 'AUTONOMOUS ALERTS',       sublabel: 'Zero-Rule Anomaly Sentry',           type: 'service',  color: '#D9415D', size: 1.5 },
+  { id: 'n_chat',      label: 'CONVERSATIONAL AI',       sublabel: 'Natural Language AST',               type: 'service',  color: '#A67C3D', size: 1.5 },
+  { id: 'n_chaos',     label: 'RESILIENCE & CHAOS DECK', sublabel: 'Surge & Circuit Breaker Simulation', type: 'queue',    color: '#D97706', size: 1.6 },
+  { id: 'n_compiler',  label: 'MARKDOWN COMPILER',       sublabel: 'Docs-as-Code Scene AST',             type: 'service',  color: '#4CB8C4', size: 1.5 },
+  { id: 'n_present',   label: 'SPATIAL PRESENTATION',    sublabel: '1-Click Share & VR Embed',           type: 'gateway',  color: '#A67C3D', size: 1.8 },
+  { id: 'n_database',  label: 'VECTOR & SQL CLUSTER',    sublabel: 'Distributed State Finality',         type: 'database', color: '#6E8B5C', size: 1.5 },
+  { id: 'n_cdn',       label: 'EDGE CDN MESH',           sublabel: 'Global Low-Latency Cache',           type: 'cache',    color: '#4CB8C4', size: 1.4 },
+]
+
+const DEFAULT_SYSTEM_EDGES: GraphEdgeInput[] = [
+  { from: 'n_ingress',  to: 'n_alerts',   protocol: 'HTTPS', latencyMs: 18, label: 'Telemetry Stream' },
+  { from: 'n_ingress',  to: 'n_chat',     protocol: 'HTTPS', latencyMs: 22, label: 'User AST Query' },
+  { from: 'n_alerts',   to: 'n_chaos',    protocol: 'AMQP',  latencyMs: 6,  label: 'Kafka Anomaly Event' },
+  { from: 'n_chat',     to: 'n_compiler', protocol: 'gRPC',  latencyMs: 8,  label: 'Parsed Scene AST' },
+  { from: 'n_chaos',    to: 'n_present',  protocol: 'AMQP',  latencyMs: 10, label: 'Kafka Resilient Stream' },
+  { from: 'n_compiler', to: 'n_present',  protocol: 'gRPC',  latencyMs: 12, label: 'Compiled 3D Keyframes' },
+  { from: 'n_present',  to: 'n_database', protocol: 'SQL',   latencyMs: 50, label: 'PostgreSQL ACID Commit' },
+  { from: 'n_present',  to: 'n_cdn',      protocol: 'HTTPS', latencyMs: 2,  label: 'Edge Cache Invalidation' },
+  { from: 'n_alerts',   to: 'n_compiler', protocol: 'gRPC',  latencyMs: 15, label: 'Topology Metadata' },
+  { from: 'n_chat',     to: 'n_chaos',    protocol: 'AMQP',  latencyMs: 7,  label: 'Chaos Injection Event' },
+  { from: 'n_database', to: 'n_cdn',      protocol: 'SQL',   latencyMs: 25, label: 'CDC Cache Sync' },
+]
+
+const DEFAULT_SYSTEM_STAGES: GraphStageInput[] = [
+  { title: 'Ingress & TLS Handshake',            focusNodeIds: ['n_ingress'] },
+  { title: 'Autonomous Anomaly Sentry',          focusNodeIds: ['n_alerts'] },
+  { title: 'Natural Language AST Interrogation', focusNodeIds: ['n_chat'] },
+  { title: 'Surge & Resilience Chaos Deck',      focusNodeIds: ['n_chaos'] },
+  { title: 'Markdown 3D Scene Compiler',         focusNodeIds: ['n_compiler'] },
+  { title: 'Spatial 3D Presentation & Embed',    focusNodeIds: ['n_present'] },
+  { title: 'Persistent Storage & Edge CDN',      focusNodeIds: ['n_database', 'n_cdn'] },
+]
+
+// Backwards-compatible export types and constants
 export interface TopologyNodeData {
   id: string
   label: string
@@ -50,34 +99,29 @@ export interface TopologyNodeData {
   size: number
 }
 
-export const TOPOLOGY_NODES: TopologyNodeData[] = [
-  { id: 'n_ingress',   label: 'API GATEWAY',             sublabel: 'Ingress & TLS Handshake',            type: 'gateway',    pos: [0,    2,   8],   color: '#4CB8C4', size: 1.8 },
-  { id: 'n_alerts',    label: 'AUTONOMOUS ALERTS',       sublabel: 'Zero-Rule Anomaly Sentry',           type: 'alert',      pos: [-14,  5,  -12], color: '#D9415D', size: 1.5 },
-  { id: 'n_chat',      label: 'CONVERSATIONAL AI',       sublabel: 'Natural Language AST',               type: 'chat',       pos: [14,   2,  -16], color: '#A67C3D', size: 1.5 },
-  { id: 'n_chaos',     label: 'RESILIENCE & CHAOS DECK', sublabel: 'Surge & Circuit Breaker Simulation', type: 'chaos',      pos: [-10,  7,  -36], color: '#C99A52', size: 1.6 },
-  { id: 'n_compiler',  label: 'MARKDOWN COMPILER',       sublabel: 'Docs-as-Code Scene AST',             type: 'compiler',   pos: [12,  -1,  -42], color: '#4CB8C4', size: 1.5 },
-  { id: 'n_present',   label: 'SPATIAL PRESENTATION',    sublabel: '1-Click Share & VR Embed',           type: 'present',    pos: [0,    9,  -62], color: '#A67C3D', size: 1.8 },
-  { id: 'n_database',  label: 'VECTOR & SQL CLUSTER',    sublabel: 'Distributed State Finality',         type: 'database',   pos: [-18, -2,  -70], color: '#C9D6E3', size: 1.4 },
-  { id: 'n_cdn',       label: 'EDGE CDN MESH',           sublabel: 'Global Low-Latency Cache',           type: 'cache',      pos: [18,   4,  -74], color: '#4CB8C4', size: 1.4 },
-]
+// Compute baseline Sugiyama layout for default exports
+const baselineLayout = computeSugiyamaLayout3D(DEFAULT_SYSTEM_NODES, DEFAULT_SYSTEM_EDGES, {
+  layerSpacing: 18,
+  rankSpacing: 4.8,
+  depthSpan: 6.5,
+  primaryAxis: 'z',
+})
 
-export const TOPOLOGY_CONDUITS: [number, number][] = [
-  [0, 1], [0, 2], [1, 3], [2, 4], [3, 5], [4, 5], [5, 6], [5, 7], [1, 4], [2, 3], [6, 7]
-]
+export const TOPOLOGY_NODES: TopologyNodeData[] = baselineLayout.nodes.map((n) => ({
+  id: n.id,
+  label: n.label,
+  sublabel: n.sublabel || '',
+  type: n.type || 'service',
+  pos: n.pos,
+  color: n.color,
+  size: n.size,
+}))
 
-// ─── Camera Catmull-Rom Keyframe Coordinates ───────────────────
-const CAM_KEYFRAMES: { pos: THREE.Vector3; tgt: THREE.Vector3 }[] = [
-  { pos: new THREE.Vector3(0,   5,  26), tgt: new THREE.Vector3(0,   2,   8) }, // 0: Hero Ingress
-  { pos: new THREE.Vector3(-10, 7,   8), tgt: new THREE.Vector3(-14, 5, -12) }, // 1: Alerts Node
-  { pos: new THREE.Vector3(10,  4,   4), tgt: new THREE.Vector3(14,  2, -16) }, // 2: Conversational Chat
-  { pos: new THREE.Vector3(-6,  9, -16), tgt: new THREE.Vector3(-10, 7, -36) }, // 3: Chaos Deck
-  { pos: new THREE.Vector3(8,   2, -22), tgt: new THREE.Vector3(12, -1, -42) }, // 4: Markdown Compiler
-  { pos: new THREE.Vector3(0,  12, -40), tgt: new THREE.Vector3(0,   9, -62) }, // 5: Presentation & Embed
-  { pos: new THREE.Vector3(0,  32, -45), tgt: new THREE.Vector3(0,   0, -50) }, // 6: High Altitude Cluster Overview
-]
-
-const camPosCurve = new THREE.CatmullRomCurve3(CAM_KEYFRAMES.map((k) => k.pos), false, 'catmullrom', 0.5)
-const camTgtCurve = new THREE.CatmullRomCurve3(CAM_KEYFRAMES.map((k) => k.tgt), false, 'catmullrom', 0.5)
+export const TOPOLOGY_CONDUITS: [number, number][] = DEFAULT_SYSTEM_EDGES.map((e) => {
+  const fromIdx = TOPOLOGY_NODES.findIndex((n) => n.id === e.from)
+  const toIdx = TOPOLOGY_NODES.findIndex((n) => n.id === e.to)
+  return [Math.max(0, fromIdx), Math.max(0, toIdx)]
+})
 
 /**
  * Interpolate position AND target with power2.inOut per segment over the spline
@@ -96,19 +140,39 @@ function getSegmentEasedProgress(rawProgress: number, numKeyframes: number): num
 // ─────────────────────────────────────────────────────────────
 // 3D Camera Controller
 // ─────────────────────────────────────────────────────────────
-function CameraController({ progress }: { progress: React.MutableRefObject<number> }) {
+function CameraController({
+  progress,
+  camPosCurve,
+  camTgtCurve,
+  keyframeCount,
+  reducedMotion,
+}: {
+  progress: React.MutableRefObject<number>
+  camPosCurve: THREE.CatmullRomCurve3
+  camTgtCurve: THREE.CatmullRomCurve3
+  keyframeCount: number
+  reducedMotion: boolean
+}) {
   const { camera } = useThree()
-  const curPos = useRef(new THREE.Vector3(0, 5, 26))
-  const curTgt = useRef(new THREE.Vector3(0, 2, 8))
+  const curPos = useRef(new THREE.Vector3())
+  const curTgt = useRef(new THREE.Vector3())
   const targetPos = useRef(new THREE.Vector3())
   const targetTgt = useRef(new THREE.Vector3())
+  const initialized = useRef(false)
 
   useFrame((state, rawDelta) => {
     const delta = clampFrameDelta(rawDelta)
-    const easedT = getSegmentEasedProgress(progress.current, CAM_KEYFRAMES.length)
+    const effectiveProgress = reducedMotion ? 1.0 : progress.current
+    const easedT = getSegmentEasedProgress(effectiveProgress, keyframeCount)
 
     camPosCurve.getPoint(easedT, targetPos.current)
     camTgtCurve.getPoint(easedT, targetTgt.current)
+
+    if (reducedMotion) {
+      camera.position.copy(targetPos.current)
+      camera.lookAt(targetTgt.current)
+      return
+    }
 
     // Subtle pointer parallax offset
     const mouseX = state.pointer.x * 2.0
@@ -118,6 +182,12 @@ function CameraController({ progress }: { progress: React.MutableRefObject<numbe
     targetPos.current.y += mouseY
     targetTgt.current.x += mouseX * 0.3
     targetTgt.current.y += mouseY * 0.3
+
+    if (!initialized.current) {
+      curPos.current.copy(targetPos.current)
+      curTgt.current.copy(targetTgt.current)
+      initialized.current = true
+    }
 
     // Smooth following with power2.inOut damping
     curPos.current.lerp(targetPos.current, Math.min(1, delta * 6))
@@ -132,7 +202,7 @@ function CameraController({ progress }: { progress: React.MutableRefObject<numbe
 // ─────────────────────────────────────────────────────────────
 // Background Nebula Dust Particles
 // ─────────────────────────────────────────────────────────────
-function BackgroundParticles() {
+function BackgroundParticles({ reducedMotion }: { reducedMotion: boolean }) {
   const ref = useRef<THREE.Points>(null)
   const count = 750
   const positions = useMemo(() => {
@@ -146,9 +216,9 @@ function BackgroundParticles() {
   }, [])
 
   useFrame((_, rawDelta) => {
-    if (!ref.current) return
+    if (!ref.current || reducedMotion) return
     const delta = clampFrameDelta(rawDelta)
-    ref.current.rotation.y += delta * 0.04 // slow idle rotation 0.04 rad/s
+    ref.current.rotation.y += delta * 0.04
   })
 
   return (
@@ -171,7 +241,7 @@ function BackgroundParticles() {
 // ─────────────────────────────────────────────────────────────
 // Perspective 3D Coordinate Floor Grid
 // ─────────────────────────────────────────────────────────────
-function FloorCoordinateGrid() {
+function FloorCoordinateGrid({ reducedMotion }: { reducedMotion: boolean }) {
   const gridMat = useMemo(() => new THREE.ShaderMaterial({
     uniforms: {
       uColor: { value: C.wire },
@@ -208,6 +278,7 @@ function FloorCoordinateGrid() {
   }), [])
 
   useFrame((_, rawDelta) => {
+    if (reducedMotion) return
     const delta = clampFrameDelta(rawDelta)
     gridMat.uniforms.uTime.value += delta
   })
@@ -222,9 +293,19 @@ function FloorCoordinateGrid() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Glowing Solid & Wireframe 3D Nodes (Idle rotation: 0.06 rad/s)
+// Glowing Solid & Wireframe 3D Nodes with Stage Focus Dimming
 // ─────────────────────────────────────────────────────────────
-function LuminousTopologyNodes() {
+function LuminousTopologyNodes({
+  nodes,
+  keyframes,
+  progress,
+  reducedMotion,
+}: {
+  nodes: PositionedNode[]
+  keyframes: CameraKeyframe[]
+  progress: React.MutableRefObject<number>
+  reducedMotion: boolean
+}) {
   const groupRef = useRef<THREE.Group>(null)
 
   useFrame(({ clock }, rawDelta) => {
@@ -232,24 +313,50 @@ function LuminousTopologyNodes() {
     const delta = clampFrameDelta(rawDelta)
     const time = clock.elapsedTime
 
+    // Determine current active stage index from scroll progress
+    const numSegments = Math.max(1, keyframes.length - 1)
+    const stageIdx = Math.min(Math.floor(progress.current * numSegments), numSegments - 1)
+    const activeKeyframe = keyframes[stageIdx]
+    const focusIds = activeKeyframe?.focusNodeIds
+
     groupRef.current.children.forEach((child, i) => {
-      const node = TOPOLOGY_NODES[i]
+      const node = nodes[i]
       if (!node) return
 
-      // Gentle floating animation
-      child.position.y = node.pos[1] + Math.sin(time * 1.5 + i * 1.1) * 0.35
-      // Idle rotation: 0.06 rad/s
-      child.rotation.y += delta * 0.06
-      child.rotation.x = Math.sin(time * 0.8 + i) * 0.15
+      const isFocused = !focusIds || focusIds.size === 0 || focusIds.has(node.id)
 
-      const s = 1 + Math.sin(time * 2 + i * 1.5) * 0.04
-      child.scale.setScalar(s)
+      if (!reducedMotion) {
+        // Gentle floating animation
+        child.position.y = node.pos[1] + (isFocused ? Math.sin(time * 1.5 + i * 1.1) * 0.35 : 0)
+        // Idle rotation: 0.06 rad/s
+        child.rotation.y += delta * 0.06
+        child.rotation.x = Math.sin(time * 0.8 + i) * 0.15
+
+        const pulseScale = isFocused ? (1 + Math.sin(time * 2 + i * 1.5) * 0.04) : 0.85
+        child.scale.setScalar(pulseScale)
+      } else {
+        child.position.y = node.pos[1]
+        child.scale.setScalar(isFocused ? 1.0 : 0.85)
+      }
+
+      // Dim non-focused nodes (adjust child meshes opacity & emissive)
+      child.traverse((obj) => {
+        if (obj instanceof THREE.Mesh && obj.material) {
+          const mat = obj.material as THREE.MeshStandardMaterial | THREE.MeshBasicMaterial
+          if ('emissiveIntensity' in mat) {
+            mat.emissiveIntensity = isFocused ? 1.4 : 0.2
+          }
+          if ('opacity' in mat) {
+            mat.opacity = isFocused ? 0.75 : 0.2
+          }
+        }
+      })
     })
   })
 
   return (
     <group ref={groupRef}>
-      {TOPOLOGY_NODES.map((n) => (
+      {nodes.map((n) => (
         <group key={n.id} position={n.pos}>
           {/* Inner Solid Luminous Core */}
           <mesh>
@@ -257,7 +364,7 @@ function LuminousTopologyNodes() {
             <meshStandardMaterial
               color={n.color}
               emissive={n.color}
-              emissiveIntensity={1.2}
+              emissiveIntensity={1.4}
               roughness={0.2}
               metalness={0.8}
             />
@@ -288,26 +395,69 @@ function LuminousTopologyNodes() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Luminous Animated Conduits
+// Luminous Animated Conduits with Protocol Colors & Async Queues
 // ─────────────────────────────────────────────────────────────
-function LuminousConduits() {
-  const lineGeometries = useMemo(() => {
-    return TOPOLOGY_CONDUITS.map(([a, b]) => {
-      const pA = new THREE.Vector3(...TOPOLOGY_NODES[a].pos)
-      const pB = new THREE.Vector3(...TOPOLOGY_NODES[b].pos)
-      return new THREE.BufferGeometry().setFromPoints([pA, pB])
+function LuminousConduits({
+  edges,
+  reducedMotion,
+}: {
+  edges: PositionedEdge[]
+  reducedMotion: boolean
+}) {
+  const edgeData = useMemo(() => {
+    return edges.map((e) => {
+      const pA = new THREE.Vector3(...e.p1)
+      const pB = new THREE.Vector3(...e.p2)
+      const mid = new THREE.Vector3().addVectors(pA, pB).multiplyScalar(0.5)
+      const geo = new THREE.BufferGeometry().setFromPoints([pA, pB])
+      return {
+        geo,
+        mid,
+        color: new THREE.Color(e.color),
+        isAsyncQueue: e.isAsyncQueue,
+      }
     })
-  }, [])
+  }, [edges])
+
+  const ringGroupRef = useRef<THREE.Group>(null)
+
+  useFrame(({ clock }, rawDelta) => {
+    if (!ringGroupRef.current || reducedMotion) return
+    const delta = clampFrameDelta(rawDelta)
+    const time = clock.elapsedTime
+
+    ringGroupRef.current.children.forEach((ring, idx) => {
+      ring.rotation.z += delta * 0.8
+      const s = 1.0 + Math.sin(time * 3 + idx) * 0.2
+      ring.scale.set(s, s, s)
+    })
+  })
 
   return (
     <group>
-      {lineGeometries.map((geo, i) => (
-        <group key={i}>
+      {edgeData.map((e, i) => (
+        <group key={`conduit-${i}`}>
+          {/* Protocol-colored conduit line */}
           {/* @ts-ignore */}
-          <line geometry={geo}>
+          <line geometry={e.geo}>
             {/* @ts-ignore */}
-            <lineBasicMaterial color={C.wire} transparent opacity={0.65} linewidth={2} />
+            <lineBasicMaterial color={e.color} transparent opacity={0.75} linewidth={2} />
           </line>
+
+          {/* Async Buffer / Queue Indicator Ring */}
+          {e.isAsyncQueue && (
+            <group ref={ringGroupRef}>
+              <mesh position={e.mid} rotation={[Math.PI / 4, 0, 0]}>
+                <torusGeometry args={[0.65, 0.06, 8, 24]} />
+                <meshStandardMaterial
+                  color={C.amber}
+                  emissive={C.amber}
+                  emissiveIntensity={2.0}
+                  roughness={0.2}
+                />
+              </mesh>
+            </group>
+          )}
         </group>
       ))}
     </group>
@@ -315,51 +465,56 @@ function LuminousConduits() {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Pulsing Luminous Data Packets (Constant Speed, Clamped Delta)
+// Pulsing Luminous Data Packets (Latency-Derived Speeds & Protocol Colors)
 // ─────────────────────────────────────────────────────────────
-function DataPackets() {
-  const packetCount = 12
+function DataPackets({
+  edges,
+  reducedMotion,
+}: {
+  edges: PositionedEdge[]
+  reducedMotion: boolean
+}) {
   const meshRefs = useRef<(THREE.Mesh | null)[]>([])
 
-  const conduits = useMemo(() => {
-    return Array.from({ length: packetCount }, (_, i) => {
-      const conduitIdx = i % TOPOLOGY_CONDUITS.length
-      const [fromIdx, toIdx] = TOPOLOGY_CONDUITS[conduitIdx]
-      const pA = new THREE.Vector3(...TOPOLOGY_NODES[fromIdx].pos)
-      const pB = new THREE.Vector3(...TOPOLOGY_NODES[toIdx].pos)
+  const packetPaths = useMemo(() => {
+    return edges.map((e, i) => {
+      const pA = new THREE.Vector3(...e.p1)
+      const pB = new THREE.Vector3(...e.p2)
       return {
         curve: new THREE.LineCurve3(pA, pB),
-        speed: 0.22, // constant speed
-        progress: i / packetCount,
-        color: i % 2 === 0 ? C.packet : C.gold,
+        speed: e.speed, // Inversely proportional to latency
+        progress: (i * 0.17) % 1,
+        color: new THREE.Color(e.color),
       }
     })
-  }, [packetCount])
+  }, [edges])
 
   useFrame((_, rawDelta) => {
-    // Constant speed traveling using clampFrameDelta (frame-rate independent looping)
+    if (reducedMotion) return
     const delta = clampFrameDelta(rawDelta)
-    conduits.forEach((c, i) => {
+    packetPaths.forEach((p, i) => {
       const mesh = meshRefs.current[i]
       if (!mesh) return
-      c.progress = (c.progress + delta * c.speed) % 1
-      const point = c.curve.getPoint(c.progress)
+      p.progress = (p.progress + delta * p.speed) % 1
+      const point = p.curve.getPoint(p.progress)
       mesh.position.copy(point)
     })
   })
 
   return (
     <group>
-      {conduits.map((c, i) => (
+      {packetPaths.map((p, i) => (
         <mesh
-          key={i}
+          key={`pkt-${i}`}
           ref={(el) => { meshRefs.current[i] = el }}
+          position={p.curve.getPoint(reducedMotion ? 0.5 : p.progress)}
         >
-          <sphereGeometry args={[0.22, 12, 12]} />
+          <sphereGeometry args={[0.24, 14, 14]} />
           <meshStandardMaterial
-            color={c.color}
-            emissive={c.color}
+            color={p.color}
+            emissive={p.color}
             emissiveIntensity={2.5}
+            roughness={0.15}
           />
         </mesh>
       ))}
@@ -370,7 +525,19 @@ function DataPackets() {
 // ─────────────────────────────────────────────────────────────
 // Master 3D Scene Root
 // ─────────────────────────────────────────────────────────────
-function MasterScene({ progress }: { progress: React.MutableRefObject<number> }) {
+function MasterScene({
+  progress,
+  nodes,
+  edges,
+  keyframes,
+  reducedMotion,
+}: {
+  progress: React.MutableRefObject<number>
+  nodes: PositionedNode[]
+  edges: PositionedEdge[]
+  keyframes: CameraKeyframe[]
+  reducedMotion: boolean
+}) {
   const { scene } = useThree()
 
   useEffect(() => {
@@ -378,19 +545,36 @@ function MasterScene({ progress }: { progress: React.MutableRefObject<number> })
     scene.fog = new THREE.FogExp2(C.ink, 0.01)
   }, [scene])
 
+  const { camPosCurve, camTgtCurve } = useMemo(() => {
+    const posCurve = new THREE.CatmullRomCurve3(keyframes.map((k) => k.pos), false, 'catmullrom', 0.5)
+    const tgtCurve = new THREE.CatmullRomCurve3(keyframes.map((k) => k.tgt), false, 'catmullrom', 0.5)
+    return { camPosCurve: posCurve, camTgtCurve: tgtCurve }
+  }, [keyframes])
+
   return (
     <>
       <ambientLight intensity={0.7} />
       <directionalLight position={[10, 20, 15]} intensity={1.2} color={C.chalk} />
       <pointLight position={[0, 15, 10]} intensity={2.0} color={C.cyan} />
 
-      <BackgroundParticles />
-      <FloorCoordinateGrid />
-      <LuminousTopologyNodes />
-      <LuminousConduits />
-      <DataPackets />
+      <BackgroundParticles reducedMotion={reducedMotion} />
+      <FloorCoordinateGrid reducedMotion={reducedMotion} />
+      <LuminousTopologyNodes
+        nodes={nodes}
+        keyframes={keyframes}
+        progress={progress}
+        reducedMotion={reducedMotion}
+      />
+      <LuminousConduits edges={edges} reducedMotion={reducedMotion} />
+      <DataPackets edges={edges} reducedMotion={reducedMotion} />
 
-      <CameraController progress={progress} />
+      <CameraController
+        progress={progress}
+        camPosCurve={camPosCurve}
+        camTgtCurve={camTgtCurve}
+        keyframeCount={keyframes.length}
+        reducedMotion={reducedMotion}
+      />
     </>
   )
 }
@@ -424,7 +608,6 @@ function useEngineViewport(containerRef: RefObject<HTMLDivElement | null>): bool
   return active
 }
 
-// Mobile static fallback (6 nodes simplified)
 // Mobile static fallback (6 nodes simplified)
 function MobileStaticTopology({ onReady }: { onReady?: () => void }) {
   useEffect(() => {
@@ -463,6 +646,9 @@ function MobileStaticTopology({ onReady }: { onReady?: () => void }) {
 // ─────────────────────────────────────────────────────────────
 export interface SchematicEngineProps {
   onReady?: () => void
+  nodes?: GraphNodeInput[]
+  edges?: GraphEdgeInput[]
+  stages?: GraphStageInput[]
 }
 
 export interface SchematicEngineHandle {
@@ -470,7 +656,7 @@ export interface SchematicEngineHandle {
 }
 
 const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>((props, ref) => {
-  const { onReady } = props
+  const { onReady, nodes: propNodes, edges: propEdges, stages: propStages } = props
   const progressRef = useRef(0)
   const containerRef = useRef<HTMLDivElement>(null)
   const reducedMotion = useReducedMotion()
@@ -478,6 +664,29 @@ const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>(
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
 
   useImperativeHandle(ref, () => ({ progress: progressRef }))
+
+  // Compute Sugiyama Layout & Dynamic Camera Keyframes
+  const { positionedNodes, positionedEdges, keyframes } = useMemo(() => {
+    const rawNodes = propNodes || DEFAULT_SYSTEM_NODES
+    const rawEdges = propEdges || DEFAULT_SYSTEM_EDGES
+    const rawStages = propStages || DEFAULT_SYSTEM_STAGES
+
+    const layout = computeSugiyamaLayout3D(rawNodes, rawEdges, {
+      layerSpacing: 18,
+      rankSpacing: 4.8,
+      depthSpan: 6.5,
+      primaryAxis: 'z',
+    })
+
+    const allNodeIds = rawNodes.map((n) => n.id)
+    const kfs = deriveDynamicCameraKeyframes(rawStages, layout.nodePositions, allNodeIds)
+
+    return {
+      positionedNodes: layout.nodes,
+      positionedEdges: layout.edges,
+      keyframes: kfs,
+    }
+  }, [propNodes, propEdges, propStages])
 
   useEffect(() => {
     const handleResize = () => setIsMobile(window.innerWidth < 768)
@@ -528,7 +737,13 @@ const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>(
         gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
         onCreated={() => onReady?.()}
       >
-        <MasterScene progress={progressRef} />
+        <MasterScene
+          progress={progressRef}
+          nodes={positionedNodes}
+          edges={positionedEdges}
+          keyframes={keyframes}
+          reducedMotion={reducedMotion}
+        />
       </Canvas>
     </div>
   )

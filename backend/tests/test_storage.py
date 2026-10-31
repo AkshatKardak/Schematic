@@ -9,7 +9,7 @@ def test_upload_url_generation():
     """Verify local upload URL generation."""
     s3_key = "test-project/test-uuid/logo.png"
     url = generate_presigned_put_url(s3_key)
-    assert url == f"/api/v1/assets/upload-file/{s3_key}"
+    assert url == f"/api/assets/upload-file/{s3_key}"
 
 
 def test_public_asset_url_formatting():

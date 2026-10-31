@@ -1,3 +1,5 @@
+import { useAuth } from '@clerk/clerk-react'
+import AuthTokenBridge from './components/AuthTokenBridge'
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './stores/authStore'
@@ -5,7 +7,6 @@ import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Examples from './pages/Examples'
-import Pricing from './pages/Pricing'
 import Dashboard from './pages/Dashboard'
 import CommandPalette from './components/CommandPalette'
 import ToastContainer from './components/ToastContainer'
@@ -20,8 +21,15 @@ const PresentationMode = lazy(() => import('./pages/PresentationMode'))
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard'))
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
-  const token = useAuthStore((s) => s.accessToken)
-  if (!token) return <Navigate to="/login" replace />
+  try {
+    const { isLoaded, isSignedIn } = useAuth()
+    const fallbackToken = useAuthStore((s) => s.accessToken)
+    if (!isLoaded) return <RouteFallback />
+    if (!isSignedIn && !fallbackToken) return <Navigate to="/login" replace />
+  } catch {
+    const token = useAuthStore.getState().accessToken
+    if (!token) return <Navigate to="/login" replace />
+  }
   return <>{children}</>
 }
 
@@ -36,12 +44,12 @@ function RouteFallback() {
 export default function App() {
   return (
     <Suspense fallback={<RouteFallback />}>
+      <AuthTokenBridge />
       <Routes>
       {/* Public marketing */}
       <Route path="/"           element={<Landing />} />
       <Route path="/templates"  element={<Templates />} />
       <Route path="/examples"   element={<Examples />} />
-      <Route path="/pricing"    element={<Pricing />} />
 
       {/* Auth */}
       <Route path="/login"    element={<Login />} />

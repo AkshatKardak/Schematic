@@ -12,6 +12,7 @@ import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 import useReducedMotion from '../hooks/useReducedMotion'
 import ExportModal from '../components/ExportModal'
 import XRScene from '../components/XRScene'
+import GraphFlow3DScene from '../components/GraphFlow3DScene'
 import { useSceneCollaboration } from '../hooks/useSceneCollaboration'
 import { CursorLayer } from '../components/CursorLayer'
 import { API_BASE_URL } from '../lib/api'
@@ -185,7 +186,7 @@ export default function Viewer() {
 
       <div className="sticky top-0 z-10 h-screen pointer-events-none">
         <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Viewer preview unavailable</div>}>
-          <StageScene stageCount={stageList.length} activeIdx={activeIdx} />
+          <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} />
         </CanvasErrorBoundary>
       </div>
 
