@@ -1079,7 +1079,7 @@ Staging          2026-03-04    Never        [Copy] [Revoke]
 10. ✅ Design System Tokens — 6 core semantic tokens (`tokens.css`), zero purple AI styling, zero arbitrary blurs
 11. ✅ Resilient AI Pipeline — Multi-provider cascade (Gemini + Groq → Template) with structured parsers
 12. ✅ Accessibility & Chaos Simulation — Deterministic simulation lab with 12 technical & a11y modes
-13. ✅ Trained ML Classifier — Scikit-learn GBDT on 8 topological graph features with 100% precision/recall
+13. ✅ Trained ML Classifier — Scikit-learn GBDT on 8 topological graph features with measured blast radius/throughput labels (92.8% precision, 96.9% recall, 94.8% F1)
 14. ✅ Grounded Conversational 3D Copilot — Grounded cascade answering from topology facts with camera highlight sync
 15. ✅ Hardened Storage & Asset Security — Authenticated streaming uploads, project ownership check, magic bytes, traversal guard
 16. ✅ Session-gated Collaboration & JWT Types — Strict access/refresh token differentiation, refresh rotation with jti, ownership-gated room joins
