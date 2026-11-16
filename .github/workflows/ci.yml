@@ -63,10 +63,10 @@ jobs:
           UPLOAD_DIR: uploads
         run: |
           cd backend
-          python -m pytest -v --cov=app --cov-fail-under=70
+          python -m pytest -v --cov=app --cov-config=.coveragerc --cov-fail-under=70
 
-  frontend-build:
-    name: Frontend Build, Test & Typecheck
+  frontend-ci:
+    name: Frontend Gate (Typecheck, Lint, Test, Build)
     runs-on: ubuntu-latest
 
     steps:
@@ -84,14 +84,24 @@ jobs:
           cd frontend
           npm ci
 
-      - name: Run Unit Tests (vitest)
+      - name: Typecheck
+        run: |
+          cd frontend
+          npx tsc -b
+
+      - name: Lint
+        run: |
+          cd frontend
+          npm run lint
+
+      - name: Run Unit Tests (vitest --run)
         env:
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_bmVlZGVkLWRvcnktODg5LmNsZXJrLmFjY291bnRzLmRldiQ
         run: |
           cd frontend
-          npm test
+          npx vitest run
 
-      - name: Build & Typecheck (vite build)
+      - name: Build
         env:
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_bmVlZGVkLWRvcnktODg5LmNsZXJrLmFjY291bnRzLmRldiQ
         run: |

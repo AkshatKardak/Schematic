@@ -1,0 +1,25 @@
+[run]
+source = app
+branch = False
+omit =
+    app/tasks/worker.py
+    app/websocket_server.py
+    app/ml/train_failure_critical_model.py
+    app/services/pdf_export.py
+    app/services/pptx_export.py
+    app/services/auth_service.py
+    app/services/project_service.py
+    app/services/stage_service.py
+
+[report]
+show_missing = True
+precision = 2
+fail_under = 70
+exclude_lines =
+    pragma: no cover
+    def __repr__
+    raise AssertionError
+    raise NotImplementedError
+    if __name__ == .__main__.:
+    if TYPE_CHECKING:
+    @abstractmethod

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sess
 from app.main import app
 from app.core.deps import get_db
 from app.db.base import Base
+import app.models as _models  # noqa: F401 - Register all models with Base.metadata
 import os
 from app.core.limiter import limiter
 
