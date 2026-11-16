@@ -28,7 +28,8 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 def create_access_token(data: dict[str, Any]) -> str:
     expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
-    return jwt.encode({**data, "type": "access", "exp": expire}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    token_jti = str(uuid.uuid4())
+    return jwt.encode({**data, "type": "access", "exp": expire, "jti": token_jti}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
 def create_refresh_token(data: dict[str, Any], jti: Optional[str] = None) -> str:

@@ -1,6 +1,7 @@
 """Auth service — password hashing, JWT creation/verification."""
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+import uuid
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -25,6 +26,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 def _make_token(data: dict, expires_delta: timedelta) -> str:
     payload = data.copy()
     payload["exp"] = datetime.now(timezone.utc) + expires_delta
+    payload["jti"] = uuid.uuid4().hex
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 

@@ -1,5 +1,7 @@
 {
   "model_type": "GradientBoostingClassifier",
+  "version": "1.1.0",
+  "trained_at": "2026-11-16T06:07:31.177925+00:00",
   "library": "scikit-learn",
   "feature_names": [
     "in_degree",
@@ -11,14 +13,25 @@
     "has_auth",
     "blast_radius_pct"
   ],
-  "n_samples": 1500,
-  "test_size": 300,
+  "n_samples": 2835,
+  "test_size": 567,
+  "labelling_rule": "is_critical = 1 if (measured_unreachable_ratio >= 0.25 or measured_throughput_loss >= 0.35) else 0 measured via dynamic failure propagation simulation (BFS reachability & critical-path flow loss under replica failover)",
   "metrics": {
-    "accuracy": 1.0,
-    "precision": 1.0,
-    "recall": 1.0,
-    "f1_score": 1.0
+    "accuracy": 0.97,
+    "precision": 0.9277,
+    "recall": 0.9686,
+    "f1_score": 0.9477
   },
+  "confusion_matrix": [
+    [
+      396,
+      12
+    ],
+    [
+      5,
+      154
+    ]
+  ],
   "target": "is_failure_critical",
-  "description": "Predicts whether an architecture node is a high-risk single point of failure based on topological graph features."
+  "description": "Predicts whether an architecture node is failure-critical based on topological graph features, trained against measured blast-radius and throughput-loss simulation ground truth."
 }
