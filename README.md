@@ -213,6 +213,35 @@ product/
 
 ## 🚀 Getting Started
 
+### ⚡ One-Command Docker Quickstart (Recommended)
+
+Schematic provides a one-command local startup via Docker Compose. This boots the PostgreSQL 16 database, runs Alembic migrations automatically, starts the FastAPI backend, and serves the React 19 frontend:
+
+```bash
+# Start all services (PostgreSQL, FastAPI Backend, React Frontend)
+docker compose up --build
+```
+
+Once initialized:
+- **Frontend App**: [http://localhost:5173](http://localhost:5173)
+- **Backend API**: [http://localhost:8000](http://localhost:8000)
+- **API Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
+- **PostgreSQL**: `localhost:5432` (`postgres` / `postgrespassword` / `schematic`)
+
+To run in detached background mode:
+```bash
+docker compose up -d
+```
+
+To shut down the stack:
+```bash
+docker compose down
+```
+
+---
+
+### Local Development Setup (Without Docker)
+
 ### 1. Backend Setup
 
 > **Supported Python Version**: Python 3.11+ (Python 3.11 or 3.12 recommended).
