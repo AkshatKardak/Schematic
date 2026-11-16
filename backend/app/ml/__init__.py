@@ -13,7 +13,11 @@ from app.ml.graph_intelligence import (
 )
 from app.ml.anomaly_detector import AnomalyDetector, TelemetryDataPoint, AnomalyReport
 from app.ml.recommendation_engine import RecommendationEngine
-from app.ml.classifier import predict_node_criticality
+from app.ml.classifier import (
+    predict_node_criticality,
+    get_model_metadata,
+    get_model_version,
+)
 
 
 def analyze_architecture(
@@ -100,6 +104,7 @@ def analyze_architecture(
         "blast_radii": analysis.blast_radii,
         "recommendations": recommendations,
         "ml_failure_predictions": ml_failure_predictions,
+        "ml_model_version": get_model_version(),
         "node_count": len(nodes),
         "edge_count": len(edges),
     }
@@ -115,5 +120,7 @@ __all__ = [
     "AnomalyReport",
     "RecommendationEngine",
     "predict_node_criticality",
+    "get_model_metadata",
+    "get_model_version",
     "analyze_architecture",
 ]

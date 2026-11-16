@@ -12,6 +12,7 @@ from app.api.ai import router as ai_router
 from app.api.simulations import router as simulations_router
 from app.api.collaboration import router as collaboration_router
 from app.api.export import router as export_router
+from app.api.ml import router as ml_router
 
 api_router = APIRouter()
 
@@ -28,6 +29,7 @@ api_router.include_router(ai_router, prefix="/ai", tags=["ai"])
 api_router.include_router(simulations_router, tags=["simulations"])
 api_router.include_router(collaboration_router, tags=["collaboration"])
 api_router.include_router(export_router, tags=["export"])
+api_router.include_router(ml_router, prefix="/ml", tags=["ml"])
 
 # Graceful deprecation handler for any cached client requests
 @api_router.get("/billing/plans", include_in_schema=False)

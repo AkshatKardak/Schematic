@@ -3,6 +3,7 @@
 Inference engine loading the trained Gradient-Boosted Decision Tree (GBDT) model
 to predict component failure criticality from topological graph features.
 """
+import json
 import logging
 from pathlib import Path
 from typing import Any, Optional
@@ -12,7 +13,32 @@ import joblib
 logger = logging.getLogger(__name__)
 
 MODEL_PATH = Path(__file__).resolve().parent / "models" / "failure_critical_model.joblib"
+METADATA_PATH = Path(__file__).resolve().parent / "models" / "model_metadata.json"
 _model_instance = None
+_metadata_cache = None
+
+
+def get_model_metadata() -> dict[str, Any]:
+    """Load and cache model metadata from model_metadata.json."""
+    global _metadata_cache
+    if _metadata_cache is None:
+        if METADATA_PATH.exists():
+            try:
+                with open(METADATA_PATH, "r", encoding="utf-8") as f:
+                    _metadata_cache = json.load(f)
+            except Exception as exc:
+                logger.warning("Failed to load ML model metadata from %s: %s", METADATA_PATH, exc)
+                _metadata_cache = {}
+        else:
+            logger.warning("ML model metadata artifact not found at %s", METADATA_PATH)
+            _metadata_cache = {}
+    return _metadata_cache
+
+
+def get_model_version() -> str:
+    """Return active model version identifier from metadata."""
+    meta = get_model_metadata()
+    return meta.get("version", "1.1.0")
 
 
 def get_classifier():
@@ -22,7 +48,11 @@ def get_classifier():
         if MODEL_PATH.exists():
             try:
                 _model_instance = joblib.load(MODEL_PATH)
-                logger.info("Loaded trained failure-critical ML model from %s", MODEL_PATH)
+                logger.info(
+                    "Loaded trained failure-critical ML model from %s (version %s)",
+                    MODEL_PATH,
+                    get_model_version(),
+                )
             except Exception as exc:
                 logger.warning("Failed to load ML model from %s: %s. Using heuristic fallback.", MODEL_PATH, exc)
         else:
@@ -50,6 +80,7 @@ def predict_node_criticality(
     Returns per-node failure probability, classification, and top risk factors.
     """
     clf = get_classifier()
+    model_version = get_model_version()
 
     # Build lookup dictionaries from analysis
     pagerank_map = getattr(analysis, "pagerank_scores", {}) or {}
@@ -126,12 +157,22 @@ def predict_node_criticality(
         if node_id in bottleneck_ids:
             risk_factors.append("Traffic bottleneck choke point")
 
+        logger.info(
+            "ML failure prediction: model_version=%s node_id=%s is_critical=%s failure_probability=%.4f confidence=%.4f",
+            model_version,
+            node_id,
+            is_critical,
+            prob_critical,
+            confidence,
+        )
+
         predictions.append({
             "node_id": node_id,
             "title": title,
             "is_failure_critical": is_critical,
             "failure_probability": round(prob_critical, 3),
             "confidence": round(confidence, 3),
+            "model_version": model_version,
             "risk_factors": risk_factors,
             "features": {
                 "in_degree": in_degree,

@@ -98,3 +98,29 @@ def test_analyze_architecture_returns_ml_predictions():
         assert "failure_probability" in p
         assert "confidence" in p
         assert "risk_factors" in p
+        assert "model_version" in p
+
+
+def test_prediction_logs_and_returns_model_version(caplog):
+    """Assert model version is logged with each prediction and returned in prediction payloads."""
+    import logging
+    caplog.set_level(logging.INFO)
+
+    nodes = [
+        ArchitectureNode(id="gw", title="Gateway", redundancy=1),
+    ]
+    edges = []
+    analyzer = TopologyGraphAnalyzer(nodes, edges)
+    analysis = analyzer.analyze()
+
+    predictions = predict_node_criticality(nodes, analysis)
+    assert len(predictions) == 1
+    assert "model_version" in predictions[0]
+    assert predictions[0]["model_version"] == "1.1.0"
+
+    # Assert model version appears in log records
+    matching_logs = [
+        r for r in caplog.records
+        if "ML failure prediction" in r.message and "model_version=1.1.0" in r.message
+    ]
+    assert len(matching_logs) >= 1
