@@ -1,7 +1,7 @@
 {
   "model_type": "GradientBoostingClassifier",
   "version": "1.1.0",
-  "trained_at": "2026-11-23T04:16:40.263464+00:00",
+  "trained_at": "2026-11-23T04:20:05.640473+00:00",
   "library": "scikit-learn",
   "feature_names": [
     "in_degree",
@@ -15,7 +15,7 @@
   ],
   "n_samples": 2835,
   "test_size": 567,
-  "labelling_rule": "is_critical = 1 if (measured_unreachable_ratio >= 0.25 or measured_throughput_loss >= 0.35) else 0 measured via dynamic failure propagation simulation (BFS reachability & critical-path flow loss under replica failover)",
+  "labelling_rule": "Dynamic failure propagation simulation with replica failover physics: for redundancy <= 1, measures raw downstream unreachable fraction and throughput loss upon node removal; for multi-replica clusters (redundancy > 1), failover replicas absorb failure (measured_unreachable = 0.0, measured_throughput_loss = raw_throughput_loss / redundancy). Label is_critical = 1 if (measured_unreachable >= 0.25 or measured_throughput_loss >= 0.35) else 0.",
   "metrics": {
     "accuracy": 0.97,
     "precision": 0.9277,

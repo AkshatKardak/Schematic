@@ -37,8 +37,10 @@ from app.ml.graph_intelligence import compute_betweenness_centrality
 
 MODEL_VERSION = "1.1.0"
 LABELLING_RULE = (
-    "is_critical = 1 if (measured_unreachable_ratio >= 0.25 or measured_throughput_loss >= 0.35) else 0 "
-    "measured via dynamic failure propagation simulation (BFS reachability & critical-path flow loss under replica failover)"
+    "Dynamic failure propagation simulation with replica failover physics: for redundancy <= 1, measures raw downstream "
+    "unreachable fraction and throughput loss upon node removal; for multi-replica clusters (redundancy > 1), failover replicas "
+    "absorb failure (measured_unreachable = 0.0, measured_throughput_loss = raw_throughput_loss / redundancy). "
+    "Label is_critical = 1 if (measured_unreachable >= 0.25 or measured_throughput_loss >= 0.35) else 0."
 )
 
 
