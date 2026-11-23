@@ -1,0 +1,15 @@
+target-version = "py312"
+line-length = 120
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes
+]
+ignore = [
+    "E501",  # line length (handled by line-length 120 / formatting)
+    "E402",  # module import not at top of file
+    "E741",  # ambiguous variable name
+    "W291",  # trailing whitespace (e.g. PDF xref tables)
+]

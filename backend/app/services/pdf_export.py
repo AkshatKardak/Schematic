@@ -49,13 +49,6 @@ def generate_scene_pdf(scene_data: Dict[str, Any], include_qr: bool = True, qr_u
             leading=14,
             textColor=colors.HexColor("#30465C"),
         )
-        code_style = ParagraphStyle(
-            "SchematicCode",
-            parent=styles["Code"],
-            fontSize=9,
-            leading=12,
-            textColor=colors.HexColor("#1A2530"),
-        )
 
         elements = []
 

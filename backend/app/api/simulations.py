@@ -1,5 +1,5 @@
 import logging
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 from app.core.deps import get_db, get_current_user
 from app.core.auth_deps import get_scene_for_user, get_simulation_for_user
 from app.models.user import User
-from app.models.simulation import SimulationDefinition, SimulationRun, SimulationEvent
+from app.models.simulation import SimulationRun, SimulationEvent
 from app.schemas.simulation import (
     SimulationCreate,
     SimulationResponse,

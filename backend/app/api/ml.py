@@ -1,7 +1,7 @@
 """Machine Learning model metadata and inference endpoints."""
 from typing import Any
 from fastapi import APIRouter
-from app.ml.classifier import get_model_metadata, get_model_version
+from app.ml.classifier import get_model_metadata
 
 router = APIRouter()
 

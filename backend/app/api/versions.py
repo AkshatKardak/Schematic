@@ -1,15 +1,14 @@
 import logging
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlalchemy import select
 from pydantic import BaseModel
 from typing import Any, Optional
 
 from app.core.deps import get_db, get_current_user
 from app.core.auth_deps import get_scene_for_user, get_version_for_user
 from app.models.user import User
-from app.models.scene import Scene
 from app.models.scene_version import SceneVersion
 from app.services.version_diff import compute_version_diff, restore_version_as_new_draft
 

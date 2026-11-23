@@ -1,8 +1,16 @@
+from __future__ import annotations
+
 import uuid
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 from sqlalchemy import String, Integer, DateTime, ForeignKey, JSON
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.project import Project
+    from app.models.stage import Stage
+    from app.models.analytics_event import AnalyticsEvent
 
 class Scene(Base):
     __tablename__ = "scenes"

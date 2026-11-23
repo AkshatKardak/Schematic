@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 logging.basicConfig(
@@ -67,9 +67,6 @@ class ApiV1RedirectMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-import os
-from pathlib import Path
-from fastapi.staticfiles import StaticFiles
 
 try:
     from app.core.config import settings

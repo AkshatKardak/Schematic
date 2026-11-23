@@ -1,14 +1,12 @@
 """Analytics service — event ingestion, presentation intelligence, funnel aggregation, and recommendations."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 from sqlalchemy import select, func, distinct
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.analytics_event import AnalyticsEvent
 from app.models.viewer_feedback import ViewerFeedback
 from app.models.scene import Scene
-from app.models.stage import Stage
-from app.models.project import Project
-from app.schemas.analytics import AnalyticsEventCreate, ViewerFeedbackCreate, FunnelStage, RecommendationItem
+from app.schemas.analytics import AnalyticsEventCreate, ViewerFeedbackCreate
 
 
 async def log_event(

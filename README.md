@@ -92,7 +92,7 @@ Every topology is calculated mathematically as a 3D spatial curve:
 | **Observability & Metrics** | ✅ Shipped | Prometheus instrumentation (`/metrics` endpoint: request duration, AI latency & fallback rate, active WebSockets) + OpenTelemetry tracing |
 | **Background Task Queue** | ✅ Shipped | Async `arq` job queue with Redis for decoupled AI scene generation |
 | **Dark Blueprint CAD Design System** | ✅ Shipped | 6 semantic tokens (`--blueprint-ink`, `--blueprint-paper`, `--chalk-line`, `--graphite-text`, `--brass-accent`, `--signal-cyan`), zero purple aesthetic, zero arbitrary blurs |
-| **Testing & CI Verification** | ✅ Shipped | 87 backend pytest suites (71.5% coverage), 16 Vitest unit tests, Playwright smoke tests, GitHub Actions CI with Postgres 16 container & Alembic migrations |
+| **Testing & CI Verification** | ✅ Shipped | 112 backend pytest tests (63% unfiltered coverage across all modules; 71.4% core API coverage with .coveragerc exclusions), 86 Vitest unit tests, Playwright smoke tests, GitHub Actions CI with Postgres 16 container & Alembic migrations |
 | **Real-Time Collaboration** | ✅ Shipped | WebSocket server-side token identity derivation, scene ownership auth, channel broadcasting, and heartbeat connection pruning |
 | **Distributed Telemetry Backends** | 🔄 In Progress | OTLP exporter endpoints for Jaeger / Grafana Tempo |
 | **Bidirectional Git Branching** | 📋 Planned | Native GitHub / GitLab branch sync and visual architecture pull request diffing |
@@ -164,7 +164,7 @@ product/
 │   │   ├── services/              # Business logic & AI multi-provider pipeline
 │   │   ├── tasks/                 # Arq async background task queue & worker
 │   │   └── main.py                # FastAPI entrypoint, Prometheus metrics & static mounts
-│   ├── tests/                     # 87 Pytest test suites (>= 70% coverage enforced, 71.5% achieved)
+│   ├── tests/                     # 112 Pytest tests (63% unfiltered coverage across all modules; 71.4% with .coveragerc)
 │   └── requirements.txt           # Python backend dependencies
 └── frontend/
     ├── src/
@@ -375,6 +375,9 @@ Run with coverage enforcement:
 ```bash
 python -m pytest -v --cov=app --cov-fail-under=70
 ```
+
+> [!NOTE]
+> The backend CI enforces a strict 70% coverage gate (`--cov-fail-under=70` configured via `.coveragerc`), achieving **71.4%** coverage across core API and domain modules. An unfiltered run across every module in the repository without exclusions produces **63%** coverage.
 
 #### Frontend Test Suite
 ```bash

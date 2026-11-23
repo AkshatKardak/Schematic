@@ -1,7 +1,7 @@
 import logging
 from typing import Optional, Literal
 from fastapi import APIRouter, HTTPException, Response, Depends, Request, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_db, get_current_user

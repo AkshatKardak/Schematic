@@ -1,14 +1,12 @@
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 
 from app.core.limiter import limiter
 from app.core.security import decode_access_token
 from app.core.deps import get_db, get_current_user
 from app.core.auth_deps import get_project_for_user, get_generation_for_user
 from app.models.user import User
-from app.models.ai_generation import AiGenerationJob
 from app.schemas.ai_generation import (
     AiGenerationCreate,
     AiGenerationResponse,

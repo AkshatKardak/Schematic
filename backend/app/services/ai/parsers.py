@@ -1,7 +1,6 @@
 import logging
 import re
-import json
-from typing import Dict, Any, List, Optional, Set, Tuple
+from typing import Dict, List, Tuple
 import yaml
 import sqlglot
 from sqlglot import exp
@@ -59,7 +58,7 @@ def parse_openapi_spec(content: str, visual_style: str = "modern_dark") -> AiInt
                 summary = op_data.get("summary") or op_data.get("operationId") or f"{method.upper()} {path}"
             else:
                 summary = f"{method.upper()} {path}"
-            
+
             if resource_name not in resources:
                 resources[resource_name] = []
             resources[resource_name].append((method.upper(), path, summary))
@@ -67,7 +66,6 @@ def parse_openapi_spec(content: str, visual_style: str = "modern_dark") -> AiInt
     # Build nodes & connections
     nodes_map: Dict[str, StageNodeSchema] = {}
     connections: List[StageConnectionSchema] = []
-    source_refs: List[AiSourceReferenceSchema] = []
 
     # Gateway node
     gw_id = "node_gateway"

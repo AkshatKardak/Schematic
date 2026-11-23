@@ -75,3 +75,7 @@ async def test_background_generation_queue_dispatch(client: AsyncClient):
     assert poll_res.status_code == 200
     poll_data = poll_res.json()
     assert poll_data["id"] == job_id
+
+    # Allow background in-process queue task to complete cleanly
+    import asyncio
+    await asyncio.sleep(0.5)

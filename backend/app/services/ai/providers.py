@@ -11,7 +11,7 @@ import logging
 import json
 import re
 import asyncio
-from typing import Protocol, Dict, Any, List, Optional
+from typing import Protocol, Dict, Any, Optional
 import httpx
 
 from app.core.config import settings

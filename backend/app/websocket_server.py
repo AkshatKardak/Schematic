@@ -16,7 +16,7 @@ import time
 import asyncio
 import hashlib
 from typing import Dict, Set, Any, Optional
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket
 
 from app.core.config import settings
 

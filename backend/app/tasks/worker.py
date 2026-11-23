@@ -21,7 +21,7 @@ async def process_ai_generation(ctx: dict[str, Any], job_id: str) -> dict[str, A
         if not job:
             logger.error("Job %s not found in database", job_id)
             return {"status": "not_found", "job_id": job_id}
-        
+
         updated_job = await run_ai_generation_job(db, job)
         await db.commit()
         return {"status": updated_job.status, "job_id": job_id}

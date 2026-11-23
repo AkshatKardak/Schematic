@@ -231,9 +231,11 @@ describe('Fix 20: Scene Builder Automation & One-Shot Flow', () => {
       })
 
       // Title input is editable and pre-filled with starter architecture
-      const titleInputs = screen.getAllByPlaceholderText('Stage Title')
-      expect(titleInputs.length).toBeGreaterThanOrEqual(2)
-      expect((titleInputs[0] as HTMLInputElement).value).toContain('Autonomous Drone Fleet')
+      await waitFor(() => {
+        const titleInputs = screen.getAllByPlaceholderText('Stage Title')
+        expect(titleInputs.length).toBeGreaterThanOrEqual(2)
+        expect((titleInputs[0] as HTMLInputElement).value).toContain('Autonomous Drone Fleet')
+      })
 
       // Description is populated
       const descInputs = screen.getAllByPlaceholderText(/Stage description/i)

@@ -15,7 +15,7 @@ async def get_queue_pool() -> Optional[ArqRedis]:
     global _arq_pool
     if _arq_pool is not None:
         return _arq_pool
-    
+
     redis_url = getattr(settings, "REDIS_URL", "redis://localhost:6379/0")
     try:
         from urllib.parse import urlparse
@@ -45,7 +45,7 @@ async def enqueue_ai_generation_job(job_id: str) -> str:
                 return job.job_id
         except Exception as exc:
             logger.warning("Failed to enqueue into arq (%s); executing via asyncio background task.", exc)
-    
+
     # In-process asynchronous task fallback
     asyncio.create_task(_run_in_process_job(job_id))
     return f"async-{job_id}"

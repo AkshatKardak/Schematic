@@ -1,7 +1,5 @@
-import os
 import uuid
 import logging
-from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession

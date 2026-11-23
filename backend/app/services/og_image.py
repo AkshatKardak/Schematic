@@ -1,13 +1,10 @@
 """Open Graph Image Generator for 3D System Scenes.
 Generates an industrial, high-precision 1200x630 blueprint preview image in PNG format."""
-import os
 import io
 import logging
 from typing import Any, Optional
-from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
-from app.core.config import settings
 from app.services.asset_service import UPLOAD_DIR
 
 logger = logging.getLogger(__name__)

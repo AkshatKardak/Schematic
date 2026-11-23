@@ -1,4 +1,4 @@
-from typing import Any, Dict, List
+from typing import Any
 from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func

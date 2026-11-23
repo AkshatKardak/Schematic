@@ -66,7 +66,7 @@ class RecommendationEngine:
                     f"'{bn['title']}' experiences high fan-in ({bn['traffic_fan_in']}) and fan-out ({bn['traffic_fan_out']})."
                 ),
                 "actionable_step": (
-                    f"Insert an in-memory Redis/Memcached cache layer or read-replica pool to offload repeat queries."
+                    "Insert an in-memory Redis/Memcached cache layer or read-replica pool to offload repeat queries."
                 ),
                 "auto_fix_patch": {
                     "type": "insert_cache",

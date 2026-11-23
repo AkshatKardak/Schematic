@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.websocket_server import collab_manager
-from app.core.security import decode_token, decode_access_token
+from app.core.security import decode_access_token
 from app.core.deps import get_current_user, get_db
 from app.models.user import User
 from app.db.session import async_session_factory

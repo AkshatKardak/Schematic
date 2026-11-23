@@ -6,7 +6,7 @@ from app.db.base import Base
 
 class Project(Base):
     __tablename__ = 'projects'
-    
+
     id = Column(Integer, primary_key=True)
     owner_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     name = Column(String(255), nullable=False)
@@ -15,7 +15,7 @@ class Project(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     share_slug = Column(String(36), unique=True, nullable=True)
-    
+
     # Relationships
     owner = relationship("User", back_populates="projects")
     scenes = relationship("Scene", back_populates="project", cascade="all, delete-orphan")

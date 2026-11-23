@@ -1,10 +1,5 @@
 import logging
-from typing import Protocol, Dict, Any, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.ai_generation import AiGenerationJob
-from app.models.scene import Scene
-from app.schemas.ai_generation import AiIntermediateRepresentation
 from app.services.ai.providers import (
     AIProvider,
     GeminiProvider,

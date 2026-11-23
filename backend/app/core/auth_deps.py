@@ -7,7 +7,7 @@ from app.models.stage import Stage
 from app.models.scene_version import SceneVersion
 from app.models.asset import Asset
 from app.models.ai_generation import AiGenerationJob
-from app.models.simulation import SimulationDefinition, SimulationRun
+from app.models.simulation import SimulationDefinition
 
 
 def parse_int_id(val: int | str, item_name: str = "Resource") -> int:

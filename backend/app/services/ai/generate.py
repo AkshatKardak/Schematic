@@ -10,18 +10,12 @@ from app.models.scene import Scene
 from app.models.stage import Stage
 from app.schemas.ai_generation import (
     AiIntermediateRepresentation,
-    AiSceneIntermediate,
-    AiStageIntermediate,
     StageNodeSchema,
     StageConnectionSchema,
-    AiSourceReferenceSchema,
 )
 from app.services.ai.providers import (
     AIProvider,
     CompositeAIProvider,
-    GeminiProvider,
-    GroqProvider,
-    TemplateProvider,
 )
 from app.services.ai_scene_generation import (
     GeneratedNode,

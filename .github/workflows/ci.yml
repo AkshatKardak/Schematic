@@ -43,7 +43,7 @@ jobs:
 
       - name: Run Linter (ruff)
         run: |
-          ruff check backend/app --exit-zero
+          ruff check backend/app
 
       - name: Run Database Migrations
         env:
