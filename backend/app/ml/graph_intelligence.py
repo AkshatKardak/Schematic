@@ -44,6 +44,57 @@ class GraphAnalysisResult:
     reliability_score: float
     security_score: float
     scalability_score: float
+    betweenness_scores: dict[str, float] = field(default_factory=dict)
+
+
+def compute_betweenness_centrality(
+    nodes: list[Any] | int,
+    adj: dict[Any, list[Any]],
+) -> dict[Any, float]:
+    """Brandes algorithm for shortest-path betweenness centrality on directed graphs."""
+    if isinstance(nodes, int):
+        node_list: list[Any] = list(range(nodes))
+    else:
+        node_list = list(nodes)
+
+    n_nodes = len(node_list)
+    if n_nodes == 0:
+        return {}
+    if n_nodes <= 2:
+        return {i: 0.0 for i in node_list}
+
+    cb: dict[Any, float] = {i: 0.0 for i in node_list}
+    for s in node_list:
+        stack: list[Any] = []
+        predecessors: dict[Any, list[Any]] = {w: [] for w in node_list}
+        sigma = {w: 0 for w in node_list}
+        sigma[s] = 1
+        dist = {w: -1 for w in node_list}
+        dist[s] = 0
+        queue = [s]
+
+        while queue:
+            v = queue.pop(0)
+            stack.append(v)
+            for w in adj.get(v, []):
+                if dist.get(w, -1) < 0:
+                    queue.append(w)
+                    dist[w] = dist[v] + 1
+                if dist.get(w, -1) == dist[v] + 1:
+                    sigma[w] += sigma[v]
+                    predecessors[w].append(v)
+
+        delta: dict[Any, float] = {w: 0.0 for w in node_list}
+        while stack:
+            w = stack.pop()
+            for v in predecessors[w]:
+                if sigma[w] > 0:
+                    delta[v] += (sigma[v] / sigma[w]) * (1.0 + delta[w])
+            if w != s:
+                cb[w] += delta[w]
+
+    scale = (n_nodes - 1) * (n_nodes - 2) if n_nodes > 2 else 1.0
+    return {i: round(cb[i] / max(1.0, float(scale)), 4) for i in node_list}
 
 
 class TopologyGraphAnalyzer:
@@ -291,9 +342,14 @@ class TopologyGraphAnalyzer:
 
         return blast_radii
 
+    def compute_betweenness(self) -> dict[str, float]:
+        """Compute Brandes shortest-path betweenness centrality scores for all nodes."""
+        return compute_betweenness_centrality(list(self.nodes.keys()), self.adj)
+
     def analyze(self) -> GraphAnalysisResult:
         """Run complete topological analysis suite."""
         pagerank = self.compute_pagerank()
+        betweenness = self.compute_betweenness()
         spofs = self.detect_spofs()
         bottlenecks = self.detect_bottlenecks()
         cycles = self.detect_cycles()
@@ -316,7 +372,7 @@ class TopologyGraphAnalyzer:
                 sec_score -= 15.0
             else:
                 sec_score -= 5.0
-        sec_score = max(10.0, min(100.0, sec_score))
+            sec_score = max(10.0, min(100.0, sec_score))
 
         # Scalability Score
         scale_score = 100.0
@@ -333,4 +389,5 @@ class TopologyGraphAnalyzer:
             reliability_score=round(rel_score, 1),
             security_score=round(sec_score, 1),
             scalability_score=round(scale_score, 1),
+            betweenness_scores=betweenness,
         )

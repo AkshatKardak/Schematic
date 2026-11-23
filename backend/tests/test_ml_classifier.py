@@ -7,6 +7,7 @@ from app.ml.graph_intelligence import (
     ArchitectureNode,
     ArchitectureEdge,
     TopologyGraphAnalyzer,
+    compute_betweenness_centrality,
 )
 from app.ml import analyze_architecture
 
@@ -124,3 +125,40 @@ def test_prediction_logs_and_returns_model_version(caplog):
         if "ML failure prediction" in r.message and "model_version=1.1.0" in r.message
     ]
     assert len(matching_logs) >= 1
+
+
+def test_serving_and_training_paths_compute_identical_betweenness():
+    """Assert that the serving path and the training path compute betweenness identically for any architecture."""
+    node_ids = ["ingress", "gateway", "service_a", "sink_1", "sink_2"]
+    adj_int = {
+        0: [1],
+        1: [2, 4],
+        2: [3],
+        3: [],
+        4: [],
+    }
+    # Training path calculation
+    bw_training = compute_betweenness_centrality(len(node_ids), adj_int)
+
+    # Serving path calculation
+    nodes = [
+        ArchitectureNode(id=nid, title=nid.title(), role="service") for nid in node_ids
+    ]
+    edges = [
+        ArchitectureEdge(source_id="ingress", target_id="gateway"),
+        ArchitectureEdge(source_id="gateway", target_id="service_a"),
+        ArchitectureEdge(source_id="service_a", target_id="sink_1"),
+        ArchitectureEdge(source_id="gateway", target_id="sink_2"),
+    ]
+    analyzer = TopologyGraphAnalyzer(nodes, edges)
+    analysis = analyzer.analyze()
+    predictions = predict_node_criticality(nodes, analysis)
+
+    pred_features_by_id = {p["node_id"]: p["features"] for p in predictions}
+
+    for i, nid in enumerate(node_ids):
+        training_val = bw_training[i]
+        serving_val = pred_features_by_id[nid]["betweenness"]
+        assert serving_val == training_val, (
+            f"Mismatch for node '{nid}': serving got {serving_val}, training got {training_val}"
+        )

@@ -10,6 +10,7 @@ from app.ml.graph_intelligence import (
     ArchitectureEdge,
     GraphAnalysisResult,
     TopologyGraphAnalyzer,
+    compute_betweenness_centrality,
 )
 from app.ml.anomaly_detector import AnomalyDetector, TelemetryDataPoint, AnomalyReport
 from app.ml.recommendation_engine import RecommendationEngine
@@ -97,6 +98,7 @@ def analyze_architecture(
             (analysis.reliability_score + analysis.security_score + analysis.scalability_score) / 3.0, 1
         ),
         "pagerank_scores": analysis.pagerank_scores,
+        "betweenness_scores": analysis.betweenness_scores,
         "spof_nodes": analysis.spof_nodes,
         "bottleneck_nodes": analysis.bottleneck_nodes,
         "circular_dependencies": analysis.circular_dependencies,
@@ -115,6 +117,7 @@ __all__ = [
     "ArchitectureEdge",
     "GraphAnalysisResult",
     "TopologyGraphAnalyzer",
+    "compute_betweenness_centrality",
     "AnomalyDetector",
     "TelemetryDataPoint",
     "AnomalyReport",

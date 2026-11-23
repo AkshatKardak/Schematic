@@ -1,7 +1,7 @@
 {
   "model_type": "GradientBoostingClassifier",
   "version": "1.1.0",
-  "trained_at": "2026-11-16T06:07:31.177925+00:00",
+  "trained_at": "2026-11-23T04:16:40.263464+00:00",
   "library": "scikit-learn",
   "feature_names": [
     "in_degree",

@@ -33,47 +33,13 @@ FEATURE_NAMES = [
     "blast_radius_pct",
 ]
 
+from app.ml.graph_intelligence import compute_betweenness_centrality
+
 MODEL_VERSION = "1.1.0"
 LABELLING_RULE = (
     "is_critical = 1 if (measured_unreachable_ratio >= 0.25 or measured_throughput_loss >= 0.35) else 0 "
     "measured via dynamic failure propagation simulation (BFS reachability & critical-path flow loss under replica failover)"
 )
-
-
-def compute_betweenness_centrality(n_nodes: int, adj: dict[int, list[int]]) -> dict[int, float]:
-    """Brandes algorithm for shortest-path betweenness centrality on directed graphs."""
-    cb = {i: 0.0 for i in range(n_nodes)}
-    for s in range(n_nodes):
-        stack: list[int] = []
-        predecessors: dict[int, list[int]] = {w: [] for w in range(n_nodes)}
-        sigma = {w: 0 for w in range(n_nodes)}
-        sigma[s] = 1
-        dist = {w: -1 for w in range(n_nodes)}
-        dist[s] = 0
-        queue = [s]
-
-        while queue:
-            v = queue.pop(0)
-            stack.append(v)
-            for w in adj.get(v, []):
-                if dist[w] < 0:
-                    queue.append(w)
-                    dist[w] = dist[v] + 1
-                if dist[w] == dist[v] + 1:
-                    sigma[w] += sigma[v]
-                    predecessors[w].append(v)
-
-        delta = {w: 0.0 for w in range(n_nodes)}
-        while stack:
-            w = stack.pop()
-            for v in predecessors[w]:
-                if sigma[w] > 0:
-                    delta[v] += (sigma[v] / sigma[w]) * (1.0 + delta[w])
-            if w != s:
-                cb[w] += delta[w]
-
-    scale = (n_nodes - 1) * (n_nodes - 2) if n_nodes > 2 else 1.0
-    return {i: round(cb[i] / max(1.0, float(scale)), 4) for i in range(n_nodes)}
 
 
 def compute_pagerank(n_nodes: int, adj: dict[int, list[int]], damping: float = 0.85, max_iter: int = 50) -> dict[int, float]:

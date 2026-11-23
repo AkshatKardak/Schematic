@@ -84,9 +84,23 @@ def predict_node_criticality(
 
     # Build lookup dictionaries from analysis
     pagerank_map = getattr(analysis, "pagerank_scores", {}) or {}
+    betweenness_map = getattr(analysis, "betweenness_scores", {}) or {}
     blast_radii = getattr(analysis, "blast_radii", {}) or {}
     bottleneck_ids = {b["node_id"] for b in getattr(analysis, "bottleneck_nodes", [])}
     spof_ids = {s["node_id"] for s in getattr(analysis, "spof_nodes", [])}
+
+    if not betweenness_map:
+        from app.ml.graph_intelligence import compute_betweenness_centrality
+        node_ids = [getattr(n, "id", "") for n in nodes]
+        edges = getattr(analysis, "edges", None)
+        if edges:
+            adj = {nid: [] for nid in node_ids}
+            for e in edges:
+                if e.source_id in adj:
+                    adj[e.source_id].append(e.target_id)
+            betweenness_map = compute_betweenness_centrality(node_ids, adj)
+        elif hasattr(analysis, "adj"):
+            betweenness_map = compute_betweenness_centrality(node_ids, getattr(analysis, "adj"))
 
     predictions = []
 
@@ -112,7 +126,7 @@ def predict_node_criticality(
             in_degree = 1.0
             out_degree = 1.0
 
-        betweenness = 0.85 if node_id in bottleneck_ids or node_id in spof_ids else 0.15
+        betweenness = float(betweenness_map.get(node_id, 0.0))
         pagerank = float(pagerank_map.get(node_id, 0.5))
         blast_pct = float(blast_radii.get(node_id, {}).get("impact_percentage", 0.0))
 
