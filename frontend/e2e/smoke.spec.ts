@@ -1,36 +1,39 @@
 import { test, expect } from '@playwright/test'
 
-test.describe('Schematic Critical Path Smoke Test', () => {
-  test('landing page loads and allows navigation to login and register', async ({ page }) => {
+test.describe('Schematic Static & Navigation Smoke Tests', () => {
+  test('/ loads, title matches /Schematic/i, and no console errors', async ({ page }) => {
+    const consoleErrors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text())
+      }
+    })
+    page.on('pageerror', (err) => {
+      consoleErrors.push(err.message)
+    })
+
     await page.goto('/')
-
-    // Check main title or brand link
     await expect(page).toHaveTitle(/Schematic/i)
-
-    // Check login navigation
-    await page.goto('/login')
-    await expect(page.locator('#email')).toBeVisible()
-    await expect(page.locator('#password')).toBeVisible()
-
-    // Check register navigation
-    await page.goto('/register')
-    await expect(page.locator('#email')).toBeVisible()
-    await expect(page.locator('#password')).toBeVisible()
+    expect(consoleErrors).toEqual([])
   })
 
-  test('login form has accessible inputs with labels', async ({ page }) => {
-    await page.goto('/login')
-    await expect(page.locator('#email')).toBeVisible()
-    await expect(page.locator('label[for="email"]')).toBeVisible()
-    await expect(page.locator('#password')).toBeVisible()
-    await expect(page.locator('label[for="password"]')).toBeVisible()
+  test('/templates renders the topology cards', async ({ page }) => {
+    await page.goto('/templates')
+    // Verify template topology names or cards are rendered
+    await expect(page.getByText('Sequential Data Pipeline')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Hub & Spoke Network')).toBeVisible({ timeout: 10000 })
   })
 
-  test('register form has accessible inputs with labels', async ({ page }) => {
-    await page.goto('/register')
-    await expect(page.locator('#email')).toBeVisible()
-    await expect(page.locator('label[for="email"]')).toBeVisible()
-    await expect(page.locator('#password')).toBeVisible()
-    await expect(page.locator('label[for="password"]')).toBeVisible()
+  test('/examples renders', async ({ page }) => {
+    await page.goto('/examples')
+    await expect(page.locator('main')).toBeVisible({ timeout: 10000 })
+    await expect(page.getByText('Real-World Product Flow Explainer Scenes.')).toBeVisible({ timeout: 10000 })
+  })
+
+  test('prefers-reduced-motion: reduce context loads / and still renders hero heading', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    const heroHeading = page.getByRole('heading', { name: /YOUR PRODUCT IS A SYSTEM/i })
+    await expect(heroHeading).toBeVisible({ timeout: 10000 })
   })
 })

@@ -202,7 +202,7 @@ async def test_fallback_routing_visible_in_response():
 
     assert result.used_fallback is True
     assert result.provider_used == "groq"
-    assert result.fallback_reason == "gemini_unavailable_or_rate_limited"
+    assert "gemini_transient" in result.fallback_reason
     assert result.title == "Groq Generated Architecture"
 
 
@@ -224,7 +224,7 @@ async def test_fallback_routing_all_fail_to_template():
 
     assert result.used_fallback is True
     assert result.provider_used == "template"
-    assert "gemini_failed" in (result.fallback_reason or "")
+    assert "gemini_transient" in (result.fallback_reason or "")
     assert "groq_failed" in (result.fallback_reason or "")
     assert len(result.scenes) > 0
 

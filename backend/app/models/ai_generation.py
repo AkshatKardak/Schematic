@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import String, Integer, Float, DateTime, ForeignKey, JSON, Text
+from sqlalchemy import String, Integer, Float, DateTime, ForeignKey, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from app.db.base import Base
+from app.db.base import Base, JsonType
 
 
 class AiGenerationJob(Base):
@@ -13,12 +13,12 @@ class AiGenerationJob(Base):
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String, nullable=False, default="pending")  # pending | running | completed | failed | cancelled
     input_type: Mapped[str] = mapped_column(String, nullable=False)  # natural_language | markdown | swagger | mermaid | docker_compose | sql_ddl | github_repo | project_content
-    input_payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    options_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    result_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    input_payload: Mapped[dict] = mapped_column(JsonType, nullable=False, default=dict)
+    options_json: Mapped[dict] = mapped_column(JsonType, nullable=False, default=dict)
+    result_json: Mapped[dict | None] = mapped_column(JsonType, nullable=True)
     confidence_score: Mapped[float] = mapped_column(Float, default=0.9)
-    assumptions_json: Mapped[list] = mapped_column(JSON, default=list)
-    warnings_json: Mapped[list] = mapped_column(JSON, default=list)
+    assumptions_json: Mapped[list] = mapped_column(JsonType, default=list)
+    warnings_json: Mapped[list] = mapped_column(JsonType, default=list)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), onupdate=lambda: datetime.now(timezone.utc))

@@ -3,9 +3,9 @@ from __future__ import annotations
 import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
-from sqlalchemy import String, Integer, DateTime, ForeignKey, JSON
+from sqlalchemy import String, Integer, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from app.db.base import Base
+from app.db.base import Base, JsonType
 
 if TYPE_CHECKING:
     from app.models.project import Project
@@ -20,7 +20,7 @@ class Scene(Base):
     title: Mapped[str | None] = mapped_column(String, nullable=True)
     template_type: Mapped[str] = mapped_column(String, nullable=False, default="linear_pipeline")
     # template_type values: linear_pipeline | hub_spoke | warehouse_grid | branching | event_driven_mesh | cqrs_event_sourcing | microservices_dag | serverless_edge
-    config_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    config_json: Mapped[dict] = mapped_column(JsonType, nullable=False, default=dict)
     status: Mapped[str] = mapped_column(String, nullable=False, default="draft")
     # status values: draft | published | archived
     share_slug: Mapped[str | None] = mapped_column(String, unique=True, nullable=True, index=True)
