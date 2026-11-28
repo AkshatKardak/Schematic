@@ -25,6 +25,8 @@ async def get_queue_pool() -> Optional[ArqRedis]:
             port=parsed.port or 6379,
             database=int(parsed.path.lstrip("/") or 0) if parsed.path else 0,
             password=parsed.password,
+            conn_retries=0,
+            conn_timeout=1,
         )
         _arq_pool = await create_pool(redis_settings)
         logger.info("Connected to arq Redis background queue at %s:%s", redis_settings.host, redis_settings.port)
@@ -65,5 +67,8 @@ async def _run_in_process_job(job_id: str) -> None:
             if job:
                 await run_ai_generation_job(db, job)
                 await db.commit()
+    except asyncio.CancelledError:
+        logger.info("Background AI generation job %s cancelled.", job_id)
+        raise
     except Exception as exc:
         logger.error("Error running background AI generation job %s: %s", job_id, exc)

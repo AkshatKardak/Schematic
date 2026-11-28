@@ -65,7 +65,7 @@ async def test_background_generation_queue_dispatch(client: AsyncClient):
             "options": {"visual_style": "blueprint", "run_in_background": True},
         },
     )
-    assert gen_res.status_code == 201
+    assert gen_res.status_code == 202
     gen_data = gen_res.json()
     assert gen_data["status"] in ("pending", "completed")
     job_id = gen_data["id"]

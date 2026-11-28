@@ -66,7 +66,7 @@ class AiGenerationOptions(BaseModel):
     target_audience: str = "engineering" # engineering | executive | product | customer
     flow_type: str = "architecture_overview" # architecture_overview | api_request_flow | database_flow | deployment_flow | user_journey | iot_pipeline | business_process | incident_flow
     domain: str = "engineering"   # engineering | business_process
-    run_in_background: bool = False
+    run_in_background: bool = True
 
 
 class AiGenerationCreate(BaseModel):
