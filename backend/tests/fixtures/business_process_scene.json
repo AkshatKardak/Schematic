@@ -1,0 +1,155 @@
+{
+  "title": "Retail Loan Approval Process",
+  "description": "Application intake through KYC, underwriting and disbursement with a single system of record.",
+  "confidence_score": 0.9,
+  "assumptions": [
+    "KYC bureau responds within 8 seconds",
+    "Underwriter SLA is 2 business days"
+  ],
+  "warnings": [
+    "Credit bureau outage blocks the validation stage entirely"
+  ],
+  "scenes": [
+    {
+      "title": "Loan Approval",
+      "stages": [
+        {
+          "title": "Application Intake",
+          "type": "intake",
+          "description": "Applicant submits the loan request through the customer portal.",
+          "nodes": [
+            {
+              "id": "loan_applicant",
+              "label": "Loan Applicant",
+              "type": "actor",
+              "description": "Retail customer submitting a secured loan request"
+            },
+            {
+              "id": "customer_portal",
+              "label": "Customer Loan Portal",
+              "type": "system",
+              "description": "Public web portal capturing application and documents"
+            }
+          ],
+          "connections": [
+            {
+              "from_node": "loan_applicant",
+              "to_node": "customer_portal",
+              "protocol": "Manual",
+              "label": "Submit application form"
+            }
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Eligibility Check",
+          "type": "validation",
+          "description": "Portal verifies identity and pulls the credit bureau report.",
+          "nodes": [
+            {
+              "id": "customer_portal",
+              "label": "Customer Loan Portal",
+              "type": "system",
+              "description": "Public web portal capturing application and documents"
+            },
+            {
+              "id": "kyc_service",
+              "label": "KYC Verification Service",
+              "type": "system",
+              "description": "Identity and document verification against government registries"
+            },
+            {
+              "id": "credit_bureau",
+              "label": "Credit Bureau Bureau API",
+              "type": "external",
+              "description": "Third-party credit score and default history provider"
+            }
+          ],
+          "connections": [
+            {
+              "from_node": "customer_portal",
+              "to_node": "kyc_service",
+              "protocol": "API",
+              "label": "Verify identity documents"
+            },
+            {
+              "from_node": "kyc_service",
+              "to_node": "credit_bureau",
+              "protocol": "Sync",
+              "label": "Pull credit report"
+            }
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Underwriter Review",
+          "type": "approval",
+          "description": "A credit underwriter accepts, rejects or escalates the application.",
+          "nodes": [
+            {
+              "id": "credit_bureau",
+              "label": "Credit Bureau Bureau API",
+              "type": "external",
+              "description": "Third-party credit score and default history provider"
+            },
+            {
+              "id": "underwriter",
+              "label": "Loan Underwriter",
+              "type": "actor",
+              "description": "Credit officer with delegated approval authority"
+            },
+            {
+              "id": "approval_queue",
+              "label": "Credit Approval Queue",
+              "type": "queue",
+              "description": "Prioritised backlog ordered by exposure and SLA age"
+            }
+          ],
+          "connections": [
+            {
+              "from_node": "credit_bureau",
+              "to_node": "underwriter",
+              "protocol": "Async",
+              "label": "Score report delivered"
+            },
+            {
+              "from_node": "underwriter",
+              "to_node": "approval_queue",
+              "protocol": "Approval",
+              "label": "Decision recorded"
+            }
+          ],
+          "source_references": []
+        },
+        {
+          "title": "Disbursement",
+          "type": "execution",
+          "description": "Approved amount is disbursed and the loan ledger is updated nightly.",
+          "nodes": [
+            {
+              "id": "core_banking",
+              "label": "Core Banking Disbursement",
+              "type": "system",
+              "description": "Ledgering system executing the disbursement instruction"
+            },
+            {
+              "id": "loan_ledger",
+              "label": "Loan Ledger Archive",
+              "type": "store",
+              "description": "Immutable record of sanctioned loans and repayments"
+            }
+          ],
+          "connections": [
+            {
+              "from_node": "core_banking",
+              "to_node": "loan_ledger",
+              "protocol": "Batch",
+              "label": "Nightly ledger reconciliation"
+            }
+          ],
+          "source_references": []
+        }
+      ]
+    }
+  ]
+}

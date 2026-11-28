@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   Sparkles,
@@ -42,6 +42,7 @@ export default function AIGenerateWorkspace() {
   const navigate = useNavigate()
   const { setSystemModel } = useProjectStore()
 
+  const [domain, setDomain] = useState<'engineering' | 'business_process'>('engineering')
   const [inputFormat, setInputFormat] = useState('natural_language')
   const [inputText, setInputText] = useState('')
   const [visualStyle, setVisualStyle] = useState('modern_dark')
@@ -56,7 +57,21 @@ export default function AIGenerateWorkspace() {
   const applyAiMutation = useApplyAiGeneration()
   const { data: jobData } = useAiGeneration(activeJobId || '')
 
-  const currentFormatMeta = FORMAT_OPTIONS.find((f) => f.id === inputFormat) || FORMAT_OPTIONS[0]
+  const visibleFormats = useMemo(() => {
+    if (domain === 'business_process') {
+      return FORMAT_OPTIONS.filter((f) => !['openapi', 'mermaid', 'docker_compose', 'sql_ddl'].includes(f.id))
+    }
+    return FORMAT_OPTIONS
+  }, [domain])
+
+  const handleDomainChange = (newDomain: 'engineering' | 'business_process') => {
+    setDomain(newDomain)
+    if (newDomain === 'business_process' && ['openapi', 'mermaid', 'docker_compose', 'sql_ddl'].includes(inputFormat)) {
+      setInputFormat('natural_language')
+    }
+  }
+
+  const currentFormatMeta = visibleFormats.find((f) => f.id === inputFormat) || visibleFormats[0]
 
   const handleGenerate = () => {
     if (!inputText.trim()) return
@@ -74,6 +89,7 @@ export default function AIGenerateWorkspace() {
         options: {
           visual_style: visualStyle,
           detail_level: detailLevel,
+          domain,
         },
       },
       {
@@ -177,13 +193,44 @@ export default function AIGenerateWorkspace() {
           {/* Left Column: Input Form & Options */}
           <div className="lg:col-span-6 space-y-4">
             <div className="bg-[#091B2E] border border-slate-800 rounded-xl p-4 space-y-4">
+              {/* Domain Selector */}
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                  Domain
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDomainChange('engineering')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 ${
+                      domain === 'engineering'
+                        ? 'bg-brass text-blueprint-ink font-bold'
+                        : 'bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-white'
+                    }`}
+                  >
+                    Engineering
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDomainChange('business_process')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 ${
+                      domain === 'business_process'
+                        ? 'bg-brass text-blueprint-ink font-bold'
+                        : 'bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-white'
+                    }`}
+                  >
+                    Business Process
+                  </button>
+                </div>
+              </div>
+
               <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
                 Select Input Source Type
               </label>
 
               {/* Source Format Selector Pills */}
               <div className="flex flex-wrap gap-2">
-                {FORMAT_OPTIONS.map((fmt) => {
+                {visibleFormats.map((fmt) => {
                   const Icon = fmt.icon
                   const selected = inputFormat === fmt.id
                   return (

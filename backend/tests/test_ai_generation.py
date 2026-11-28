@@ -54,3 +54,36 @@ async def test_ai_generation_flow(client: AsyncClient):
     applied_scene = apply_res.json()
     assert applied_scene["project_id"] == project_id
     assert len(applied_scene["stages"]) > 0
+
+
+@pytest.mark.asyncio
+async def test_ai_generation_domain_options_persistence(client: AsyncClient):
+    reg_res = await client.post(
+        "/api/v1/auth/register",
+        json={"email": "domain_test@schematic.io", "password": "securepassword123", "name": "Domain User"},
+    )
+    assert reg_res.status_code == 201
+    token = reg_res.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    proj_res = await client.post(
+        "/api/v1/projects/",
+        headers=headers,
+        json={"name": "Domain Pipeline Project", "description": "Testing domain persistence"},
+    )
+    assert proj_res.status_code == 201
+    project_id = proj_res.json()["id"]
+
+    gen_res = await client.post(
+        "/api/v1/ai/generations",
+        headers=headers,
+        json={
+            "project_id": project_id,
+            "input_type": "swagger",
+            "input_payload": {"content": "openapi: 3.0.0\ninfo:\n  title: Domain Test API"},
+            "options": {"visual_style": "modern_dark", "flow_type": "api_request_flow", "domain": "business_process"},
+        },
+    )
+    assert gen_res.status_code == 201
+    gen_data = gen_res.json()
+    assert gen_data["options_json"].get("domain") == "business_process"

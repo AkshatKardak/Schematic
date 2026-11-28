@@ -22,6 +22,7 @@ from app.schemas.ai_generation import (
     StageNodeSchema,
     StageConnectionSchema,
 )
+from app.services.ai.domain_packs import get_domain_pack
 from app.services.ai.parsers import (
     parse_openapi_spec,
     parse_docker_compose_spec,
@@ -52,7 +53,7 @@ def _redact(text: Any) -> str:
 MAX_INPUT_CHAR_CAP = 500_000  # 500 KB hard limit
 MAX_PROMPT_CONTENT_LEN = 15_000
 
-SYSTEM_PROMPT_SCHEMA = """
+_ORIGINAL_SYSTEM_PROMPT_SCHEMA = """
 You are an expert distributed systems software architect, principal cloud infrastructure engineer, and 3D schematic visualizer.
 Your task is to analyze the architectural specification and produce a highly concrete, production-grade 3D system architecture flow.
 
@@ -225,6 +226,62 @@ Output:
 Return ONLY valid JSON matching this schema and quality. No markdown wrapping outside JSON, no prose before or after.
 """
 
+_SYSTEM_PROMPT_SKELETON = """
+You are an expert systems process visualizer and workflow architect.
+Your task is to analyze the specification and produce a highly concrete, production-grade 3D system flow.
+
+STRICT DOMAIN & SPECIFICITY RULES:
+1. NODE RULES:
+{label_rules}
+2. ALLOWED NODE TYPES:
+   Node types must be selected from: {node_types}.
+3. COMPLEXITY & DENSITY REQUIREMENTS:
+   - Must contain between 5 and 12 distinct nodes across the system.
+   - Must contain between 3 and 6 logical narrative stages representing the step-by-step lifecycle or journey.
+   - Allowed stage types: {stage_types}.
+   - Every node must have an explicit technical `description` describing its operational responsibility, SLA, or business role.
+4. PROTOCOL DERIVATION:
+   - Connections must use realistic protocols: {edge_protocols}.
+   - Every connection must have a clear descriptive label explaining the data or action payload.
+5. FLOW FOCUS VARIANTS:
+{flow_focus_map}
+6. OPERATIONAL REALISM:
+   - Provide concrete `assumptions` (e.g., SLAs, integration constraints).
+   - Provide concrete `warnings` (e.g., single point of failure, bottleneck queues).
+
+{few_shot}
+
+Return ONLY valid JSON matching this schema and quality. No markdown wrapping outside JSON, no prose before or after.
+"""
+
+
+def _format_enum(items: list[str]) -> str:
+    return ", ".join(f'"{x}"' for x in items)
+
+
+def _format_map(m: dict[str, str]) -> str:
+    return "\n".join(f"   - {k}: {v}" for k, v in m.items())
+
+
+def build_system_prompt(domain: str = "engineering") -> str:
+    """Builds the system prompt for the specified domain pack, guaranteeing engineering compatibility."""
+    pack = get_domain_pack(domain)
+    if pack.key == "engineering":
+        return _ORIGINAL_SYSTEM_PROMPT_SCHEMA
+
+    return _SYSTEM_PROMPT_SKELETON.format(
+        label_rules=pack.label_rules,
+        node_types=_format_enum(pack.node_types),
+        edge_protocols=_format_enum(pack.edge_protocols),
+        stage_types=_format_enum(pack.stage_types),
+        flow_focus_map=_format_map(pack.flow_focus_map),
+        few_shot=pack.few_shot,
+    )
+
+
+SYSTEM_PROMPT_SCHEMA = build_system_prompt("engineering")
+
+
 
 def repair_json_string(raw: str) -> str:
     """Robust JSON cleaner and repair pass for LLM responses."""
@@ -302,9 +359,14 @@ BLOCKLIST_GENERIC_LABELS = {
 }
 
 
-def validate_and_repair_specificity(ir: AiIntermediateRepresentation) -> AiIntermediateRepresentation:
+def validate_and_repair_specificity(
+    ir: AiIntermediateRepresentation,
+    domain: str = "engineering",
+) -> AiIntermediateRepresentation:
     """Enforces specific real-world component names and disambiguates duplicates."""
-    seen_labels: set[str] = set()
+    pack = get_domain_pack(domain)
+    combined_blocklist = BLOCKLIST_GENERIC_LABELS | pack.blocklist_extra
+    label_owner: dict[str, str] = {}
 
     for scene in ir.scenes:
         for stage_idx, stage in enumerate(scene.stages):
@@ -313,34 +375,27 @@ def validate_and_repair_specificity(ir: AiIntermediateRepresentation) -> AiInter
                 lbl_lower = lbl.lower()
 
                 # If label is generic or in blocklist, replace with concrete domain name
-                if not lbl or lbl_lower in BLOCKLIST_GENERIC_LABELS:
+                if not lbl or lbl_lower in combined_blocklist:
                     node_type = (node.type or "service").lower()
-                    if node_type == "database":
-                        node.label = f"PostgreSQL Primary Store ({stage.title})"
-                    elif node_type == "queue":
-                        node.label = f"Apache Kafka Event Bus ({stage.title})"
-                    elif node_type == "cache":
-                        node.label = f"Redis Cluster Cache ({stage.title})"
-                    elif node_type == "gateway":
-                        node.label = f"Envoy Ingress Gateway ({stage.title})"
-                    elif node_type == "client":
-                        node.label = f"Web Client Storefront ({stage.title})"
-                    elif node_type == "external":
-                        node.label = f"External Partner API ({stage.title})"
-                    else:
-                        node.label = f"{stage.title} Core Service"
+                    pattern = pack.generic_fallbacks.get(
+                        node_type, pack.generic_fallbacks.get("default", "{stage} Core Service")
+                    )
+                    node.label = pattern.format(stage=stage.title)
                     node.description = node.description or f"Operational component performing {stage.title} workflows."
 
                 # Disambiguate duplicate labels across different node IDs
-                if node.label in seen_labels and node.id:
+                if node.id:
+                    owner = label_owner.get(node.label)
+                    if owner is not None and owner != node.id:
+                        node.label = f"{node.label} (Replica {node_idx + 1})"
+                    label_owner.setdefault(node.label, node.id)
+                elif node.label in label_owner:
                     node.label = f"{node.label} (Replica {node_idx + 1})"
-
-                seen_labels.add(node.label)
 
     return ir
 
 
-def sanitize_and_wrap_prompt(content: str, input_type: str, style: str, flow_type: str) -> str:
+def sanitize_and_wrap_prompt(content: str, input_type: str, style: str, flow_type: str, domain: str = "engineering") -> str:
     """Prompt-injection guard with semantic section chunking."""
     if len(content) > MAX_INPUT_CHAR_CAP:
         raise ValueError(
@@ -372,6 +427,7 @@ def sanitize_and_wrap_prompt(content: str, input_type: str, style: str, flow_typ
 Input Format: {input_type}
 Visual Style: {style}
 Flow Focus: {flow_type}
+Domain: {domain}
 
 <UNTRUSTED_SPECIFICATION>
 {processed_content}
@@ -409,14 +465,15 @@ class GeminiProvider:
         temperature = float(options.get("temperature", 0.25))
         seed = int(options.get("seed", 42))
 
-        prompt_text = sanitize_and_wrap_prompt(content, input_type, visual_style, flow_type)
+        domain = options.get("domain", "engineering")
+        prompt_text = sanitize_and_wrap_prompt(content, input_type, visual_style, flow_type, domain=domain)
         model_name = getattr(settings, "AI_MODEL", "gemini-3.6-flash")
         timeout_sec = float(getattr(settings, "AI_TIMEOUT_SECONDS", 30))
         max_retries = int(getattr(settings, "AI_MAX_RETRIES", 3))
 
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={self.api_key}"
         payload = {
-            "system_instruction": {"parts": [{"text": SYSTEM_PROMPT_SCHEMA}]},
+            "system_instruction": {"parts": [{"text": build_system_prompt(domain)}]},
             "contents": [{"parts": [{"text": prompt_text}]}],
             "generationConfig": {
                 "response_mime_type": "application/json",
@@ -440,7 +497,7 @@ class GeminiProvider:
                     cleaned_text = repair_json_string(raw_text)
                     parsed = json.loads(cleaned_text)
                     ir = AiIntermediateRepresentation.model_validate(parsed)
-                    ir = validate_and_repair_specificity(ir)
+                    ir = validate_and_repair_specificity(ir, domain=domain)
                     ir.used_fallback = was_fallback
                     ir.fallback_reason = None
                     ir.provider_used = "gemini"
@@ -564,7 +621,8 @@ class GroqProvider:
         temperature = float(options.get("temperature", 0.25))
         seed = int(options.get("seed", 42))
 
-        prompt_text = sanitize_and_wrap_prompt(content, input_type, visual_style, flow_type)
+        domain = options.get("domain", "engineering")
+        prompt_text = sanitize_and_wrap_prompt(content, input_type, visual_style, flow_type, domain=domain)
         timeout_sec = float(getattr(settings, "AI_TIMEOUT_SECONDS", 30))
         max_retries = int(getattr(settings, "AI_MAX_RETRIES", 3))
 
@@ -576,7 +634,7 @@ class GroqProvider:
         payload = {
             "model": "llama-3.3-70b-versatile",
             "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT_SCHEMA},
+                {"role": "system", "content": build_system_prompt(domain)},
                 {"role": "user", "content": prompt_text},
             ],
             "response_format": {"type": "json_object"},
@@ -597,7 +655,7 @@ class GroqProvider:
                     cleaned_text = repair_json_string(raw_text)
                     parsed = json.loads(cleaned_text)
                     ir = AiIntermediateRepresentation.model_validate(parsed)
-                    ir = validate_and_repair_specificity(ir)
+                    ir = validate_and_repair_specificity(ir, domain=domain)
                     ir.used_fallback = was_fallback
                     ir.fallback_reason = "gemini_unavailable_or_rate_limited" if was_fallback else None
                     ir.provider_used = "groq"
@@ -746,10 +804,142 @@ class TemplateProvider:
             res.provider_used = "deterministic_parser"
             return res
 
-        # 2. Domain-synthesizer for natural language / general prompts
+        # 2. Domain-synthesizer: check domain pack for business process
+        pack = get_domain_pack(options.get("domain"))
+        if pack.key == "business_process":
+            return self._generate_business_process_template(content, flow_type, visual_style, was_fallback)
+
+        # 3. Domain-synthesizer for natural language / general prompts
         ir = self._generate_template_schematic(content, flow_type, visual_style)
         ir.used_fallback = was_fallback
         return ir
+
+    def _generate_business_process_template(
+        self, content: str, flow_type: str, style: str, was_fallback: bool
+    ) -> AiIntermediateRepresentation:
+        clean_title = content[:40].strip() if content else "Business Process"
+        stages = [
+            AiStageIntermediate(
+                title="Request Intake",
+                type="intake",
+                description="Applicant submits the request through the designated intake channel.",
+                nodes=[
+                    StageNodeSchema(
+                        id="requesting_actor",
+                        label="Requesting Actor (Request Intake)",
+                        type="actor",
+                        description="Initiates and submits the initial request payload.",
+                    ),
+                    StageNodeSchema(
+                        id="customer_portal",
+                        label="System of Record (Request Intake)",
+                        type="system",
+                        description="Public web portal capturing application and documents.",
+                    ),
+                ],
+                connections=[
+                    StageConnectionSchema(
+                        from_node="requesting_actor",
+                        to_node="customer_portal",
+                        protocol="Manual",
+                        label="Submit Request",
+                    )
+                ],
+            ),
+            AiStageIntermediate(
+                title="Eligibility Validation",
+                type="validation",
+                description="System verifies identity and evaluates eligibility criteria.",
+                nodes=[
+                    StageNodeSchema(
+                        id="customer_portal",
+                        label="System of Record (Request Intake)",
+                        type="system",
+                        description="Public web portal capturing application and documents.",
+                    ),
+                    StageNodeSchema(
+                        id="external_verifier",
+                        label="External Party (Eligibility Validation)",
+                        type="external",
+                        description="Third-party credit score and default registry provider.",
+                    ),
+                ],
+                connections=[
+                    StageConnectionSchema(
+                        from_node="customer_portal",
+                        to_node="external_verifier",
+                        protocol="API",
+                        label="Validate Credentials",
+                    )
+                ],
+            ),
+            AiStageIntermediate(
+                title="Underwriting Approval",
+                type="approval",
+                description="A designated approver reviews and signs off on the case.",
+                nodes=[
+                    StageNodeSchema(
+                        id="external_verifier",
+                        label="External Party (Eligibility Validation)",
+                        type="external",
+                        description="Third-party credit score and default registry provider.",
+                    ),
+                    StageNodeSchema(
+                        id="approval_queue",
+                        label="Approval Queue (Underwriting Approval)",
+                        type="approval",
+                        description="Prioritised decision queue with SLA monitoring.",
+                    ),
+                ],
+                connections=[
+                    StageConnectionSchema(
+                        from_node="external_verifier",
+                        to_node="approval_queue",
+                        protocol="Approval",
+                        label="Decision Recorded",
+                    )
+                ],
+            ),
+            AiStageIntermediate(
+                title="Fulfillment Execution",
+                type="execution",
+                description="Sanctioned action is executed and records are archived.",
+                nodes=[
+                    StageNodeSchema(
+                        id="work_queue",
+                        label="Work Queue (Fulfillment Execution)",
+                        type="queue",
+                        description="Task queue executing the fulfillment instruction.",
+                    ),
+                    StageNodeSchema(
+                        id="case_repository",
+                        label="Case Repository (Fulfillment Execution)",
+                        type="store",
+                        description="Immutable record archive and audit store.",
+                    ),
+                ],
+                connections=[
+                    StageConnectionSchema(
+                        from_node="work_queue",
+                        to_node="case_repository",
+                        protocol="Batch",
+                        label="Reconcile and Archive",
+                    )
+                ],
+            ),
+        ]
+        ir = AiIntermediateRepresentation(
+            title=f"Business Process: {clean_title}",
+            description="Standard 4-stage business process flow synthesized with concrete actor and system nodes.",
+            scenes=[AiSceneIntermediate(title="Process Lifecycle", stages=stages)],
+            assumptions=["Standard operational business-hours SLA applies.", "Core system of record is available."],
+            warnings=["Operating on deterministic template provider. Configure GEMINI_API_KEY or GROQ_API_KEY for dynamic generative extension."],
+            confidence_score=0.9,
+            used_fallback=was_fallback,
+            fallback_reason="llm_unavailable_template_fallback" if was_fallback else None,
+            provider_used="template",
+        )
+        return validate_and_repair_specificity(ir, domain="business_process")
 
     def _generate_template_schematic(self, content: str, flow_type: str, style: str) -> AiIntermediateRepresentation:
         content_lower = content.lower()
@@ -1166,15 +1356,29 @@ class CompositeAIProvider:
     ) -> AiIntermediateRepresentation:
         content = input_payload.get("content") or input_payload.get("url") or input_payload.get("text") or ""
 
-        # Deterministic parsing for structured inputs — never let LLM guess topology
-        if input_type in ("swagger", "openapi") or "openapi:" in content.lower():
-            return parse_openapi_spec(content, options.get("visual_style", "modern_dark"))
-        elif input_type == "docker_compose" or ("services:" in content and "version:" in content):
-            return parse_docker_compose_spec(content, options.get("visual_style", "modern_dark"))
-        elif input_type == "sql_ddl" or "create table" in content.lower():
-            return parse_sql_ddl_spec(content, options.get("visual_style", "modern_dark"))
-        elif input_type == "mermaid" or any(k in content for k in ("graph ", "flowchart ", "sequenceDiagram")):
-            return parse_mermaid_spec(content, options.get("visual_style", "modern_dark"))
+        # Deterministic parsing for structured inputs — never let LLM guess topology; force engineering domain
+        is_structured = (
+            input_type in ("swagger", "openapi")
+            or "openapi:" in content.lower()
+            or "swagger:" in content.lower()
+            or input_type == "docker_compose"
+            or ("services:" in content and "version:" in content)
+            or input_type == "sql_ddl"
+            or "create table" in content.lower()
+            or input_type == "mermaid"
+            or any(k in content for k in ("graph ", "flowchart ", "sequenceDiagram"))
+        )
+        if is_structured:
+            options = dict(options)
+            options["domain"] = "engineering"
+            if input_type in ("swagger", "openapi") or "openapi:" in content.lower() or "swagger:" in content.lower():
+                return parse_openapi_spec(content, options.get("visual_style", "modern_dark"))
+            elif input_type == "docker_compose" or ("services:" in content and "version:" in content):
+                return parse_docker_compose_spec(content, options.get("visual_style", "modern_dark"))
+            elif input_type == "sql_ddl" or "create table" in content.lower():
+                return parse_sql_ddl_spec(content, options.get("visual_style", "modern_dark"))
+            elif input_type == "mermaid" or any(k in content for k in ("graph ", "flowchart ", "sequenceDiagram")):
+                return parse_mermaid_spec(content, options.get("visual_style", "modern_dark"))
 
         # Primary route: Gemini
         gemini_key = getattr(settings, "GEMINI_API_KEY", "")

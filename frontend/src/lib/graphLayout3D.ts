@@ -86,16 +86,16 @@ export const PROTOCOL_COLORS = {
 export function getProtocolColor(protocol?: string): string {
   if (!protocol) return PROTOCOL_COLORS.https
   const p = protocol.trim().toLowerCase()
-  if (p.includes('grpc') || p.includes('proto') || p.includes('rpc')) {
+  if (p.includes('grpc') || p.includes('proto') || p.includes('rpc') || p.includes('manual') || p.includes('approval')) {
     return PROTOCOL_COLORS.grpc
   }
-  if (p.includes('sql') || p.includes('postgres') || p.includes('db') || p.includes('acid') || p.includes('table')) {
+  if (p.includes('sql') || p.includes('postgres') || p.includes('db') || p.includes('acid') || p.includes('table') || p.includes('batch')) {
     return PROTOCOL_COLORS.sql
   }
-  if (p.includes('kafka') || p.includes('amqp') || p.includes('queue') || p.includes('mqtt') || p.includes('event') || p.includes('pubsub') || p.includes('cdc') || p.includes('rabbit')) {
+  if (p.includes('kafka') || p.includes('amqp') || p.includes('queue') || p.includes('mqtt') || p.includes('event') || p.includes('pubsub') || p.includes('cdc') || p.includes('rabbit') || p.includes('sync') || p.includes('async')) {
     return PROTOCOL_COLORS.queue
   }
-  if (p.includes('http') || p.includes('https') || p.includes('rest') || p.includes('api') || p.includes('web')) {
+  if (p.includes('http') || p.includes('https') || p.includes('rest') || p.includes('api') || p.includes('web') || p.includes('notification')) {
     return PROTOCOL_COLORS.https
   }
   return PROTOCOL_COLORS.other

@@ -267,6 +267,7 @@ export interface AiGenerationOptions {
   detail_level?: string
   target_audience?: string
   flow_type?: string
+  domain?: string
 }
 
 export interface AiGenerationCreate {

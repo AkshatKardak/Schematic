@@ -17,6 +17,7 @@ from app.services.ai.providers import (
     AIProvider,
     CompositeAIProvider,
 )
+from app.services.ai.domain_packs import stage_color
 from app.services.ai_scene_generation import (
     GeneratedNode,
     GeneratedEdge,
@@ -264,6 +265,7 @@ async def apply_ai_generation_to_project(
     scene_stages_config = list(scene.config_json.get("stages", [])) if mode == "append_stages" else []
 
     # 3. Create Stage DB records and config objects
+    domain = (job.options_json or {}).get("domain", "engineering")
     for i, s_ir in enumerate(ai_stages):
         order_idx = existing_stage_count + i
         stage = Stage(
@@ -271,7 +273,7 @@ async def apply_ai_generation_to_project(
             order_index=order_idx,
             title=s_ir.title,
             description=s_ir.description,
-            color="#A67C3D" if s_ir.type == "service" else "#4CB8C4" if s_ir.type == "database" else "#E5A93C",
+            color=stage_color(domain, s_ir.type),
         )
         db.add(stage)
         await db.flush()
