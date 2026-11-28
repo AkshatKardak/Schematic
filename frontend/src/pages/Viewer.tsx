@@ -185,6 +185,11 @@ export default function Viewer() {
       </div>
 
       <div className="sticky top-0 z-10 h-screen pointer-events-none">
+        {/* Screen Reader Alternative */}
+        <div className="sr-only" aria-live="polite">
+          Architecture 3D Stages: {stageList.length} stages.
+          Stages: {stageList.map((s, i) => `0${i + 1}: ${s.title}`).join(', ')}.
+        </div>
         <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Viewer preview unavailable</div>}>
           <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} />
         </CanvasErrorBoundary>

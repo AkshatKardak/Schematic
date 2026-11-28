@@ -6,18 +6,20 @@ test('published scene canvas renders distinct stage labels', async ({ page }) =>
   const slug = process.env.E2E_SHARE_SLUG!
   await page.goto(`/p/${slug}`)
 
-  // Wait for canvas viewport or viewer canvas
-  const canvasElement = page.locator('canvas, [data-testid="studio-canvas-viewport"]').first()
-  await expect(canvasElement).toBeVisible({ timeout: 10000 })
+  // Wait for canvas element
+  await expect(page.locator('canvas, [data-testid="studio-canvas-viewport"]').first()).toBeVisible({ timeout: 10000 })
 
-  // Find stage titles from viewer sections or canvas labels
-  const headings = page.locator('h2, [data-testid="stage-label"]')
-  await expect(headings.first()).toBeVisible({ timeout: 10000 })
+  // Viewer renders pure WebGL with no DOM labels, so assert against the sr-only summary
+  const srSummary = page.locator('.sr-only').filter({ hasText: /Stages:/i }).first()
+  await expect(srSummary).toBeAttached({ timeout: 10000 })
 
-  const rawLabels = await headings.allTextContents()
-  const cleanLabels = rawLabels.map((s) => s.trim()).filter((s) => s.length > 0)
+  const text = (await srSummary.textContent()) || ''
+  const stagesPart = text.includes('Stages:') ? text.split('Stages:')[1] : text
+  const titles = stagesPart
+    .split(',')
+    .map((s) => s.replace(/^\s*\d+:\s*/, '').trim())
+    .filter((s) => s.length > 0)
 
-  expect(cleanLabels.length).toBeGreaterThan(1)
-  const uniqueLabels = new Set(cleanLabels)
-  expect(uniqueLabels.size).toBe(cleanLabels.length)
+  expect(titles.length).toBeGreaterThan(1)
+  expect(new Set(titles).size).toBe(titles.length)
 })

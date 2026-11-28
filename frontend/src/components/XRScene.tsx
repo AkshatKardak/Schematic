@@ -34,11 +34,7 @@ function XRWorld({ sceneConfig }: { sceneConfig?: XRSceneGraph | null }) {
     }
   })
 
-  const nodes = sceneConfig?.nodes && sceneConfig.nodes.length > 0 ? sceneConfig.nodes : [
-    { id: '1', label: 'Client Ingress', type: 'client', position: [-4, 0, 0] as [number, number, number], color: '#4CB8C4' },
-    { id: '2', label: 'Auth Gateway', type: 'service', position: [0, 1.5, -4] as [number, number, number], color: '#A67C3D' },
-    { id: '3', label: 'Cluster Storage', type: 'database', position: [4, -1, -8] as [number, number, number], color: '#6E8B5C' },
-  ]
+  const nodes = sceneConfig?.nodes || []
 
   return (
     <group ref={groupRef} position={[0, 0, -5]}>
@@ -147,8 +143,21 @@ export default function XRScene({ sceneConfig, onClose }: XRSceneProps) {
         </div>
       </div>
 
+      {/* Screen Reader Alternative listing stage titles */}
+      <div className="sr-only" aria-live="polite">
+        Architecture 3D Graph: {(sceneConfig?.stages || []).length} stages, {(sceneConfig?.nodes || []).length} nodes.
+        Stages: {(sceneConfig?.stages || []).map((s: any, i: number) => `0${i + 1}: ${s.title || s.name || `Stage ${i + 1}`}`).join(', ')}.
+      </div>
+
       {/* Main 3D Canvas / Fallback notification */}
       <div className="relative flex-1">
+        {(!sceneConfig?.nodes || sceneConfig.nodes.length === 0) && (
+          <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
+            <div className="rounded border border-chalk-line/20 bg-blueprint-ink/80 px-4 py-2 font-mono text-xs text-chalk-line/70">
+              No nodes defined for this stage
+            </div>
+          </div>
+        )}
         <Canvas
           camera={{ fov: 60, position: [0, 2, 8] }}
           dpr={[1, 1.5]}
