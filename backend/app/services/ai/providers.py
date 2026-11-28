@@ -780,6 +780,37 @@ class GroqProvider:
         raise RuntimeError(f"Groq text generation failed: {_redact(str(last_error))}")
 
 
+STRUCTURED_TYPES = {"swagger", "openapi", "docker_compose", "sql_ddl", "mermaid"}
+NATURAL_TYPES = {"natural_language", "markdown", "github_repo", "project_content", "text", ""}
+
+
+def looks_structured(content: str) -> Optional[str]:
+    """Sniff structured specification formats from content."""
+    if not content:
+        return None
+    c_lower = content.lower()
+    if "openapi:" in c_lower or "swagger:" in c_lower:
+        return "openapi"
+    if "services:" in content and "version:" in content:
+        return "docker_compose"
+    if any(k in content for k in ("graph ", "flowchart ", "sequenceDiagram")):
+        return "mermaid"
+    return None
+
+
+def _resolve_parser(format_key: str, content: str, visual_style: str = "modern_dark") -> AiIntermediateRepresentation:
+    fmt = (format_key or "").strip().lower()
+    if fmt in ("swagger", "openapi"):
+        return parse_openapi_spec(content, visual_style)
+    elif fmt == "docker_compose":
+        return parse_docker_compose_spec(content, visual_style)
+    elif fmt == "sql_ddl":
+        return parse_sql_ddl_spec(content, visual_style)
+    elif fmt == "mermaid":
+        return parse_mermaid_spec(content, visual_style)
+    raise ValueError(f"Unknown structured parser format: {format_key}")
+
+
 class TemplateProvider:
     """
     High-quality deterministic template provider.
@@ -795,26 +826,15 @@ class TemplateProvider:
         flow_type = options.get("flow_type", "architecture_overview")
 
         # 1. Deterministic routing for structured specs
-        if input_type in ("swagger", "openapi") or "openapi:" in content.lower() or "swagger:" in content.lower():
-            res = parse_openapi_spec(content, visual_style)
-            res.used_fallback = False
-            res.provider_used = "deterministic_parser"
-            return res
+        declared = (input_type or "").strip().lower()
+        target_parser: Optional[str] = None
+        if declared in STRUCTURED_TYPES:
+            target_parser = declared
+        elif declared in NATURAL_TYPES and looks_structured(content):
+            target_parser = looks_structured(content)
 
-        elif input_type == "docker_compose" or ("services:" in content and "version:" in content):
-            res = parse_docker_compose_spec(content, visual_style)
-            res.used_fallback = False
-            res.provider_used = "deterministic_parser"
-            return res
-
-        elif input_type == "sql_ddl" or "create table" in content.lower():
-            res = parse_sql_ddl_spec(content, visual_style)
-            res.used_fallback = False
-            res.provider_used = "deterministic_parser"
-            return res
-
-        elif input_type == "mermaid" or any(k in content for k in ("graph ", "flowchart ", "sequenceDiagram")):
-            res = parse_mermaid_spec(content, visual_style)
+        if target_parser:
+            res = _resolve_parser(target_parser, content, visual_style)
             res.used_fallback = False
             res.provider_used = "deterministic_parser"
             return res
@@ -1372,28 +1392,20 @@ class CompositeAIProvider:
         content = input_payload.get("content") or input_payload.get("url") or input_payload.get("text") or ""
 
         # Deterministic parsing for structured inputs — never let LLM guess topology; force engineering domain
-        is_structured = (
-            input_type in ("swagger", "openapi")
-            or "openapi:" in content.lower()
-            or "swagger:" in content.lower()
-            or input_type == "docker_compose"
-            or ("services:" in content and "version:" in content)
-            or input_type == "sql_ddl"
-            or "create table" in content.lower()
-            or input_type == "mermaid"
-            or any(k in content for k in ("graph ", "flowchart ", "sequenceDiagram"))
-        )
-        if is_structured:
+        declared = (input_type or "").strip().lower()
+        target_parser: Optional[str] = None
+        if declared in STRUCTURED_TYPES:
+            target_parser = declared
+        elif declared in NATURAL_TYPES and looks_structured(content):
+            target_parser = looks_structured(content)
+
+        if target_parser:
             options = dict(options)
             options["domain"] = "engineering"
-            if input_type in ("swagger", "openapi") or "openapi:" in content.lower() or "swagger:" in content.lower():
-                return parse_openapi_spec(content, options.get("visual_style", "modern_dark"))
-            elif input_type == "docker_compose" or ("services:" in content and "version:" in content):
-                return parse_docker_compose_spec(content, options.get("visual_style", "modern_dark"))
-            elif input_type == "sql_ddl" or "create table" in content.lower():
-                return parse_sql_ddl_spec(content, options.get("visual_style", "modern_dark"))
-            elif input_type == "mermaid" or any(k in content for k in ("graph ", "flowchart ", "sequenceDiagram")):
-                return parse_mermaid_spec(content, options.get("visual_style", "modern_dark"))
+            res = _resolve_parser(target_parser, content, options.get("visual_style", "modern_dark"))
+            res.used_fallback = False
+            res.provider_used = "deterministic_parser"
+            return res
 
         # Primary route: Gemini
         gemini_key = getattr(settings, "GEMINI_API_KEY", "")
