@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str = "http://localhost:5173"
     BACKEND_CORS_ORIGINS: List[str] = ["http://localhost:5173"]
+    TRUST_PROXY_HEADERS: bool = False
 
     # Asset & File Storage (Local disk storage directory / S3 compatible)
     UPLOAD_DIR: str = "uploads"

@@ -19,17 +19,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-async def _safe_close(
-    websocket: WebSocket,
-    code: int = status.WS_1008_POLICY_VIOLATION,
-    reason: str = "",
-) -> None:
-    """Safely closes WebSocket unless already disconnected, suppressing 1006 disconnect traces."""
+async def _safe_close(websocket: WebSocket, code: int, reason: str) -> None:
     try:
-        if websocket.client_state is not WebSocketState.DISCONNECTED:
+        if websocket.client_state is WebSocketState.CONNECTED or websocket.client_state is WebSocketState.CONNECTING:
             await websocket.close(code=code, reason=reason)
-    except Exception as exc:
-        logger.debug("Safe WebSocket close ignored exception: %s", exc)
+    except Exception:
+        logger.debug("Socket already closed before %s close", code)
 
 
 class CollaboratorInfo(BaseModel):

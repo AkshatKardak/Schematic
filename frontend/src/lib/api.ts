@@ -37,7 +37,8 @@ api.interceptors.request.use(async (config) => {
 api.interceptors.response.use(
   (r) => r,
   (e) => {
-    if (e.response?.status === 401) {
+    const url = e.config?.url || ''
+    if (e.response?.status === 401 && (url.includes('/auth/me') || url.includes('/auth/refresh'))) {
       useAuthStore.getState().clearAuth()
       window.location.href = '/login'
     }

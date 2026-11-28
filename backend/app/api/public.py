@@ -2,9 +2,8 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 from app.core.deps import get_db
+from app.core.limiter import limiter
 from app.models.scene import Scene
 from app.models.analytics_event import AnalyticsEvent
 from app.schemas.scene import PublicSceneOut
@@ -12,7 +11,6 @@ from app.schemas.analytics import EventCreate
 import uuid
 
 logger = logging.getLogger(__name__)
-limiter = Limiter(key_func=get_remote_address)
 router = APIRouter()
 
 
@@ -45,10 +43,11 @@ async def log_event(
         raise HTTPException(status_code=404, detail="Scene not found")
 
     session_id = body.session_id or str(uuid.uuid4())
+    event_type_val = body.event_type.value if hasattr(body.event_type, "value") else str(body.event_type)
     event = AnalyticsEvent(
         scene_id=scene.id,
         session_id=session_id,
-        event_type=body.event_type,
+        event_type=event_type_val,
         stage_index=body.stage_index,
     )
     db.add(event)

@@ -1,12 +1,19 @@
+from enum import Enum
 from pydantic import BaseModel, ConfigDict, Field
 from typing import Optional, List
 from datetime import datetime
 import uuid
 
 
+class PublicEventType(str, Enum):
+    VIEW = "view"
+    STAGE_REACHED = "stage_reached"
+    SCROLL_COMPLETE = "scroll_complete"
+
+
 class EventCreate(BaseModel):
-    event_type: str  # view | stage_reached | scroll_complete | presentation_started | presentation_completed | stage_viewed | stage_skipped | stage_replayed | node_clicked | asset_opened | simulation_started | simulation_completed | simulation_failed | viewer_paused | viewer_changed_speed
-    stage_index: Optional[int] = None
+    event_type: PublicEventType
+    stage_index: Optional[int] = Field(None, ge=0, le=500)
     session_id: str = ""
 
     def model_post_init(self, __context: object) -> None:
