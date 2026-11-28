@@ -548,4 +548,41 @@ describe('Fix 21: AIGenerateWorkspace Three Apply Modes', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/projects/42/builder')
     })
   })
+
+  it('when applyAiGeneration rejects: no PATCH /scenes/... is issued and error toast is shown', async () => {
+    const { useUiStore } = await import('../stores/uiStore')
+    const { ai } = await import('../lib/api')
+    vi.mocked(ai.applyGeneration).mockRejectedValueOnce(new Error('Apply mutation failed'))
+
+    renderWithClient(<AIGenerateWorkspace />)
+
+    const textarea = screen.getByPlaceholderText(/Describe your cloud infrastructure/i)
+    fireEvent.change(textarea, { target: { value: 'User sends request to API Gateway then writes to database' } })
+    fireEvent.click(screen.getByRole('button', { name: /Compile System Schematic/i }))
+
+    await waitFor(() => {
+      expect(screen.getByTestId('apply-replace-scene-btn')).toBeDefined()
+    })
+
+    fireEvent.click(screen.getByTestId('apply-replace-scene-btn'))
+
+    await waitFor(() => {
+      // Offline compile button appears only in error state
+      expect(screen.getByTestId('use-offline-compile-btn')).toBeDefined()
+    })
+
+    // No PATCH /scenes/... was issued on rejection
+    expect(api.patch).not.toHaveBeenCalled()
+    expect(useUiStore.getState().toasts.some((t) => t.variant === 'error' && t.message.includes('Applying the generated scene failed'))).toBe(true)
+
+    // Clicking offline compile button issues the PATCH
+    fireEvent.click(screen.getByTestId('use-offline-compile-btn'))
+    await waitFor(() => {
+      expect(api.patch).toHaveBeenCalledWith(
+        expect.stringContaining('/scenes/scene-current-1'),
+        expect.anything()
+      )
+      expect(mockNavigate).toHaveBeenCalledWith('/projects/42/builder')
+    })
+  })
 })

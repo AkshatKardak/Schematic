@@ -67,3 +67,5 @@ export const useUIStore = create<UIState>((set) => ({
   dismissToast: (id) =>
     set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
 }))
+
+export const useUiStore = useUIStore

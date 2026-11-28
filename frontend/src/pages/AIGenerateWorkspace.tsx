@@ -25,6 +25,7 @@ import {
   type ConvertedSceneConfig,
 } from '../lib/sceneConfigConverter'
 import { useProjectStore } from '../stores/projectStore'
+import { useUiStore } from '../stores/uiStore'
 
 const FORMAT_OPTIONS = [
   { id: 'natural_language', label: 'Natural Language Prompt', icon: Sparkles, placeholder: 'Describe your cloud infrastructure or microservice architecture in plain English...' },
@@ -47,6 +48,8 @@ export default function AIGenerateWorkspace() {
   const [inputText, setInputText] = useState('')
   const [visualStyle, setVisualStyle] = useState('modern_dark')
   const [detailLevel, setDetailLevel] = useState('detailed')
+  const [applyError, setApplyError] = useState(false)
+  const [pendingMode, setPendingMode] = useState<'replace_scene' | 'create_new_scene' | 'append_stages'>('replace_scene')
   const [activeJobId, setActiveJobId] = useState<string | null>(null)
   const [compiledResult, setCompiledResult] = useState<CompiledSystemResult | null>(null)
 
@@ -76,9 +79,11 @@ export default function AIGenerateWorkspace() {
   const handleGenerate = () => {
     if (!inputText.trim()) return
 
-    // Compile structured SystemModel locally
-    const localCompiled = compileNaturalLanguageToSystem(inputText, 'Compiled System Architecture')
-    setCompiledResult(localCompiled)
+    // Gate local AST compile to natural_language when no active server job is present
+    if (inputFormat === 'natural_language' && activeJobId === null) {
+      const localCompiled = compileNaturalLanguageToSystem(inputText, 'Compiled System Architecture')
+      setCompiledResult(localCompiled)
+    }
 
     createAiMutation.mutate(
       {
@@ -127,40 +132,32 @@ export default function AIGenerateWorkspace() {
   }
 
   const handleApply = async (mode: 'replace_scene' | 'create_new_scene' | 'append_stages') => {
+    setPendingMode(mode)
+    setApplyError(false)
     if (compiledResult) {
       setSystemModel(compiledResult.model)
     }
 
-    const converted = compiledResult ? convertGeneratedConfigToSceneConfig(compiledResult) : null
-
-    if (activeJobId && jobData?.status === 'completed') {
-      applyAiMutation.mutate(
-        {
-          id: activeJobId,
-          payload: {
-            mode,
-            target_scene_id: mode === 'replace_scene' || mode === 'append_stages' ? currentScene?.id : null,
-            scene_id: mode === 'replace_scene' || mode === 'append_stages' ? currentScene?.id : null,
-          },
+    const jobId = activeJobId || jobData?.id || 'pending'
+    applyAiMutation.mutate(
+      {
+        id: jobId,
+        payload: {
+          mode,
+          target_scene_id: mode === 'replace_scene' || mode === 'append_stages' ? currentScene?.id : null,
+          scene_id: mode === 'replace_scene' || mode === 'append_stages' ? currentScene?.id : null,
         },
-        {
-          onSuccess: () => {
-            navigate(`/projects/${projectId}/builder`)
-          },
-          onError: async () => {
-            if (converted) {
-              await applyClientConverted(mode, converted)
-            }
-            navigate(`/projects/${projectId}/builder`)
-          },
-        }
-      )
-    } else if (converted) {
-      await applyClientConverted(mode, converted)
-      navigate(`/projects/${projectId}/builder`)
-    } else {
-      navigate(`/projects/${projectId}/builder`)
-    }
+      },
+      {
+        onSuccess: () => {
+          navigate(`/projects/${projectId}/builder`)
+        },
+        onError: () => {
+          setApplyError(true)
+          useUiStore.getState().showToast('Applying the generated scene failed. Nothing was changed.', 'error', 6000)
+        },
+      }
+    )
   }
 
   const toggleAssumption = (index: number) => {
@@ -410,6 +407,30 @@ export default function AIGenerateWorkspace() {
                   </div>
                 )}
               </div>
+
+              {/* Error State: Offline Fallback Button */}
+              {applyError && (
+                <div className="p-3 bg-red-950/40 border border-red-500/50 rounded-lg text-xs space-y-2">
+                  <p className="text-red-300 font-medium">Applying the generated scene failed. Nothing was changed.</p>
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-[11px] text-slate-400">Deterministic keyword match, not the AI result.</span>
+                    <button
+                      type="button"
+                      data-testid="use-offline-compile-btn"
+                      onClick={async () => {
+                        const localCompiled = compileNaturalLanguageToSystem(inputText, 'Compiled System Architecture')
+                        setCompiledResult(localCompiled)
+                        const converted = convertGeneratedConfigToSceneConfig(localCompiled)
+                        await applyClientConverted(pendingMode, converted)
+                        navigate(`/projects/${projectId}/builder`)
+                      }}
+                      className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded transition"
+                    >
+                      Use offline compile instead
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Bottom Apply Action Buttons: 3 Consistent Modes */}
               {compiledResult && (
