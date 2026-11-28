@@ -28,3 +28,6 @@ resend
 razorpay
 clerk-backend-api
 svix
+reportlab
+python-pptx
+qrcode[pil]

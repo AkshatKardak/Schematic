@@ -8,6 +8,11 @@ logger = logging.getLogger(__name__)
 def generate_scene_pptx(scene_data: Dict[str, Any], include_qr: bool = True, qr_url: Optional[str] = None) -> bytes:
     """Generates an editable Microsoft PowerPoint presentation (.pptx) representing the 3D scene."""
     try:
+        from pptx import Presentation  # noqa: F401  (pptx)
+    except ImportError as exc:  # pragma: no cover
+        raise RuntimeError("PowerPoint export requires python-pptx; install backend/requirements.txt") from exc
+
+    try:
         from pptx import Presentation
         from pptx.util import Inches, Pt
         from pptx.dml.color import RGBColor
@@ -23,7 +28,7 @@ def generate_scene_pptx(scene_data: Dict[str, Any], include_qr: bool = True, qr_
         background = slide1.background
         fill = background.fill
         fill.solid()
-        fill.fore_color.rgb = RGBColor(14, 34, 56) # Blueprint Ink
+        fill.fore_color.rgb = RGBColor(14, 34, 56)  # Blueprint Ink
 
         title_box = slide1.shapes.add_textbox(Inches(1.0), Inches(2.2), Inches(11.3), Inches(2.0))
         tf = title_box.text_frame
@@ -78,13 +83,6 @@ def generate_scene_pptx(scene_data: Dict[str, Any], include_qr: bool = True, qr_
         prs.save(buffer)
         buffer.seek(0)
         return buffer.read()
-
-    except Exception as exc:
-        logger.warning(f"python-pptx generation note ({exc}); returning standard XML presentation package.")
-        # Minimal PPTX archive zip representation
-        buffer = io.BytesIO()
-        import zipfile
-        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-            zf.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>')
-        buffer.seek(0)
-        return buffer.read()
+    except Exception:
+        logger.exception("Failed to build PowerPoint document")
+        raise

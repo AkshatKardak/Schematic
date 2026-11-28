@@ -43,19 +43,27 @@ async def export_scene(
     scene_data = scene.config_json
     qr_target_url = body.qr_url or f"https://schematic.app/view/{scene_id}"
 
-    if body.format == "pdf":
-        pdf_bytes = generate_scene_pdf(scene_data, include_qr=body.include_qr, qr_url=qr_target_url)
-        return Response(
-            content=pdf_bytes,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="schematic_{scene_id}.pdf"'},
-        )
-    elif body.format == "pptx":
-        pptx_bytes = generate_scene_pptx(scene_data, include_qr=body.include_qr, qr_url=qr_target_url)
-        return Response(
-            content=pptx_bytes,
-            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            headers={"Content-Disposition": f'attachment; filename="schematic_{scene_id}.pptx"'},
-        )
-    else:
-        raise HTTPException(status_code=400, detail="Unsupported export format.")
+    try:
+        if body.format == "pdf":
+            pdf_bytes = generate_scene_pdf(scene_data, include_qr=body.include_qr, qr_url=qr_target_url)
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f'attachment; filename="schematic_{scene_id}.pdf"'},
+            )
+        elif body.format == "pptx":
+            pptx_bytes = generate_scene_pptx(scene_data, include_qr=body.include_qr, qr_url=qr_target_url)
+            return Response(
+                content=pptx_bytes,
+                media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                headers={"Content-Disposition": f'attachment; filename="schematic_{scene_id}.pptx"'},
+            )
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported export format.")
+    except RuntimeError as exc:
+        raise HTTPException(status_code=501, detail=f"Export engine unavailable: {exc}")
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Unexpected error during scene export")
+        raise HTTPException(status_code=500, detail="Export generation failed.")
