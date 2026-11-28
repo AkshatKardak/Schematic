@@ -1,9 +1,9 @@
 /**
  * CanvasViewport.tsx — Interactive 3D CAD Architecture Viewport
  * ─────────────────────────────────────────────────────────────
- * R3F Viewport with deterministic auto-framing, dynamic grid floor,
- * protocol-colored Catmull-Rom conduits, animated packets, LOD labels,
- * view controls cluster, orthographic minimap, and CAD empty state.
+ * R3F Viewport with deterministic auto-framing, dynamic grid floor with scan ring,
+ * protocol-colored Quadratic Bezier conduits with animated packet streams,
+ * LOD labels, view controls cluster, orthographic minimap, and CAD empty state.
  */
 
 import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react'
@@ -21,9 +21,104 @@ import {
 } from '../../lib/graphLayout3D'
 import useReducedMotion from '../../hooks/useReducedMotion'
 import type { ChaosState } from '../ChaosControlDeck'
-import { computeCameraFit } from './studio3DUtils'
+import {
+  computeCameraFit,
+  computeEntranceDelay,
+  computeFloatOffset,
+  computePacketPhases,
+  computeConduitControlPoint,
+  computeTrafficGridFrequency,
+} from './studio3DUtils'
 import ViewControls from './ViewControls'
 import Minimap from './Minimap'
+
+export const MOTION = {
+  entrance: {
+    staggerMs: 70,
+    durationMs: 420,
+    labelDelayMs: 120,
+    startScale: 0.001,
+    startYOffset: -0.6,
+  },
+  idle: {
+    floatAmplitude: 0.05,
+    floatPeriod: 4.2,
+    phaseMultiplier: 0.7,
+    cageRotationIdle: 0.12,
+    cageRotationActive: 0.5,
+    cageAxisMultipliers: [1.0, 1.3, 0.8] as const,
+  },
+  active: {
+    emissiveMin: 0.6,
+    emissiveMax: 1.15,
+    emissiveFreq: 0.55,
+    ringScaleStart: 1.0,
+    ringScaleEnd: 2.2,
+    ringOpacityStart: 0.8,
+    ringDuration: 1.6,
+    ringColor: '#4CB8C4',
+  },
+  failure: {
+    jitterMax: 0.035,
+    jitterMin: 0.012,
+    jitterFreq: 6,
+    jitterDecayTime: 1.2,
+    flickerMin: 0.4,
+    flickerMax: 1.6,
+    flickerFreq: 12,
+    packetFadeDuration: 0.3,
+  },
+  radar: {
+    ringStartY: 1.2,
+    ringEndY: -0.2,
+    duration: 1.8,
+  },
+  conduit: {
+    liftDefault: 0.25,
+    liftAsync: 0.45,
+    drawDurationMs: 600,
+    drawStaggerMs: 40,
+  },
+  packets: {
+    defaultCount: 3,
+    highTrafficCount: 5,
+    reducedCount: 1,
+    tail1Offset: 0.012,
+    tail2Offset: 0.024,
+    tail1Opacity: 0.5,
+    tail2Opacity: 0.25,
+  },
+  glow: {
+    nodeRadius: 0.55,
+    nodeOpacity: 0.35,
+    packetRadius: 0.2,
+    packetOpacity: 0.4,
+  },
+  camera: {
+    lerpFactor: 6,
+    introDollyMultiplier: 1.35,
+    introDurationMs: 900,
+  },
+  floor: {
+    scanDuration: 3.5,
+    scanMaxOpacity: 0.35,
+    gridOpacityMin: 0.55,
+    gridOpacityMax: 1.0,
+    gridFreqMin: 0.2,
+    gridFreqMax: 1.2,
+  },
+  hover: {
+    scale: 1.08,
+    durationMs: 150,
+    emissiveBoost: 1.5,
+  },
+}
+
+// Hoisted reusable Three.js objects for zero allocations in useFrame
+const tempVec3A = new THREE.Vector3()
+const tempVec3B = new THREE.Vector3()
+const tempColorA = new THREE.Color()
+const tempObject3D = new THREE.Object3D()
 
 interface CanvasViewportProps {
   stages: { id?: string; title: string; description?: string; color?: string }[]
@@ -39,11 +134,14 @@ interface CanvasViewportProps {
 }
 
 /**
- * 3D Stage Node Mesh with wireframe cage, luminous core, and non-overlapping LOD HTML label
+ * 3D Stage Node Mesh with wireframe cage, luminous chassis core,
+ * entrance stagger, idle float, emissive breathing, radar finding sweep, and LOD label.
  */
 function StageNodeMesh({
   pos,
   stageIndex,
+  stageId,
+  stageCount,
   title,
   description,
   isActive,
@@ -51,9 +149,12 @@ function StageNodeMesh({
   isHighlighted,
   color,
   onClick,
+  reducedMotion,
 }: {
   pos: [number, number, number]
   stageIndex: number
+  stageId: string
+  stageCount: number
   title: string
   description?: string
   isActive: boolean
@@ -61,21 +162,174 @@ function StageNodeMesh({
   isHighlighted?: boolean
   color: string
   onClick: () => void
+  reducedMotion: boolean
 }) {
-  const meshRef = useRef<THREE.Mesh>(null)
+  const groupRef = useRef<THREE.Group>(null)
+  const cageRef = useRef<THREE.Mesh>(null)
+  const coreMatRef = useRef<THREE.MeshStandardMaterial>(null)
+  const activeRingRef = useRef<THREE.Mesh>(null)
+  const activeRingMatRef = useRef<THREE.MeshBasicMaterial>(null)
+  const radarRingRef = useRef<THREE.Mesh>(null)
+  const radarRingMatRef = useRef<THREE.MeshBasicMaterial>(null)
 
-  useFrame((_, delta) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.y += delta * (isActive || isHighlighted ? 0.75 : 0.2)
+  const [isHovered, setIsHovered] = useState(false)
+  const hoverScaleRef = useRef(1.0)
+
+  // Track per-node entrance animation time keyed on stageId
+  const nodeAnimRef = useRef<{ id: string; startTime: number; failStartTime: number | null }>({
+    id: stageId,
+    startTime: typeof performance !== 'undefined' ? performance.now() : 0,
+    failStartTime: null,
+  })
+
+  if (nodeAnimRef.current.id !== stageId) {
+    nodeAnimRef.current = {
+      id: stageId,
+      startTime: typeof performance !== 'undefined' ? performance.now() : 0,
+      failStartTime: null,
+    }
+  }
+
+  useEffect(() => {
+    if (isFailed && nodeAnimRef.current.failStartTime === null) {
+      nodeAnimRef.current.failStartTime = typeof performance !== 'undefined' ? performance.now() : 0
+    } else if (!isFailed) {
+      nodeAnimRef.current.failStartTime = null
+    }
+  }, [isFailed])
+
+  // Cleanup cursor on unmount or unhover
+  useEffect(() => {
+    return () => {
+      if (typeof document !== 'undefined' && isHovered) {
+        document.body.style.cursor = ''
+      }
+    }
+  }, [isHovered])
+
+  // HTML label fades in 120ms after its node starts
+  const [labelVisible, setLabelVisible] = useState(reducedMotion)
+  useEffect(() => {
+    if (reducedMotion) {
+      setLabelVisible(true)
+      return
+    }
+    const delay = computeEntranceDelay(stageIndex, MOTION.entrance.staggerMs) + MOTION.entrance.labelDelayMs
+    const timer = setTimeout(() => {
+      setLabelVisible(true)
+    }, delay)
+    return () => clearTimeout(timer)
+  }, [reducedMotion, stageIndex, stageId, stageCount])
+
+  useFrame((state, delta) => {
+    if (!groupRef.current) return
+
+    if (reducedMotion) {
+      groupRef.current.position.set(pos[0], pos[1], pos[2])
+      groupRef.current.scale.set(1, 1, 1)
+      if (coreMatRef.current) {
+        coreMatRef.current.emissiveIntensity = isHighlighted ? 1.6 : isActive ? 0.9 : 0.25
+      }
+      return
+    }
+
+    const now = performance.now()
+    const elapsedSeconds = state.clock.getElapsedTime()
+
+    // 1. Entrance stagger
+    const entranceDelay = computeEntranceDelay(stageIndex, MOTION.entrance.staggerMs)
+    const elapsedEntrance = Math.max(0, now - nodeAnimRef.current.startTime - entranceDelay)
+    const entranceT = Math.min(1, elapsedEntrance / MOTION.entrance.durationMs)
+    const easeOut = 1 - Math.pow(1 - entranceT, 3)
+    const entranceScale = MOTION.entrance.startScale + (1 - MOTION.entrance.startScale) * easeOut
+    const entranceYOffset = MOTION.entrance.startYOffset * (1 - easeOut)
+
+    // 2. Idle life: vertical sine float
+    const floatOffsetY = computeFloatOffset(stageIndex, elapsedSeconds, MOTION.idle.floatAmplitude, MOTION.idle.floatPeriod)
+
+    // 3. Failure jitter
+    let jitterX = 0
+    let jitterZ = 0
+    if (isFailed) {
+      const failElapsed = nodeAnimRef.current.failStartTime ? (now - nodeAnimRef.current.failStartTime) / 1000 : 0
+      const decay = Math.max(0, 1 - failElapsed / MOTION.failure.jitterDecayTime)
+      const amp = MOTION.failure.jitterMin + decay * (MOTION.failure.jitterMax - MOTION.failure.jitterMin)
+      jitterX = Math.sin(elapsedSeconds * MOTION.failure.jitterFreq * Math.PI * 2) * amp
+      jitterZ = Math.cos(elapsedSeconds * MOTION.failure.jitterFreq * Math.PI * 2 * 1.3) * amp
+    }
+
+    // 4. Hover scale lerp
+    const targetHover = isHovered ? MOTION.hover.scale : 1.0
+    const hoverLerpSpeed = delta / (MOTION.hover.durationMs / 1000)
+    hoverScaleRef.current += (targetHover - hoverScaleRef.current) * Math.min(1, hoverLerpSpeed * 6)
+
+    const finalScale = entranceScale * hoverScaleRef.current
+    groupRef.current.position.set(pos[0] + jitterX, pos[1] + entranceYOffset + floatOffsetY, pos[2] + jitterZ)
+    groupRef.current.scale.set(finalScale, finalScale, finalScale)
+
+    // 5. Cage 3-axis rotation
+    if (cageRef.current) {
+      const rotSpeed = delta * (isActive || isHighlighted ? MOTION.idle.cageRotationActive : MOTION.idle.cageRotationIdle)
+      cageRef.current.rotation.x += rotSpeed * MOTION.idle.cageAxisMultipliers[0]
+      cageRef.current.rotation.y += rotSpeed * MOTION.idle.cageAxisMultipliers[1]
+      cageRef.current.rotation.z += rotSpeed * MOTION.idle.cageAxisMultipliers[2]
+    }
+
+    // 6. Core chassis emissive breathing / flicker / boost
+    if (coreMatRef.current) {
+      if (isFailed) {
+        const flick = 1.0 + 0.6 * Math.sin(elapsedSeconds * MOTION.failure.flickerFreq * Math.PI * 2) * Math.cos(elapsedSeconds * 7.5)
+        coreMatRef.current.emissiveIntensity = Math.min(MOTION.failure.flickerMax, Math.max(MOTION.failure.flickerMin, flick))
+      } else if (isActive) {
+        const breath = MOTION.active.emissiveMin + (MOTION.active.emissiveMax - MOTION.active.emissiveMin) * (0.5 + 0.5 * Math.sin(elapsedSeconds * MOTION.active.emissiveFreq * Math.PI * 2))
+        coreMatRef.current.emissiveIntensity = breath * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
+      } else if (isHighlighted) {
+        coreMatRef.current.emissiveIntensity = 1.6 * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
+      } else {
+        coreMatRef.current.emissiveIntensity = 0.25 * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
+      }
+    }
+
+    // 7. Active expanding torus ring
+    if (activeRingRef.current && activeRingMatRef.current && isActive && !isFailed) {
+      const ringT = (elapsedSeconds % MOTION.active.ringDuration) / MOTION.active.ringDuration
+      const ringScale = MOTION.active.ringScaleStart + (MOTION.active.ringScaleEnd - MOTION.active.ringScaleStart) * ringT
+      activeRingRef.current.scale.set(ringScale, ringScale, 1)
+      activeRingMatRef.current.opacity = MOTION.active.ringOpacityStart * (1 - ringT)
+    }
+
+    // 8. Radar finding sweep ring
+    if (radarRingRef.current && radarRingMatRef.current && isHighlighted) {
+      const radarT = (elapsedSeconds % MOTION.radar.duration) / MOTION.radar.duration
+      const ringY = MOTION.radar.ringStartY + (MOTION.radar.ringEndY - MOTION.radar.ringStartY) * radarT
+      radarRingRef.current.position.set(0, ringY, 0)
+      radarRingMatRef.current.opacity = Math.sin(radarT * Math.PI) * 0.85
     }
   })
 
   const nodeColor = isFailed || isHighlighted ? '#D9415D' : isActive ? '#4CB8C4' : color || '#C9D6E3'
 
   return (
-    <group position={pos} onClick={(e) => { e.stopPropagation(); onClick() }}>
+    <group
+      ref={groupRef}
+      position={pos}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+      onPointerOver={(e) => {
+        e.stopPropagation()
+        setIsHovered(true)
+        if (typeof document !== 'undefined') document.body.style.cursor = 'pointer'
+      }}
+      onPointerOut={(e) => {
+        e.stopPropagation()
+        setIsHovered(false)
+        if (typeof document !== 'undefined') document.body.style.cursor = ''
+      }}
+    >
       {/* Outer Rotating Wireframe Cage */}
-      <mesh ref={meshRef}>
+      <mesh ref={cageRef}>
         <boxGeometry args={[0.72, 0.72, 0.72]} />
         <meshBasicMaterial
           color={nodeColor}
@@ -89,6 +343,7 @@ function StageNodeMesh({
       <mesh>
         <boxGeometry args={[0.42, 0.42, 0.42]} />
         <meshStandardMaterial
+          ref={coreMatRef}
           color={nodeColor}
           emissive={nodeColor}
           emissiveIntensity={isHighlighted ? 1.6 : isActive ? 0.9 : 0.25}
@@ -97,12 +352,59 @@ function StageNodeMesh({
         />
       </mesh>
 
-      {/* Floating 3D HTML Billboard Label (Truncated with full title tooltip on hover) */}
+      {/* Core Glow Halo (Additive Sprite/Plane) */}
+      <mesh>
+        <planeGeometry args={[1.1, 1.1]} />
+        <meshBasicMaterial
+          color={nodeColor}
+          transparent
+          opacity={isActive || isHighlighted ? MOTION.glow.nodeOpacity : 0.18}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </mesh>
+
+      {/* Active Expanding Torus Ring */}
+      {isActive && !isFailed && !reducedMotion && (
+        <mesh ref={activeRingRef} position={[0, -0.36, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.55, 0.025, 16, 32]} />
+          <meshBasicMaterial
+            ref={activeRingMatRef}
+            color={MOTION.active.ringColor}
+            transparent
+            opacity={0.8}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+
+      {/* Radar Finding Sweep Ring */}
+      {isHighlighted && !reducedMotion && (
+        <mesh ref={radarRingRef} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.62, 0.70, 32]} />
+          <meshBasicMaterial
+            ref={radarRingMatRef}
+            color="#D9415D"
+            transparent
+            opacity={0.8}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+
+      {/* Floating 3D HTML Billboard Label */}
       <Html position={[0, 0.85, 0]} center distanceFactor={10} zIndexRange={[100, 0]}>
         <div
-          onClick={(e) => { e.stopPropagation(); onClick() }}
+          onClick={(e) => {
+            e.stopPropagation()
+            onClick()
+          }}
           title={description ? `${title} — ${description}` : title}
-          className={`cursor-pointer px-2.5 py-1.5 rounded-sm border whitespace-nowrap transition-all duration-200 select-none group ${
+          className={`cursor-pointer px-2.5 py-1.5 rounded-sm border whitespace-nowrap select-none group transition-opacity duration-300 ${
+            labelVisible ? 'opacity-100' : 'opacity-0'
+          } ${
             isHighlighted
               ? 'bg-red-950/95 border-red-500 text-red-300 shadow-[0_0_20px_rgba(217,65,93,0.8)] animate-pulse'
               : isActive
@@ -136,52 +438,308 @@ function StageNodeMesh({
 }
 
 /**
- * Data packet stream traveling between two nodes along an edge
+ * Curved Conduit Line with draw-on animation over 600ms staggered 40ms.
  */
-function ConnectionPacket({
+function CurvedConduit({
   p1,
   p2,
-  color,
-  speed,
+  protocolColor,
+  isHighTraffic,
+  lift,
+  index,
   reducedMotion,
 }: {
   p1: [number, number, number]
   p2: [number, number, number]
-  color: string
-  speed: number
+  protocolColor: string
+  isHighTraffic: boolean
+  lift: number
+  index: number
   reducedMotion: boolean
 }) {
-  const meshRef = useRef<THREE.Mesh>(null)
-  const progressRef = useRef(0)
-  const curve = useMemo(() => new THREE.LineCurve3(new THREE.Vector3(...p1), new THREE.Vector3(...p2)), [p1, p2])
+  const cp = useMemo(() => computeConduitControlPoint(p1, p2, lift), [p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], lift])
 
-  useFrame((_, delta) => {
-    if (!meshRef.current || reducedMotion) return
-    progressRef.current = (progressRef.current + delta * speed) % 1
-    meshRef.current.position.copy(curve.getPoint(progressRef.current))
+  const curve = useMemo(() => {
+    return new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(p1[0], p1[1], p1[2]),
+      new THREE.Vector3(cp[0], cp[1], cp[2]),
+      new THREE.Vector3(p2[0], p2[1], p2[2])
+    )
+  }, [p1[0], p1[1], p1[2], p2[0], p2[1], p2[2], lift])
+
+  const fullPoints = useMemo(() => curve.getPoints(24), [curve])
+
+  const [pointCount, setPointCount] = useState(reducedMotion ? 25 : 2)
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setPointCount(25)
+      return
+    }
+    const startTime = (typeof performance !== 'undefined' ? performance.now() : 0) + index * MOTION.conduit.drawStaggerMs
+    const interval = setInterval(() => {
+      const elapsed = (typeof performance !== 'undefined' ? performance.now() : 0) - startTime
+      if (elapsed <= 0) return
+      const t = Math.min(1, elapsed / MOTION.conduit.drawDurationMs)
+      const count = Math.max(2, Math.floor(t * 24) + 1)
+      setPointCount(count)
+      if (t >= 1) clearInterval(interval)
+    }, 25)
+    return () => clearInterval(interval)
+  }, [reducedMotion, index])
+
+  const pointsToRender = useMemo(() => fullPoints.slice(0, pointCount), [fullPoints, pointCount])
+
+  return (
+    <Line
+      points={pointsToRender}
+      color={protocolColor}
+      lineWidth={isHighTraffic ? 2.5 : 1.5}
+      transparent
+      opacity={0.8}
+    />
+  )
+}
+
+/**
+ * Unified packet streams across all conduits rendered via a single InstancedMesh.
+ * Features 2-sphere comet trails, packet head glow halo, and failure fade-out.
+ */
+function PacketStreamsInstanced({
+  connections,
+  positions,
+  chaosState,
+  activeIdx,
+  reducedMotion,
+}: {
+  connections: { fromIdx: number; toIdx: number; protocol?: string; latencyMs?: number }[]
+  positions: [number, number, number][]
+  chaosState: ChaosState
+  activeIdx: number
+  reducedMotion: boolean
+}) {
+  const meshRef = useRef<THREE.InstancedMesh>(null)
+
+  const packetsPerEdge = reducedMotion
+    ? MOTION.packets.reducedCount
+    : chaosState.trafficRps > 5000
+    ? MOTION.packets.highTrafficCount
+    : MOTION.packets.defaultCount
+
+  // Each packet has 1 head, 2 tails, 1 halo = 4 instances
+  const totalInstances = connections.length * packetsPerEdge * 4
+  const maxInstances = Math.max(1, connections.length * 5 * 4)
+
+  // Memoize quadratic bezier curves for all active connections
+  const conduitCurves = useMemo(() => {
+    return connections.map((conn) => {
+      const p1 = positions[conn.fromIdx] || [0, 0, 0]
+      const p2 = positions[conn.toIdx] || [0, 0, 0]
+      const isAsync = isAsyncQueueProtocol(conn.protocol)
+      const lift = isAsync ? MOTION.conduit.liftAsync : MOTION.conduit.liftDefault
+      const cp = computeConduitControlPoint(p1, p2, lift)
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(p1[0], p1[1], p1[2]),
+        new THREE.Vector3(cp[0], cp[1], cp[2]),
+        new THREE.Vector3(p2[0], p2[1], p2[2])
+      )
+      const speed = getPacketSpeedFromLatency(conn.latencyMs, conn.protocol)
+      const color = conn.protocol ? getProtocolColor(conn.protocol) : chaosState.trafficRps > 5000 ? '#D97706' : '#4CB8C4'
+      return { curve, speed, color, fromIdx: conn.fromIdx, toIdx: conn.toIdx }
+    })
+  }, [connections, positions, chaosState.trafficRps])
+
+  // Track fade elapsed time for connections connected to failed node
+  const fadeMapRef = useRef<{ [key: number]: number }>({})
+
+  useFrame((state, delta) => {
+    if (!meshRef.current) return
+
+    const elapsed = state.clock.getElapsedTime()
+    const phases = computePacketPhases(packetsPerEdge)
+    let instanceIdx = 0
+
+    for (let cIdx = 0; cIdx < conduitCurves.length; cIdx++) {
+      const { curve, speed, color, fromIdx, toIdx } = conduitCurves[cIdx]
+      const isFailedEdge = chaosState.nodeFailed && (fromIdx === activeIdx || toIdx === activeIdx)
+
+      if (isFailedEdge) {
+        fadeMapRef.current[cIdx] = Math.min(1, (fadeMapRef.current[cIdx] || 0) + delta / MOTION.failure.packetFadeDuration)
+      } else {
+        fadeMapRef.current[cIdx] = 0
+      }
+
+      const fadeFactor = isFailedEdge ? Math.max(0, 1 - (fadeMapRef.current[cIdx] || 0)) : 1.0
+
+      for (let pIdx = 0; pIdx < packetsPerEdge; pIdx++) {
+        const basePhase = phases[pIdx] || 0
+        const tHead = reducedMotion
+          ? basePhase
+          : (basePhase + elapsed * speed * (isFailedEdge ? 0 : 0.35)) % 1.0
+        const tTail1 = (tHead - MOTION.packets.tail1Offset + 1.0) % 1.0
+        const tTail2 = (tHead - MOTION.packets.tail2Offset + 1.0) % 1.0
+
+        // 1. Packet Head (radius ~0.11)
+        curve.getPoint(tHead, tempVec3A)
+        tempObject3D.position.copy(tempVec3A)
+        tempObject3D.scale.setScalar(fadeFactor * 1.0)
+        tempObject3D.updateMatrix()
+        meshRef.current.setMatrixAt(instanceIdx, tempObject3D.matrix)
+        tempColorA.set(color)
+        meshRef.current.setColorAt(instanceIdx, tempColorA)
+        instanceIdx++
+
+        // 2. Tail Sphere 1 (scale 0.75, opacity 0.5)
+        curve.getPoint(tTail1, tempVec3B)
+        tempObject3D.position.copy(tempVec3B)
+        tempObject3D.scale.setScalar(fadeFactor * 0.75)
+        tempObject3D.updateMatrix()
+        meshRef.current.setMatrixAt(instanceIdx, tempObject3D.matrix)
+        tempColorA.set(color).multiplyScalar(MOTION.packets.tail1Opacity)
+        meshRef.current.setColorAt(instanceIdx, tempColorA)
+        instanceIdx++
+
+        // 3. Tail Sphere 2 (scale 0.55, opacity 0.25)
+        curve.getPoint(tTail2, tempVec3B)
+        tempObject3D.position.copy(tempVec3B)
+        tempObject3D.scale.setScalar(fadeFactor * 0.55)
+        tempObject3D.updateMatrix()
+        meshRef.current.setMatrixAt(instanceIdx, tempObject3D.matrix)
+        tempColorA.set(color).multiplyScalar(MOTION.packets.tail2Opacity)
+        meshRef.current.setColorAt(instanceIdx, tempColorA)
+        instanceIdx++
+
+        // 4. Head Halo (scale 1.8, additive glow)
+        tempObject3D.position.copy(tempVec3A)
+        tempObject3D.scale.setScalar(fadeFactor * 1.8)
+        tempObject3D.updateMatrix()
+        meshRef.current.setMatrixAt(instanceIdx, tempObject3D.matrix)
+        tempColorA.set(color).multiplyScalar(MOTION.glow.packetOpacity)
+        meshRef.current.setColorAt(instanceIdx, tempColorA)
+        instanceIdx++
+      }
+    }
+
+    // Hide any unused instance slots
+    while (instanceIdx < maxInstances) {
+      tempObject3D.position.set(0, -999, 0)
+      tempObject3D.scale.set(0, 0, 0)
+      tempObject3D.updateMatrix()
+      meshRef.current.setMatrixAt(instanceIdx, tempObject3D.matrix)
+      instanceIdx++
+    }
+
+    meshRef.current.instanceMatrix.needsUpdate = true
+    if (meshRef.current.instanceColor) {
+      meshRef.current.instanceColor.needsUpdate = true
+    }
   })
 
   return (
-    <mesh ref={meshRef} position={curve.getPoint(reducedMotion ? 0.5 : 0)}>
+    <instancedMesh
+      ref={meshRef}
+      args={[undefined, undefined, maxInstances]}
+      count={totalInstances}
+    >
       <sphereGeometry args={[0.11, 8, 8]} />
-      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2.5} />
-    </mesh>
+      <meshBasicMaterial transparent blending={THREE.AdditiveBlending} depthWrite={false} />
+    </instancedMesh>
+  )
+}
+
+/**
+ * Dynamic Grid Floor with breathing opacity and circular scan sweep ring
+ */
+function DynamicFloor({
+  gridSize,
+  gridY,
+  center,
+  trafficRps,
+  reducedMotion,
+}: {
+  gridSize: number
+  gridY: number
+  center: [number, number, number]
+  trafficRps: number
+  reducedMotion: boolean
+}) {
+  const gridHelperRef = useRef<THREE.GridHelper>(null)
+  const scanRingRef = useRef<THREE.Mesh>(null)
+  const scanRingMatRef = useRef<THREE.MeshBasicMaterial>(null)
+
+  useFrame((state) => {
+    if (reducedMotion) return
+
+    const elapsed = state.clock.getElapsedTime()
+
+    // 1. Floor grid breathing opacity scaled by chaos traffic RPS
+    if (gridHelperRef.current) {
+      const freq = computeTrafficGridFrequency(trafficRps, MOTION.floor.gridFreqMin, MOTION.floor.gridFreqMax)
+      const opacity = MOTION.floor.gridOpacityMin + (MOTION.floor.gridOpacityMax - MOTION.floor.gridOpacityMin) * (0.5 + 0.5 * Math.sin(elapsed * freq * Math.PI * 2))
+      const mat = gridHelperRef.current.material as THREE.Material | THREE.Material[]
+      if (Array.isArray(mat)) {
+        mat.forEach((m) => {
+          m.transparent = true
+          m.opacity = opacity
+        })
+      } else if (mat) {
+        mat.transparent = true
+        mat.opacity = opacity
+      }
+    }
+
+    // 2. Expanding thin scan sweep ring
+    if (scanRingRef.current && scanRingMatRef.current) {
+      const t = (elapsed % MOTION.floor.scanDuration) / MOTION.floor.scanDuration
+      const maxRadius = gridSize * 0.5
+      const currentRadius = Math.max(0.01, t * maxRadius)
+      scanRingRef.current.scale.set(currentRadius, currentRadius, 1)
+      scanRingMatRef.current.opacity = MOTION.floor.scanMaxOpacity * (1 - t)
+    }
+  })
+
+  return (
+    <group position={[center[0], gridY, center[2]]}>
+      <gridHelper
+        ref={gridHelperRef}
+        args={[gridSize, gridSize, '#4CB8C4', '#152A3E']}
+        position={[0, 0, 0]}
+      />
+
+      {/* Expanding Floor Scan Ring (Additive) */}
+      {!reducedMotion && (
+        <mesh ref={scanRingRef} position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.96, 1.0, 64]} />
+          <meshBasicMaterial
+            ref={scanRingMatRef}
+            color="#4CB8C4"
+            transparent
+            opacity={0.35}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+    </group>
   )
 }
 
 /**
  * Controller inside R3F that responds to Fit, Reset, and Zoom actions
+ * with damped lerp and jsdom-safe fallbacks.
  */
 function CameraRig({
   fitResult,
   fitTrigger,
   zoomAction,
   resetTrigger,
+  reducedMotion,
 }: {
   fitResult: ReturnType<typeof computeCameraFit>
   fitTrigger: number
   zoomAction: { type: 'in' | 'out'; count: number }
   resetTrigger: number
+  reducedMotion: boolean
 }) {
   let camera: any = null
   try {
@@ -192,39 +750,89 @@ function CameraRig({
   }
   const controlsRef = useRef<OrbitControlsImpl>(null)
 
-  // Auto-fit to bounding box whenever triggered or nodes change
+  const targetPosRef = useRef<[number, number, number]>([...fitResult.position])
+  const introActiveRef = useRef(!reducedMotion)
+  const introStartRef = useRef(typeof performance !== 'undefined' ? performance.now() : 0)
+
+  // On mount: start 1.35x further out for intro dolly if not reduced motion
   useEffect(() => {
     if (!camera) return
-    camera.position.set(...fitResult.position)
+    if (reducedMotion || !camera.position?.lerp) {
+      if (camera.position?.set) camera.position.set(...fitResult.position)
+      if (camera.lookAt) camera.lookAt(...fitResult.center)
+      return
+    }
+    const startPos: [number, number, number] = [
+      fitResult.position[0] * MOTION.camera.introDollyMultiplier,
+      fitResult.position[1] * MOTION.camera.introDollyMultiplier,
+      fitResult.position[2] * MOTION.camera.introDollyMultiplier,
+    ]
+    camera.position.set(...startPos)
     camera.lookAt(...fitResult.center)
+    targetPosRef.current = [...fitResult.position]
+    introActiveRef.current = true
+    introStartRef.current = typeof performance !== 'undefined' ? performance.now() : 0
+  }, [])
+
+  // Auto-fit to bounding box whenever triggered or nodes change
+  useEffect(() => {
+    targetPosRef.current = [...fitResult.position]
+    if (!camera) return
     if (controlsRef.current) {
       controlsRef.current.target.set(...fitResult.center)
       controlsRef.current.update()
     }
-  }, [fitTrigger, fitResult, camera])
+    if (reducedMotion || !camera.position?.lerp) {
+      if (camera.position?.set) camera.position.set(...fitResult.position)
+      if (camera.lookAt) camera.lookAt(...fitResult.center)
+    }
+  }, [fitTrigger, fitResult, camera, reducedMotion])
 
   // Reset Camera View
   useEffect(() => {
     if (!resetTrigger || !camera) return
-    camera.position.set(...fitResult.position)
-    camera.lookAt(...fitResult.center)
+    targetPosRef.current = [...fitResult.position]
     if (controlsRef.current) {
       controlsRef.current.target.set(...fitResult.center)
       controlsRef.current.update()
     }
-  }, [resetTrigger, fitResult, camera])
+    if (reducedMotion || !camera.position?.lerp) {
+      if (camera.position?.set) camera.position.set(...fitResult.position)
+      if (camera.lookAt) camera.lookAt(...fitResult.center)
+    }
+  }, [resetTrigger, fitResult, camera, reducedMotion])
 
   // Zoom In / Zoom Out actions
   useEffect(() => {
     if (!zoomAction.count || !camera) return
     const factor = zoomAction.type === 'in' ? 0.8 : 1.25
-    camera.position.x *= factor
-    camera.position.y *= factor
-    camera.position.z *= factor
+    targetPosRef.current = [
+      targetPosRef.current[0] * factor,
+      targetPosRef.current[1] * factor,
+      targetPosRef.current[2] * factor,
+    ]
+    if (reducedMotion || !camera.position?.lerp) {
+      if (camera.position?.set) camera.position.set(...targetPosRef.current)
+    }
     if (controlsRef.current) {
       controlsRef.current.update()
     }
-  }, [zoomAction, camera])
+  }, [zoomAction, camera, reducedMotion])
+
+  useFrame((_, delta) => {
+    if (!camera || reducedMotion || !camera.position?.lerp) return
+
+    const k = 1 - Math.exp(-MOTION.camera.lerpFactor * delta)
+    tempVec3A.set(...targetPosRef.current)
+    camera.position.lerp(tempVec3A, k)
+
+    if (introActiveRef.current) {
+      const now = typeof performance !== 'undefined' ? performance.now() : 0
+      if (now - introStartRef.current > MOTION.camera.introDurationMs) {
+        introActiveRef.current = false
+      }
+    }
+  })
 
   return (
     <OrbitControls
@@ -475,11 +1083,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         {/* Distance Fog: Nodes naturally recede into blueprint dark background */}
         <fog attach="fog" args={['#050C16', cameraFit.distance * 0.85, cameraFit.distance * 3.5]} />
 
-        {/* Dynamic Grid Floor matching graph size */}
+        {/* Dynamic Grid Floor with breathing opacity and scan ring */}
         {showGrid && (
-          <gridHelper
-            args={[cameraFit.gridSize, cameraFit.gridSize, '#4CB8C4', '#152A3E']}
-            position={[cameraFit.center[0], cameraFit.gridY, cameraFit.center[2]]}
+          <DynamicFloor
+            gridSize={cameraFit.gridSize}
+            gridY={cameraFit.gridY}
+            center={cameraFit.center}
+            trafficRps={chaosState.trafficRps}
+            reducedMotion={reducedMotion}
           />
         )}
 
@@ -489,6 +1100,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           fitTrigger={fitTrigger}
           zoomAction={zoomAction}
           resetTrigger={resetTrigger}
+          reducedMotion={reducedMotion}
         />
 
         {/* 3D Nodes */}
@@ -499,9 +1111,11 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
 
           return (
             <StageNodeMesh
-              key={`node-${i}`}
+              key={`node-${stageId}`}
               pos={pos}
               stageIndex={i}
+              stageId={stageId}
+              stageCount={stageCount}
               title={stages[i]?.title || `Stage ${i + 1}`}
               description={stages[i]?.description}
               isActive={i === activeIdx}
@@ -509,43 +1123,38 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               isHighlighted={isHighlighted}
               color={stages[i]?.color || '#4CB8C4'}
               onClick={() => onSelectStage(i)}
+              reducedMotion={reducedMotion}
             />
           )
         })}
 
-        {/* Animated Conduits with Protocol Colors and Packet Streams */}
+        {/* Animated Curved Conduits with Protocol Colors */}
         {effectiveConnections.map((conn, i) => {
           const p1 = positions[conn.fromIdx]
           const p2 = positions[conn.toIdx]
           if (!p1 || !p2) return null
           const isHighTraffic = chaosState.trafficRps > 5000
           const protocolColor = conn.protocol ? getProtocolColor(conn.protocol) : (isHighTraffic ? '#D97706' : '#4CB8C4')
-          const speed = getPacketSpeedFromLatency(conn.latencyMs, conn.protocol)
           const isAsyncQueue = isAsyncQueueProtocol(conn.protocol)
-          const mid: [number, number, number] = [
-            (p1[0] + p2[0]) / 2,
-            (p1[1] + p2[1]) / 2 + 0.1,
-            (p1[2] + p2[2]) / 2,
-          ]
+          const lift = isAsyncQueue ? MOTION.conduit.liftAsync : MOTION.conduit.liftDefault
+
+          // Midpoint for async queue decoration
+          const midCp = computeConduitControlPoint(p1, p2, lift)
 
           return (
             <group key={`conn-${i}-${conn.fromIdx}-${conn.toIdx}`}>
-              <Line
-                points={[p1, p2]}
-                color={protocolColor}
-                lineWidth={isHighTraffic ? 2.5 : 1.5}
-                transparent
-                opacity={0.8}
-              />
-              <ConnectionPacket
+              <CurvedConduit
                 p1={p1}
                 p2={p2}
-                color={protocolColor}
-                speed={speed}
+                protocolColor={protocolColor}
+                isHighTraffic={isHighTraffic}
+                lift={lift}
+                index={i}
                 reducedMotion={reducedMotion}
               />
+
               {isAsyncQueue && (
-                <mesh position={mid} rotation={[Math.PI / 4, 0, 0]}>
+                <mesh position={midCp} rotation={[Math.PI / 4, 0, 0]}>
                   <torusGeometry args={[0.35, 0.04, 8, 20]} />
                   <meshStandardMaterial color="#D97706" emissive="#D97706" emissiveIntensity={2} />
                 </mesh>
@@ -553,8 +1162,20 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             </group>
           )
         })}
+
+        {/* Instanced Packet Streams */}
+        {effectiveConnections.length > 0 && (
+          <PacketStreamsInstanced
+            connections={effectiveConnections}
+            positions={positions}
+            chaosState={chaosState}
+            activeIdx={activeIdx}
+            reducedMotion={reducedMotion}
+          />
+        )}
       </Canvas>
     </div>
   )
 }
+
 export default CanvasViewport

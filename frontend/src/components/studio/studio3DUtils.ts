@@ -106,3 +106,59 @@ export function computeCameraFit(
     gridY,
   }
 }
+
+/**
+ * Computes the entrance stagger delay in milliseconds for a stage node.
+ */
+export function computeEntranceDelay(index: number, staggerMs: number): number {
+  return Math.max(0, index) * staggerMs
+}
+
+/**
+ * Computes the vertical idle floating offset for a stage node.
+ */
+export function computeFloatOffset(
+  index: number,
+  elapsed: number,
+  amplitude: number,
+  period: number
+): number {
+  if (period <= 0) return 0
+  return amplitude * Math.sin((elapsed / period) * 2 * Math.PI + index * 0.7)
+}
+
+/**
+ * Computes evenly spaced packet phases along a conduit cycle.
+ */
+export function computePacketPhases(count: number): number[] {
+  if (count <= 0) return []
+  return Array.from({ length: count }, (_, i) => i / count)
+}
+
+/**
+ * Computes the 3D control point for a Quadratic Bezier conduit curve with vertical lift.
+ */
+export function computeConduitControlPoint(
+  p1: [number, number, number],
+  p2: [number, number, number],
+  lift: number
+): [number, number, number] {
+  return [
+    (p1[0] + p2[0]) / 2,
+    (p1[1] + p2[1]) / 2 + lift,
+    (p1[2] + p2[2]) / 2,
+  ]
+}
+
+/**
+ * Computes the dynamic grid breathing frequency scaled by chaos traffic RPS.
+ */
+export function computeTrafficGridFrequency(
+  trafficRps: number,
+  minHz: number,
+  maxHz: number
+): number {
+  const t = Math.min(1, Math.max(0, trafficRps / 10000))
+  return minHz + t * (maxHz - minHz)
+}
+
