@@ -142,3 +142,129 @@ async def test_template_provider_domain_synthesizer():
         # No blocklisted generic terms as standalone labels
         for n in all_nodes:
             assert n.label.strip().lower() not in BLOCKLIST_GENERIC_LABELS, f"Generic label found: {n.label}"
+
+
+def test_node_with_same_id_in_two_stages_keeps_label_unchanged():
+    """A node with the same id and label in two stages keeps its label unchanged."""
+    ir = AiIntermediateRepresentation(
+        title="Multi-stage Pipeline",
+        description="Node appears across stages",
+        scenes=[
+            AiSceneIntermediate(
+                title="Scene 1",
+                stages=[
+                    AiStageIntermediate(
+                        title="Stage 1 Ingress",
+                        type="gateway",
+                        description="First stage",
+                        nodes=[
+                            StageNodeSchema(id="shared-gw", label="Kong API Gateway", type="gateway"),
+                        ],
+                        connections=[],
+                    ),
+                    AiStageIntermediate(
+                        title="Stage 2 Processing",
+                        type="service",
+                        description="Second stage",
+                        nodes=[
+                            StageNodeSchema(id="shared-gw", label="Kong API Gateway", type="gateway"),
+                        ],
+                        connections=[],
+                    ),
+                ],
+            )
+        ],
+    )
+    repaired = validate_and_repair_specificity(ir)
+    s1_node = repaired.scenes[0].stages[0].nodes[0]
+    s2_node = repaired.scenes[0].stages[1].nodes[0]
+    assert s1_node.label == "Kong API Gateway"
+    assert s2_node.label == "Kong API Gateway"
+
+
+def test_two_different_ids_sharing_label_get_disambiguated():
+    """Two different ids sharing one label still get disambiguated."""
+    ir = AiIntermediateRepresentation(
+        title="Colliding Labels",
+        description="Different IDs with identical label",
+        scenes=[
+            AiSceneIntermediate(
+                title="Scene 1",
+                stages=[
+                    AiStageIntermediate(
+                        title="Workers Stage",
+                        type="service",
+                        description="Worker stage",
+                        nodes=[
+                            StageNodeSchema(id="worker-primary", label="Payment Worker", type="service"),
+                            StageNodeSchema(id="worker-secondary", label="Payment Worker", type="service"),
+                        ],
+                        connections=[],
+                    )
+                ],
+            )
+        ],
+    )
+    repaired = validate_and_repair_specificity(ir)
+    n1 = repaired.scenes[0].stages[0].nodes[0]
+    n2 = repaired.scenes[0].stages[0].nodes[1]
+    assert n1.label == "Payment Worker"
+    assert n2.label == "Payment Worker (Replica 2)"
+
+
+def test_blocklisted_label_resolves_to_engineering_fallback():
+    """A blocklisted label still resolves to the engineering fallback (PostgreSQL Primary Store (...))."""
+    ir = AiIntermediateRepresentation(
+        title="Database Blocklist",
+        description="Blocklisted database label",
+        scenes=[
+            AiSceneIntermediate(
+                title="Scene 1",
+                stages=[
+                    AiStageIntermediate(
+                        title="Data Ingestion",
+                        type="database",
+                        description="Persistence stage",
+                        nodes=[
+                            StageNodeSchema(id="db-raw", label="Database", type="database"),
+                        ],
+                        connections=[],
+                    )
+                ],
+            )
+        ],
+    )
+    repaired = validate_and_repair_specificity(ir, domain="engineering")
+    node = repaired.scenes[0].stages[0].nodes[0]
+    assert node.label == "PostgreSQL Primary Store (Data Ingestion)"
+
+
+def test_stage_titles_unique_and_under_26_chars_untouched():
+    """A generated IR whose stage titles are unique and <= 26 chars passes through untouched."""
+    titles = ["Edge Ingress Gateway", "Core Business Logic", "Relational Datastore"]
+    for t in titles:
+        assert len(t) <= 26
+
+    ir = AiIntermediateRepresentation(
+        title="Valid Stage Titles",
+        description="Unique short stage titles",
+        scenes=[
+            AiSceneIntermediate(
+                title="Scene 1",
+                stages=[
+                    AiStageIntermediate(
+                        title=t,
+                        type="service",
+                        description="Stage desc",
+                        nodes=[StageNodeSchema(id=f"n-{idx}", label=f"Node {idx}", type="service")],
+                        connections=[],
+                    )
+                    for idx, t in enumerate(titles)
+                ],
+            )
+        ],
+    )
+    repaired = validate_and_repair_specificity(ir)
+    repaired_titles = [s.title for s in repaired.scenes[0].stages]
+    assert repaired_titles == titles
+

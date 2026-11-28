@@ -418,7 +418,7 @@ function StageNodeMesh({
             </span>
             {isActive && <span className="w-1.5 h-1.5 rounded-full bg-signal-cyan animate-pulse" />}
           </div>
-          <div className="font-display text-[11px] font-semibold text-chalk-line truncate max-w-[130px] leading-tight">
+          <div className="font-display text-[11px] font-semibold text-chalk-line line-clamp-2 max-w-[190px] leading-tight">
             {title || `Stage ${stageIndex + 1}`}
           </div>
           {isHighlighted && (
