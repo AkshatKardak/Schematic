@@ -7,6 +7,8 @@ from logging.config import fileConfig
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from sqlalchemy import pool
+import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
@@ -23,6 +25,15 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def compare_type(context, inspected_column, metadata_column, inspected_type, metadata_type):
+    """Treat JSON and JSONB variants as compatible for portable cross-database schemas."""
+    if isinstance(inspected_type, (sa.JSON, postgresql.JSON, postgresql.JSONB)) and isinstance(
+        metadata_type, (sa.JSON, postgresql.JSON, postgresql.JSONB)
+    ):
+        return False
+    return None
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
     url = settings.async_database_url
@@ -32,6 +43,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         render_as_batch=True,
+        compare_type=compare_type,
     )
 
     with context.begin_transaction():
@@ -43,6 +55,7 @@ def do_run_migrations(connection: Connection) -> None:
         connection=connection,
         target_metadata=target_metadata,
         render_as_batch=True,
+        compare_type=compare_type,
     )
 
     with context.begin_transaction():

@@ -16,12 +16,12 @@ class Stage(Base):
     scene_id: Mapped[str] = mapped_column(String, ForeignKey("scenes.id", ondelete="CASCADE"), nullable=False, index=True)
     order_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     title: Mapped[str] = mapped_column(String, nullable=False)
-    description: Mapped[str] = mapped_column(String, default="")
+    description: Mapped[str | None] = mapped_column(String, nullable=True, default="")
     icon_asset_id: Mapped[str | None] = mapped_column(String, ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
     media_asset_id: Mapped[str | None] = mapped_column(String, ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
     narration_asset_id: Mapped[str | None] = mapped_column(String, ForeignKey("assets.id", ondelete="SET NULL"), nullable=True)
     presenter_notes: Mapped[str | None] = mapped_column(String, default="")
-    color: Mapped[str] = mapped_column(String, default="#A67C3D")
+    color: Mapped[str | None] = mapped_column(String, nullable=True, default="#A67C3D")
 
     scene: Mapped["Scene"] = relationship("Scene", back_populates="stages")
 
