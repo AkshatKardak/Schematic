@@ -1,5 +1,6 @@
 target-version = "py312"
 line-length = 120
+exclude = ["alembic"]
 
 [lint]
 select = [
@@ -13,3 +14,7 @@ ignore = [
     "E741",  # ambiguous variable name
     "W291",  # trailing whitespace (e.g. PDF xref tables)
 ]
+
+[lint.per-file-ignores]
+"tests/*" = ["F401", "F841", "F541"]
+

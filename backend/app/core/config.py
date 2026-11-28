@@ -30,7 +30,8 @@ class Settings(BaseSettings):
 
     # AI Pipeline Configuration
     AI_PROVIDER: str = "gemini"
-    AI_MODEL: str = "gemini-2.5-flash"
+    # Note: gemini-3.6-flash is recommended default; gemini-3.8-flash is alternative preview (2.5 flash retired)
+    AI_MODEL: str = "gemini-3.6-flash"
     AI_TIMEOUT_SECONDS: int = 30
     AI_MAX_RETRIES: int = 3
     GEMINI_API_KEY: str = ""

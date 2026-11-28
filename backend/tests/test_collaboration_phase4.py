@@ -234,3 +234,15 @@ async def test_heartbeat_pruner_cleans_stale_connections():
     assert ws_active in manager.active_rooms["scene-1"]
     assert ws_stale not in manager.active_rooms["scene-1"]
     assert ws_stale not in manager.connection_meta
+
+
+def test_websocket_client_disconnect_before_auth_does_not_crash():
+    client = TestClient(app)
+    # Connecting without query token enters the 3.0s first_msg auth window.
+    # When client disconnects immediately before auth, server handles close safely without 1006 traceback.
+    try:
+        with client.websocket_connect("/api/ws/scenes/scene-rapid-disconnect") as websocket:
+            websocket.close()
+    except WebSocketDisconnect:
+        pass
+

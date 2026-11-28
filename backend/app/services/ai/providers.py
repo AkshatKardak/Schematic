@@ -31,6 +31,24 @@ from app.services.ai.parsers import (
 
 logger = logging.getLogger(__name__)
 
+
+def is_retryable_status(status_code: int) -> bool:
+    """Only 429 (rate-limit) and 5xx (server errors) are retryable."""
+    return status_code == 429 or status_code >= 500
+
+
+def _redact(text: Any) -> str:
+    """Redacts API keys and sensitive tokens from URLs, error messages, and logs."""
+    if not text:
+        return ""
+    if not isinstance(text, str):
+        text = str(text)
+    redacted = re.sub(r"([?&]key=)[^& \'\"]+", r"\1***", text)
+    redacted = re.sub(r"(Bearer\s+)[^ \'\"]+", r"\1***", redacted)
+    redacted = re.sub(r"AIza[0-9A-Za-z\-_]{35}", "AIza***", redacted)
+    return redacted
+
+
 MAX_INPUT_CHAR_CAP = 500_000  # 500 KB hard limit
 MAX_PROMPT_CONTENT_LEN = 15_000
 
@@ -392,7 +410,7 @@ class GeminiProvider:
         seed = int(options.get("seed", 42))
 
         prompt_text = sanitize_and_wrap_prompt(content, input_type, visual_style, flow_type)
-        model_name = getattr(settings, "AI_MODEL", "gemini-2.5-flash")
+        model_name = getattr(settings, "AI_MODEL", "gemini-3.6-flash")
         timeout_sec = float(getattr(settings, "AI_TIMEOUT_SECONDS", 30))
         max_retries = int(getattr(settings, "AI_MAX_RETRIES", 3))
 
@@ -413,6 +431,8 @@ class GeminiProvider:
             try:
                 async with httpx.AsyncClient(timeout=timeout_sec) as client:
                     resp = await client.post(url, json=payload)
+                    if getattr(resp, "status_code", 200) >= 400:
+                        logger.warning("Gemini HTTP %s: %s", resp.status_code, _redact(getattr(resp, "text", ""))[:500])
                     resp.raise_for_status()
                     data = resp.json()
                     raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -426,23 +446,55 @@ class GeminiProvider:
                     ir.provider_used = "gemini"
                     return ir
 
-            except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
+            except httpx.HTTPStatusError as exc:
+                last_error = exc
+                status_code = exc.response.status_code
+                if not is_retryable_status(status_code):
+                    err_body = _redact(exc.response.text)[:500]
+                    raise RuntimeError(f"Gemini non-retryable HTTP {status_code}: {err_body}") from exc
+
+                if attempt < max_retries:
+                    retry_after_hdr = exc.response.headers.get("Retry-After")
+                    backoff = 0.5 * (2**attempt)
+                    if retry_after_hdr:
+                        try:
+                            backoff = min(float(retry_after_hdr), timeout_sec)
+                        except (ValueError, TypeError):
+                            pass
+                    logger.warning(
+                        "Gemini API call retryable failure (attempt %d/%d, status %d). Backing off %.1fs.",
+                        attempt + 1,
+                        max_retries + 1,
+                        status_code,
+                        backoff,
+                    )
+                    await asyncio.sleep(backoff)
+                else:
+                    logger.error("Gemini API call exhausted all %d retries: HTTP %d", max_retries + 1, status_code)
+
+            except (httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
                     backoff = 0.5 * (2**attempt)
-                    logger.warning("Gemini API call failed (attempt %d/%d): %s. Backing off %.1fs.", attempt + 1, max_retries + 1, exc, backoff)
+                    logger.warning(
+                        "Gemini API call failed (attempt %d/%d): %s. Backing off %.1fs.",
+                        attempt + 1,
+                        max_retries + 1,
+                        _redact(str(exc)),
+                        backoff,
+                    )
                     await asyncio.sleep(backoff)
                 else:
-                    logger.error("Gemini API call exhausted all %d retries: %s", max_retries + 1, exc)
+                    logger.error("Gemini API call exhausted all %d retries: %s", max_retries + 1, _redact(str(exc)))
 
-        raise RuntimeError(f"Gemini generation failed: {last_error}")
+        raise RuntimeError(f"Gemini generation failed: {_redact(str(last_error))}")
 
     async def generate_text(self, system_instruction: str, prompt: str) -> str:
         """Generate conversational text using Gemini with grounded system instructions."""
         if not self.api_key:
             raise ValueError("GEMINI_API_KEY is not configured.")
 
-        model_name = getattr(settings, "AI_MODEL", "gemini-2.5-flash")
+        model_name = getattr(settings, "AI_MODEL", "gemini-3.6-flash")
         timeout_sec = float(getattr(settings, "AI_TIMEOUT_SECONDS", 30))
         max_retries = int(getattr(settings, "AI_MAX_RETRIES", 3))
 
@@ -460,18 +512,38 @@ class GeminiProvider:
             try:
                 async with httpx.AsyncClient(timeout=timeout_sec) as client:
                     resp = await client.post(url, json=payload)
+                    if getattr(resp, "status_code", 200) >= 400:
+                        logger.warning("Gemini HTTP %s: %s", resp.status_code, _redact(getattr(resp, "text", ""))[:500])
                     resp.raise_for_status()
                     data = resp.json()
                     return data["candidates"][0]["content"]["parts"][0]["text"].strip()
-            except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
+            except httpx.HTTPStatusError as exc:
+                last_error = exc
+                status_code = exc.response.status_code
+                if not is_retryable_status(status_code):
+                    err_body = _redact(exc.response.text)[:500]
+                    raise RuntimeError(f"Gemini text non-retryable HTTP {status_code}: {err_body}") from exc
+
+                if attempt < max_retries:
+                    retry_after_hdr = exc.response.headers.get("Retry-After")
+                    backoff = 0.5 * (2**attempt)
+                    if retry_after_hdr:
+                        try:
+                            backoff = min(float(retry_after_hdr), timeout_sec)
+                        except (ValueError, TypeError):
+                            pass
+                    await asyncio.sleep(backoff)
+                else:
+                    logger.error("Gemini text generation exhausted retries: HTTP %d", status_code)
+            except (httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
                     backoff = 0.5 * (2**attempt)
                     await asyncio.sleep(backoff)
                 else:
-                    logger.error("Gemini text generation exhausted retries: %s", exc)
+                    logger.error("Gemini text generation exhausted retries: %s", _redact(str(exc)))
 
-        raise RuntimeError(f"Gemini text generation failed: {last_error}")
+        raise RuntimeError(f"Gemini text generation failed: {_redact(str(last_error))}")
 
 
 class GroqProvider:
@@ -517,6 +589,8 @@ class GroqProvider:
             try:
                 async with httpx.AsyncClient(timeout=timeout_sec) as client:
                     resp = await client.post(url, headers=headers, json=payload)
+                    if getattr(resp, "status_code", 200) >= 400:
+                        logger.warning("Groq HTTP %s: %s", resp.status_code, _redact(getattr(resp, "text", ""))[:500])
                     resp.raise_for_status()
                     data = resp.json()
                     raw_text = data["choices"][0]["message"]["content"].strip()
@@ -529,13 +603,48 @@ class GroqProvider:
                     ir.provider_used = "groq"
                     return ir
 
-            except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
+            except httpx.HTTPStatusError as exc:
+                last_error = exc
+                status_code = exc.response.status_code
+                if not is_retryable_status(status_code):
+                    err_body = _redact(exc.response.text)[:500]
+                    raise RuntimeError(f"Groq non-retryable HTTP {status_code}: {err_body}") from exc
+
+                if attempt < max_retries:
+                    retry_after_hdr = exc.response.headers.get("Retry-After")
+                    backoff = 0.5 * (2**attempt)
+                    if retry_after_hdr:
+                        try:
+                            backoff = min(float(retry_after_hdr), timeout_sec)
+                        except (ValueError, TypeError):
+                            pass
+                    logger.warning(
+                        "Groq API call retryable failure (attempt %d/%d, status %d). Backing off %.1fs.",
+                        attempt + 1,
+                        max_retries + 1,
+                        status_code,
+                        backoff,
+                    )
+                    await asyncio.sleep(backoff)
+                else:
+                    logger.error("Groq API call exhausted all %d retries: HTTP %d", max_retries + 1, status_code)
+
+            except (httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
                     backoff = 0.5 * (2**attempt)
+                    logger.warning(
+                        "Groq API call failed (attempt %d/%d): %s. Backing off %.1fs.",
+                        attempt + 1,
+                        max_retries + 1,
+                        _redact(str(exc)),
+                        backoff,
+                    )
                     await asyncio.sleep(backoff)
+                else:
+                    logger.error("Groq API call exhausted all %d retries: %s", max_retries + 1, _redact(str(exc)))
 
-        raise RuntimeError(f"Groq fallback generation failed: {last_error}")
+        raise RuntimeError(f"Groq fallback generation failed: {_redact(str(last_error))}")
 
     async def generate_text(self, system_instruction: str, prompt: str) -> str:
         """Generate conversational text using Groq with grounded system instructions."""
@@ -564,18 +673,38 @@ class GroqProvider:
             try:
                 async with httpx.AsyncClient(timeout=timeout_sec) as client:
                     resp = await client.post(url, headers=headers, json=payload)
+                    if getattr(resp, "status_code", 200) >= 400:
+                        logger.warning("Groq HTTP %s: %s", resp.status_code, _redact(getattr(resp, "text", ""))[:500])
                     resp.raise_for_status()
                     data = resp.json()
                     return data["choices"][0]["message"]["content"].strip()
-            except (httpx.HTTPStatusError, httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
+            except httpx.HTTPStatusError as exc:
+                last_error = exc
+                status_code = exc.response.status_code
+                if not is_retryable_status(status_code):
+                    err_body = _redact(exc.response.text)[:500]
+                    raise RuntimeError(f"Groq text non-retryable HTTP {status_code}: {err_body}") from exc
+
+                if attempt < max_retries:
+                    retry_after_hdr = exc.response.headers.get("Retry-After")
+                    backoff = 0.5 * (2**attempt)
+                    if retry_after_hdr:
+                        try:
+                            backoff = min(float(retry_after_hdr), timeout_sec)
+                        except (ValueError, TypeError):
+                            pass
+                    await asyncio.sleep(backoff)
+                else:
+                    logger.error("Groq text generation exhausted retries: HTTP %d", status_code)
+            except (httpx.RequestError, json.JSONDecodeError, KeyError, IndexError, ValueError) as exc:
                 last_error = exc
                 if attempt < max_retries:
                     backoff = 0.5 * (2**attempt)
                     await asyncio.sleep(backoff)
                 else:
-                    logger.error("Groq text generation exhausted retries: %s", exc)
+                    logger.error("Groq text generation exhausted retries: %s", _redact(str(exc)))
 
-        raise RuntimeError(f"Groq text generation failed: {last_error}")
+        raise RuntimeError(f"Groq text generation failed: {_redact(str(last_error))}")
 
 
 class TemplateProvider:

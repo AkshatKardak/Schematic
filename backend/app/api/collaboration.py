@@ -4,6 +4,7 @@ import time
 import asyncio
 from typing import Optional, List, Dict
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, Query, status, Depends
+from starlette.websockets import WebSocketState
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +17,19 @@ from app.core.auth_deps import get_scene_for_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+async def _safe_close(
+    websocket: WebSocket,
+    code: int = status.WS_1008_POLICY_VIOLATION,
+    reason: str = "",
+) -> None:
+    """Safely closes WebSocket unless already disconnected, suppressing 1006 disconnect traces."""
+    try:
+        if websocket.client_state is not WebSocketState.DISCONNECTED:
+            await websocket.close(code=code, reason=reason)
+    except Exception as exc:
+        logger.debug("Safe WebSocket close ignored exception: %s", exc)
 
 
 class CollaboratorInfo(BaseModel):
@@ -80,11 +94,11 @@ async def websocket_scene_collaboration(
                 parsed = json.loads(first_msg["text"])
                 if parsed.get("type") == "auth" and parsed.get("token"):
                     auth_token = parsed["token"]
-        except Exception:
+        except (Exception, WebSocketDisconnect):
             pass
 
         if not auth_token:
-            await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Authentication required")
+            await _safe_close(websocket, code=status.WS_1008_POLICY_VIOLATION, reason="Authentication required")
             return
 
     try:
@@ -96,7 +110,7 @@ async def websocket_scene_collaboration(
         uid_int = int(user_id)
     except Exception as exc:
         logger.warning("WebSocket authentication rejected for scene %s: %s", scene_id, exc)
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Invalid authentication token")
+        await _safe_close(websocket, code=status.WS_1008_POLICY_VIOLATION, reason="Invalid authentication token")
         return
 
     # Enforce scene ownership before accepting into collaboration room
@@ -105,7 +119,7 @@ async def websocket_scene_collaboration(
             await get_scene_for_user(session, scene_id, uid_int)
     except Exception as exc:
         logger.warning("WebSocket authorization rejected for user %s on scene %s: %s", user_id, scene_id, exc)
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Not authorized for this scene")
+        await _safe_close(websocket, code=status.WS_1008_POLICY_VIOLATION, reason="Not authorized for this scene")
         return
 
     # Derive identity server-side; do not trust client-supplied name or color
