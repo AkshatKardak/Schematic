@@ -132,6 +132,7 @@ async def test_gemini_404_not_retried_and_falls_through_to_groq():
     assert ir.title == "Groq Fallback Architecture"
     assert ir.used_fallback is True
     assert ir.provider_used == "groq"
+    assert ir.fallback_reason.startswith("gemini_terminal:")
 
 
 @pytest.mark.asyncio
@@ -264,3 +265,71 @@ async def test_api_key_redacted_from_caplog(caplog):
     assert secret_key not in caplog.text
     # Redacted pattern must be present
     assert "key=***" in caplog.text or "AIza***" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_gemini_429_fallback_transient_reason_and_retry_after():
+    """A 429 falling through to Groq records fallback_reason starting with gemini_transient:, and sleeps Retry-After duration."""
+    secret_key = "AIzaSyD_fake_gemini_key_429_test"
+    gemini = GeminiProvider(api_key=secret_key)
+    groq = GroqProvider(api_key="gsk_fake_groq_test_key")
+
+    mock_resp_429 = MagicMock(spec=httpx.Response)
+    mock_resp_429.status_code = 429
+    mock_resp_429.is_error = True
+    mock_resp_429.text = '{"error": {"code": 429, "message": "Resource exhausted"}}'
+    mock_resp_429.headers = {"Retry-After": "3"}
+    req_429 = httpx.Request("POST", f"https://generativelanguage.googleapis.com/?key={secret_key}")
+    mock_resp_429.raise_for_status.side_effect = httpx.HTTPStatusError("Too Many Requests", request=req_429, response=mock_resp_429)
+
+    client_instance = AsyncMock()
+    client_instance.post = AsyncMock(return_value=mock_resp_429)
+    mock_cm = MagicMock()
+    mock_cm.__aenter__.return_value = client_instance
+    mock_cm.__aexit__.return_value = None
+
+    valid_groq_payload = {
+        "title": "Groq Fallback Architecture",
+        "description": "Synthesized after Gemini 429",
+        "confidence_score": 0.95,
+        "assumptions": [],
+        "warnings": [],
+        "scenes": [{
+            "title": "Flow",
+            "stages": [{
+                "title": "Ingress",
+                "type": "gateway",
+                "description": "Envoy proxy",
+                "nodes": [{"id": "gw", "label": "Envoy Ingress Gateway", "type": "gateway"}],
+                "connections": [],
+                "source_references": [],
+            }],
+        }],
+    }
+    groq_resp = MagicMock(spec=httpx.Response)
+    groq_resp.status_code = 200
+    groq_resp.is_error = False
+    groq_resp.json.return_value = {
+        "choices": [{"message": {"content": json.dumps(valid_groq_payload)}}]
+    }
+    groq_resp.raise_for_status = MagicMock()
+    groq_client = AsyncMock()
+    groq_client.post = AsyncMock(return_value=groq_resp)
+    groq_cm = MagicMock()
+    groq_cm.__aenter__.return_value = groq_client
+    groq_cm.__aexit__.return_value = None
+
+    sleep_mock = AsyncMock()
+    composite = CompositeAIProvider(gemini=gemini, groq=groq)
+
+    with patch.object(settings, "GEMINI_API_KEY", secret_key), \
+         patch.object(settings, "GROQ_API_KEY", "gsk_fake_groq_test_key"), \
+         patch.object(settings, "AI_MAX_RETRIES", 1), \
+         patch("asyncio.sleep", sleep_mock):
+
+        with patch("httpx.AsyncClient", side_effect=[mock_cm, mock_cm, groq_cm]):
+            ir = await composite.generate_schematic("natural_language", {"content": "Build microservices"}, {})
+
+    assert ir.fallback_reason.startswith("gemini_transient:")
+    # Slept Retry-After duration of 3 (or 3.0)
+    assert any(args[0] == 3 or args[0] == 3.0 for args, _ in sleep_mock.call_args_list)

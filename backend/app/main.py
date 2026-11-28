@@ -13,7 +13,7 @@ logging.basicConfig(
     format='{"time": "%(asctime)s", "level": "%(levelname)s", "name": "%(name)s", "msg": %(message)s}',
 )
 logger = logging.getLogger("schematic.api")
-# Silence httpx request transport logging to prevent logging API keys in query params
+# Transport logger writes full URLs including ?key=; silence to WARNING to prevent leaking keys in query params
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 

@@ -13,6 +13,7 @@ import re
 import asyncio
 from typing import Protocol, Dict, Any, Optional
 import httpx
+from pydantic import ValidationError
 
 from app.core.config import settings
 from app.schemas.ai_generation import (
@@ -34,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 def is_retryable_status(status_code: int) -> bool:
-    """Only 429 (rate-limit) and 5xx (server errors) are retryable."""
+    """429 and 5xx are worth retrying. 4xx is terminal: the request itself is wrong."""
     return status_code == 429 or status_code >= 500
 
 
@@ -48,6 +49,16 @@ def _redact(text: Any) -> str:
     redacted = re.sub(r"(Bearer\s+)[^ \'\"]+", r"\1***", redacted)
     redacted = re.sub(r"AIza[0-9A-Za-z\-_]{35}", "AIza***", redacted)
     return redacted
+
+
+def _is_terminal_gemini_err(exc: Exception) -> bool:
+    curr = exc
+    while curr:
+        if isinstance(curr, httpx.HTTPStatusError):
+            return not is_retryable_status(curr.response.status_code)
+        curr = getattr(curr, "__cause__", None)
+    err_str = str(exc)
+    return "non-retryable" in err_str or any(f"HTTP {code}" in err_str for code in (400, 401, 403, 404, 422))
 
 
 MAX_INPUT_CHAR_CAP = 500_000  # 500 KB hard limit
@@ -508,6 +519,7 @@ class GeminiProvider:
                 status_code = exc.response.status_code
                 if not is_retryable_status(status_code):
                     err_body = _redact(exc.response.text)[:500]
+                    logger.error("Gemini HTTP %s: %s", status_code, err_body)
                     raise RuntimeError(f"Gemini non-retryable HTTP {status_code}: {err_body}") from exc
 
                 if attempt < max_retries:
@@ -529,7 +541,7 @@ class GeminiProvider:
                 else:
                     logger.error("Gemini API call exhausted all %d retries: HTTP %d", max_retries + 1, status_code)
 
-            except (httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
+            except (httpx.RequestError, json.JSONDecodeError, ValueError, ValidationError) as exc:
                 last_error = exc
                 if attempt < max_retries:
                     backoff = 0.5 * (2**attempt)
@@ -579,6 +591,7 @@ class GeminiProvider:
                 status_code = exc.response.status_code
                 if not is_retryable_status(status_code):
                     err_body = _redact(exc.response.text)[:500]
+                    logger.error("Gemini text HTTP %s: %s", status_code, err_body)
                     raise RuntimeError(f"Gemini text non-retryable HTTP {status_code}: {err_body}") from exc
 
                 if attempt < max_retries:
@@ -666,6 +679,7 @@ class GroqProvider:
                 status_code = exc.response.status_code
                 if not is_retryable_status(status_code):
                     err_body = _redact(exc.response.text)[:500]
+                    logger.error("Groq HTTP %s: %s", status_code, err_body)
                     raise RuntimeError(f"Groq non-retryable HTTP {status_code}: {err_body}") from exc
 
                 if attempt < max_retries:
@@ -687,7 +701,7 @@ class GroqProvider:
                 else:
                     logger.error("Groq API call exhausted all %d retries: HTTP %d", max_retries + 1, status_code)
 
-            except (httpx.RequestError, json.JSONDecodeError, ValueError) as exc:
+            except (httpx.RequestError, json.JSONDecodeError, ValueError, ValidationError) as exc:
                 last_error = exc
                 if attempt < max_retries:
                     backoff = 0.5 * (2**attempt)
@@ -741,6 +755,7 @@ class GroqProvider:
                 status_code = exc.response.status_code
                 if not is_retryable_status(status_code):
                     err_body = _redact(exc.response.text)[:500]
+                    logger.error("Groq text HTTP %s: %s", status_code, err_body)
                     raise RuntimeError(f"Groq text non-retryable HTTP {status_code}: {err_body}") from exc
 
                 if attempt < max_retries:
@@ -1388,26 +1403,31 @@ class CompositeAIProvider:
                 res.used_fallback = False
                 return res
             except Exception as gemini_err:
-                logger.warning("Gemini primary provider failed (%s); attempting Groq fallback.", gemini_err)
+                is_terminal = _is_terminal_gemini_err(gemini_err)
+                prefix = "gemini_terminal" if is_terminal else "gemini_transient"
+                short_reason = _redact(str(gemini_err).splitlines()[0])[:200]
+                gemini_fallback_reason = f"{prefix}: {short_reason}"
+                logger.warning("Gemini primary provider failed (%s); attempting Groq fallback.", gemini_fallback_reason)
+
                 # Try Groq fallback
                 groq_key = getattr(settings, "GROQ_API_KEY", "")
                 if groq_key:
                     try:
                         res = await self.groq.generate_schematic(input_type, input_payload, options, was_fallback=True)
                         res.used_fallback = True
-                        res.fallback_reason = res.fallback_reason or f"gemini_failed: {gemini_err}"
+                        res.fallback_reason = gemini_fallback_reason
                         return res
                     except Exception as groq_err:
                         logger.warning("Groq fallback provider failed (%s); falling back to TemplateProvider.", groq_err)
                         res = await self.template.generate_schematic(input_type, input_payload, options, was_fallback=True)
                         res.used_fallback = True
-                        res.fallback_reason = f"gemini_failed: {gemini_err}; groq_failed: {groq_err}"
+                        res.fallback_reason = f"{gemini_fallback_reason}; groq_failed: {_redact(str(groq_err).splitlines()[0])[:200]}"
                         res.provider_used = "template"
                         return res
                 else:
                     res = await self.template.generate_schematic(input_type, input_payload, options, was_fallback=True)
                     res.used_fallback = True
-                    res.fallback_reason = f"gemini_failed: {gemini_err}; groq_not_configured"
+                    res.fallback_reason = f"{gemini_fallback_reason}; groq_not_configured"
                     res.provider_used = "template"
                     return res
 
@@ -1446,7 +1466,12 @@ class CompositeAIProvider:
                 text = await self.gemini.generate_text(system_instruction, prompt)
                 return text, "gemini", False
             except Exception as gemini_err:
-                logger.warning("Gemini primary text generation failed (%s); attempting Groq fallback.", gemini_err)
+                is_terminal = _is_terminal_gemini_err(gemini_err)
+                prefix = "gemini_terminal" if is_terminal else "gemini_transient"
+                short_reason = _redact(str(gemini_err).splitlines()[0])[:200]
+                gemini_fallback_reason = f"{prefix}: {short_reason}"
+                logger.warning("Gemini primary text generation failed (%s); attempting Groq fallback.", gemini_fallback_reason)
+
                 groq_key = getattr(settings, "GROQ_API_KEY", "")
                 if groq_key:
                     try:
@@ -1454,8 +1479,8 @@ class CompositeAIProvider:
                         return text, "groq", True
                     except Exception as groq_err:
                         logger.warning("Groq fallback text generation failed (%s).", groq_err)
-                        raise RuntimeError(f"Both Gemini ({gemini_err}) and Groq ({groq_err}) failed.")
-                raise RuntimeError(f"Gemini text generation failed: {gemini_err}")
+                        raise RuntimeError(f"{gemini_fallback_reason}; Groq failed: {_redact(str(groq_err).splitlines()[0])[:200]}")
+                raise RuntimeError(gemini_fallback_reason)
 
         groq_key = getattr(settings, "GROQ_API_KEY", "")
         if groq_key:
