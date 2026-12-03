@@ -15,7 +15,7 @@ export default function ExportModal({
   sceneTitle = 'System Architecture',
 }: ExportModalProps) {
   const [format, setFormat] = useState<'pdf' | 'pptx'>('pdf')
-  const [includeQr, setIncludeQr] = useState(true)
+  const [includeLiveUrl, setIncludeLiveUrl] = useState(true)
   const [isExporting, setIsExporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -38,8 +38,8 @@ export default function ExportModal({
         `/scenes/${sceneId}/export`,
         {
           format,
-          include_qr: includeQr,
-          qr_url: publicViewerUrl,
+          include_live_url: includeLiveUrl,
+          live_url: publicViewerUrl,
         },
         {
           responseType: 'blob',
@@ -149,13 +149,13 @@ export default function ExportModal({
           <div className="flex items-center gap-2 pt-1">
             <input
               type="checkbox"
-              id="include-qr"
-              checked={includeQr}
-              onChange={(e) => setIncludeQr(e.target.checked)}
+              id="include-live-url"
+              checked={includeLiveUrl}
+              onChange={(e) => setIncludeLiveUrl(e.target.checked)}
               className="rounded border-chalk-line/30 bg-blueprint-ink/80 text-brass focus:ring-brass"
             />
-            <label htmlFor="include-qr" className="font-mono text-xs text-chalk-line/80 cursor-pointer">
-              Embed Interactive 3D Web QR Code Link
+            <label htmlFor="include-live-url" className="font-mono text-xs text-chalk-line/80 cursor-pointer">
+              Include live scene link
             </label>
           </div>
 

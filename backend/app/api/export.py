@@ -17,8 +17,8 @@ router = APIRouter()
 
 class ExportRequest(BaseModel):
     format: Literal["pdf", "pptx"] = "pdf"
-    include_qr: bool = True
-    qr_url: Optional[str] = None
+    include_live_url: bool = True
+    live_url: Optional[str] = None
 
 
 @router.post("/scenes/{scene_id}/export")
@@ -41,18 +41,18 @@ async def export_scene(
         )
 
     scene_data = scene.config_json
-    qr_target_url = body.qr_url or f"https://schematic.app/view/{scene_id}"
+    live_target_url = body.live_url or f"https://schematic.app/view/{scene_id}"
 
     try:
         if body.format == "pdf":
-            pdf_bytes = generate_scene_pdf(scene_data, include_qr=body.include_qr, qr_url=qr_target_url)
+            pdf_bytes = generate_scene_pdf(scene_data, include_live_url=body.include_live_url, live_url=live_target_url)
             return Response(
                 content=pdf_bytes,
                 media_type="application/pdf",
                 headers={"Content-Disposition": f'attachment; filename="schematic_{scene_id}.pdf"'},
             )
         elif body.format == "pptx":
-            pptx_bytes = generate_scene_pptx(scene_data, include_qr=body.include_qr, qr_url=qr_target_url)
+            pptx_bytes = generate_scene_pptx(scene_data, include_live_url=body.include_live_url, live_url=live_target_url)
             return Response(
                 content=pptx_bytes,
                 media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",

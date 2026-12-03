@@ -5,7 +5,7 @@ from typing import Dict, Any, Optional
 logger = logging.getLogger(__name__)
 
 
-def generate_scene_pdf(scene_data: Dict[str, Any], include_qr: bool = True, qr_url: Optional[str] = None) -> bytes:
+def generate_scene_pdf(scene_data: Dict[str, Any], include_live_url: bool = True, live_url: Optional[str] = None) -> bytes:
     """Generates a professional architectural PDF document for the 3D scene."""
     try:
         from reportlab.lib.pagesizes import letter  # noqa: F401  (pdf)
@@ -120,10 +120,10 @@ def generate_scene_pdf(scene_data: Dict[str, Any], include_qr: bool = True, qr_u
         elements.append(node_table)
         elements.append(Spacer(1, 20))
 
-        # QR Link section
-        if include_qr and qr_url:
+        # Live URL section
+        if include_live_url and live_url:
             elements.append(Paragraph("INTERACTIVE 3D WEB LINK", heading_style))
-            elements.append(Paragraph(f"View live 3D scene in browser: <font color='#A67C3D'><u>{qr_url}</u></font>", body_style))
+            elements.append(Paragraph(f"View live 3D scene in browser: <font color='#A67C3D'><u>{live_url}</u></font>", body_style))
 
         doc.build(elements)
         buffer.seek(0)

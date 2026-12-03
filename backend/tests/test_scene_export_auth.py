@@ -121,7 +121,7 @@ async def test_export_scene_happy_path_pdf(client: AsyncClient):
 
     export_resp = await client.post(
         f"/api/v1/scenes/{scene_id}/export",
-        json={"format": "pdf", "include_qr": True},
+        json={"format": "pdf", "include_live_url": True},
         headers=headers,
     )
     assert export_resp.status_code == 200
@@ -164,7 +164,7 @@ async def test_export_scene_happy_path_pptx(client: AsyncClient):
 
     export_resp = await client.post(
         f"/api/v1/scenes/{scene_id}/export",
-        json={"format": "pptx", "include_qr": False},
+        json={"format": "pptx", "include_live_url": False},
         headers=headers
     )
     assert export_resp.status_code == 200

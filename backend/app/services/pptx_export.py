@@ -5,7 +5,7 @@ from typing import Dict, Any, Optional
 logger = logging.getLogger(__name__)
 
 
-def generate_scene_pptx(scene_data: Dict[str, Any], include_qr: bool = True, qr_url: Optional[str] = None) -> bytes:
+def generate_scene_pptx(scene_data: Dict[str, Any], include_live_url: bool = True, live_url: Optional[str] = None) -> bytes:
     """Generates an editable Microsoft PowerPoint presentation (.pptx) representing the 3D scene."""
     try:
         from pptx import Presentation  # noqa: F401  (pptx)
@@ -45,9 +45,9 @@ def generate_scene_pptx(scene_data: Dict[str, Any], include_qr: bool = True, qr_
         p2.font.bold = True
         p2.font.color.rgb = RGBColor(166, 124, 61)
 
-        if qr_url:
+        if include_live_url and live_url:
             p3 = tf.add_paragraph()
-            p3.text = f"Live 3D Scene: {qr_url}"
+            p3.text = f"Live 3D Scene: {live_url}"
             p3.font.size = Pt(12)
             p3.font.color.rgb = RGBColor(76, 184, 196)
 
