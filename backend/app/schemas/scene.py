@@ -28,6 +28,19 @@ class EdgeOut(BaseModel):
     label: Optional[str] = None
 
 
+class SceneAssembleRequest(BaseModel):
+    project_id: Optional[int | str] = None
+    title: Optional[str] = None
+    building: Optional[str] = None
+    audience: Optional[str] = None
+    capabilities: Optional[list[str]] = None
+    advanced_overrides: Optional[dict[str, Any]] = None
+
+
+class SuggestChipsRequest(BaseModel):
+    prompt: str = ""
+
+
 class SceneCreate(BaseModel):
     title: Optional[str] = None
     template_type: str = "linear_pipeline"

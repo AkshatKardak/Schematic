@@ -10,12 +10,21 @@ from app.core.config import settings
 from app.models.user import User
 from app.models.project import Project
 from app.models.scene import Scene
+from app.models.stage import Stage
 from app.models.scene_version import SceneVersion
-from app.schemas.scene import SceneCreate, SceneUpdate, SceneOut, PublishSceneRequest
+from app.schemas.scene import (
+    SceneCreate,
+    SceneUpdate,
+    SceneOut,
+    PublishSceneRequest,
+    SceneAssembleRequest,
+    SuggestChipsRequest,
+)
 from app.services.scene_config import validate_scene_config
 from app.services.health_score import compute_health_score
 from app.services.publish_checklist import evaluate_publish_checklist
 from app.services.graph_service import sync_scene_graph, scene_graph_to_analysis_inputs
+from app.services.architecture.registry import assemble as assemble_architecture, suggest_chips_from_prompt
 from app.ml import analyze_architecture
 
 logger = logging.getLogger(__name__)
@@ -96,6 +105,81 @@ async def create_scene(
 
     await db.refresh(scene, attribute_names=["stages", "nodes", "edges"])
     return scene
+
+
+@router.post("/scenes/suggest-chips")
+async def suggest_chips_endpoint(
+    body: SuggestChipsRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Pre-select architecture wizard chips from an optional prompt without calling LLMs to invent topology."""
+    return suggest_chips_from_prompt(body.prompt)
+
+
+@router.post("/scenes/assemble", status_code=status.HTTP_201_CREATED)
+@router.post("/projects/{project_id}/scenes/assemble", status_code=status.HTTP_201_CREATED)
+async def assemble_scene_endpoint(
+    body: SceneAssembleRequest,
+    project_id: str | None = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Deterministically assemble a complete node/edge graph + stage presets from 3 skippable choices."""
+    assembled = assemble_architecture(body.model_dump(exclude={"project_id"}))
+
+    target_pid = project_id if project_id is not None else body.project_id
+    if target_pid is not None:
+        project = await _get_project_for_user(str(target_pid), current_user, db)
+    else:
+        project = Project(owner_id=current_user.id, name=assembled["title"])
+        db.add(project)
+        await db.flush()
+
+    scene = Scene(
+        project_id=project.id,
+        title=assembled["title"],
+        template_type=assembled["template_type"],
+        config_json=assembled["config_json"],
+        status="draft",
+    )
+    db.add(scene)
+    await db.flush()
+
+    for idx, stg in enumerate(assembled["stages"]):
+        stage = Stage(
+            scene_id=scene.id,
+            order_index=idx,
+            title=stg["title"],
+            description=stg.get("description", ""),
+            color=stg.get("color", "#A67C3D"),
+            focus_node_ids=[],
+            focus_edge_ids=[],
+        )
+        db.add(stage)
+    await db.flush()
+
+    await sync_scene_graph(
+        db,
+        scene,
+        explicit_nodes=assembled["nodes"],
+        explicit_edges=assembled["edges"],
+    )
+
+    version = SceneVersion(
+        scene_id=scene.id,
+        version_number=1,
+        config_json_snapshot=assembled["config_json"],
+        change_summary="Assembled deterministically via guided builder",
+        created_by=str(current_user.id),
+    )
+    db.add(version)
+    await db.flush()
+
+    await db.refresh(scene, attribute_names=["stages", "nodes", "edges"])
+    return {
+        "scene": SceneOut.model_validate(scene).model_dump(),
+        "defaults_applied": assembled["defaults_applied"],
+    }
 
 
 @router.get("/scenes/{scene_id}", response_model=SceneOut)

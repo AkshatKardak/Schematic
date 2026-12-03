@@ -1,0 +1,119 @@
+"""Tests for deterministic architecture assembly registry and word-boundary routing."""
+import random
+import pytest
+from httpx import AsyncClient
+
+from app.services.ai.providers import TemplateProvider
+from app.services.architecture.registry import (
+    AUDIENCE_OPTIONS,
+    BUILDING_OPTIONS,
+    CAPABILITY_OPTIONS,
+    assemble,
+    suggest_chips_from_prompt,
+)
+
+
+def test_word_boundary_prevents_email_ai_and_metadata_etl_false_positives():
+    """Substring bugs like 'email' -> 'ai' and 'metadata' -> 'data' must never trigger."""
+    provider = TemplateProvider()
+
+    ir_email = provider._generate_template_schematic("Send weekly transactional email alerts to users", "architecture_overview", "modern_dark")
+    assert "RAG" not in ir_email.title
+    assert "Vector" not in ir_email.title
+
+    ir_meta = provider._generate_template_schematic("Store user metadata headers and account settings", "architecture_overview", "modern_dark")
+    assert "Lakehouse" not in ir_meta.title
+    assert "Snowflake" not in ir_meta.title
+
+
+def test_suggest_chips_word_boundaries_and_limited_ai_note(monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+
+    suggestion = suggest_chips_from_prompt("Send email alerts with metadata document upload")
+    assert "notifications" in suggestion["capabilities"]
+    assert "file_uploads" in suggestion["capabilities"]
+    assert "ai_features" not in suggestion["capabilities"]
+    assert suggestion["ai_limited"] is True
+    assert "limited" in suggestion["note"].lower()
+
+
+def test_registry_100_combinations_deterministic_and_valid():
+    rng = random.Random(42)
+    buildings = list(BUILDING_OPTIONS.keys())
+    audiences = list(AUDIENCE_OPTIONS.keys())
+    caps = list(CAPABILITY_OPTIONS.keys())
+
+    # Enumerate 100 distinct or seeded combos including empty/skipped inputs
+    combos = [{}] + [
+        {
+            "building": rng.choice(buildings),
+            "audience": rng.choice(audiences),
+            "capabilities": rng.sample(caps, k=rng.randint(0, min(4, len(caps)))),
+        }
+        for _ in range(99)
+    ]
+
+    for combo in combos:
+        out_a = assemble(combo)
+        out_b = assemble(combo)
+        assert out_a == out_b
+        node_ids = {n["id"] for n in out_a["nodes"]}
+        assert len(node_ids) >= 3
+        assert len(out_a["edges"]) >= 2
+        for edge in out_a["edges"]:
+            assert edge["from_node"] in node_ids
+            assert edge["to_node"] in node_ids
+        assert len(out_a["stages"]) >= 2
+        for stage in out_a["stages"]:
+            for nid in stage["focus_node_ids"]:
+                assert nid in node_ids
+
+
+@pytest.mark.asyncio
+async def test_assemble_endpoint_works_without_llm_keys(client: AsyncClient, monkeypatch):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "")
+
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={"email": "assemble_user@example.com", "password": "password123", "name": "Builder"},
+    )
+    assert reg.status_code in (200, 201)
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    # Skipped fields -> still assembles valid graph cleanly without AI keys
+    res = await client.post(
+        "/api/scenes/assemble",
+        headers=headers,
+        json={"capabilities": ["payments", "notifications"]},
+    )
+    assert res.status_code == 201
+    payload = res.json()
+    scene = payload["scene"]
+    assert len(scene["nodes"]) >= 6
+    assert len(scene["edges"]) >= 5
+    assert len(scene["stages"]) == 3
+    assert len(payload["defaults_applied"]) >= 3
+
+    # Verify SPOF & Publish work seamlessly on assembled scene (<60s flow)
+    spofs = await client.get(f"/api/scenes/{scene['id']}/spofs", headers=headers)
+    assert spofs.status_code == 200
+    assert spofs.json()["method"] == "exact_graph_analysis"
+
+    # Quick suggest-chips check
+    chips = await client.post(
+        "/api/scenes/suggest-chips",
+        headers=headers,
+        json={"prompt": "Online store with Stripe checkout and email receipts"},
+    )
+    assert chips.status_code == 200
+    c_data = chips.json()
+    assert c_data["building"] == "online_store"
+    assert "payments" in c_data["capabilities"]
+    assert "notifications" in c_data["capabilities"]
+    assert "ai_features" not in c_data["capabilities"]
