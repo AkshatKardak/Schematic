@@ -80,43 +80,34 @@ export default function ProblemSection() {
   return (
     <section
       id="problem"
-      className="bg-blueprint-ink border-t border-chalk-line/15 py-24 md:py-32 px-6 md:px-12 lg:px-20 text-chalk-line relative overflow-hidden"
+      className="bg-transparent border-t border-chalk-line/15 py-24 md:py-32 px-6 md:px-12 lg:px-20 text-chalk-line relative overflow-hidden"
     >
-      {/* Blueprint Grid Background Pattern */}
-      <div
-        className="absolute inset-0 pointer-events-none opacity-[0.035]"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, #C9D6E3 1px, transparent 1px), linear-gradient(to bottom, #C9D6E3 1px, transparent 1px)',
-          backgroundSize: '40px 40px',
-        }}
-        aria-hidden="true"
-      />
-
       <div className="max-w-7xl mx-auto relative z-10">
-        {/* Section Header */}
-        <div className="flex items-center gap-6 mb-8">
-          <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
-            CONTEXT &amp; MOTIVATION
-          </p>
-          <span className="flex-1 h-px bg-chalk-line/15" />
-          <span className="font-mono text-[10px] text-chalk-line/40 uppercase tracking-widest hidden sm:inline">
-            SYSTEM ARCHITECTURE ANALYSIS
-          </span>
-        </div>
+        {/* Section Header in Translucent Panel */}
+        <div className="rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15 p-6 sm:p-8 mb-12">
+          <div className="flex items-center gap-6 mb-6">
+            <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
+              CONTEXT &amp; MOTIVATION
+            </p>
+            <span className="flex-1 h-px bg-chalk-line/15" />
+            <span className="font-mono text-[10px] text-chalk-line/50 uppercase tracking-widest hidden sm:inline">
+              SYSTEM ARCHITECTURE ANALYSIS
+            </span>
+          </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-16">
-          <h2
-            className="font-display font-bold text-chalk-line uppercase"
-            style={{ fontSize: 'clamp(2rem, 3.8vw, 3.25rem)', lineHeight: 1.05, letterSpacing: '-0.015em' }}
-          >
-            Technical systems<br />
-            deserve better than slides.
-          </h2>
-          <p className="max-w-md text-sm text-chalk-line/70 leading-relaxed font-mono">
-            Static graphics cannot represent living software architecture. Click any failure mode below to inspect the
-            structural breakdown.
-          </p>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <h2
+              className="font-display font-bold text-chalk-line uppercase"
+              style={{ fontSize: 'clamp(2rem, 3.8vw, 3.25rem)', lineHeight: 1.05, letterSpacing: '-0.015em' }}
+            >
+              Technical systems<br />
+              deserve better than slides.
+            </h2>
+            <p className="max-w-md text-sm text-chalk-line/80 leading-relaxed font-mono">
+              Static graphics cannot represent living software architecture. Click any failure mode below to inspect the
+              structural breakdown.
+            </p>
+          </div>
         </div>
 
         {/* Two-Column Interactive Layout */}
@@ -133,10 +124,10 @@ export default function ProblemSection() {
                 <button
                   key={item.id}
                   onClick={() => setActiveIndex(idx)}
-                  className={`text-left p-5 transition-all duration-300 rounded-sm border relative overflow-hidden group ${
+                  className={`text-left p-5 transition-all duration-300 rounded-sm border relative overflow-hidden group backdrop-blur-md ${
                     isSelected
-                      ? 'bg-chalk-line/[0.08] border-brass/70 shadow-sm'
-                      : 'bg-chalk-line/[0.02] border-chalk-line/15 hover:border-chalk-line/30 hover:bg-chalk-line/[0.04]'
+                      ? 'bg-blueprint-ink/85 border-brass/70 shadow-sm'
+                      : 'bg-blueprint-ink/70 border-chalk-line/15 hover:border-chalk-line/30 hover:bg-blueprint-ink/80'
                   }`}
                   aria-pressed={isSelected}
                 >

@@ -44,10 +44,11 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     expect(nav).toBeDefined()
     expect(nav).not.toBeNull()
 
-    // 2. Hero (#engine-scroll-spacer + EngineHUD)
-    const heroSpacer = container.querySelector('#engine-scroll-spacer')
-    expect(heroSpacer).toBeDefined()
-    expect(heroSpacer).not.toBeNull()
+    // 2. Hero (#hero section containing EngineHUD; #engine-scroll-spacer removed)
+    const heroSection = container.querySelector('#hero')
+    expect(heroSection).toBeDefined()
+    expect(heroSection).not.toBeNull()
+    expect(container.querySelector('#engine-scroll-spacer')).toBeNull()
 
     // 3. The Problem (#problem)
     const problem = container.querySelector('#problem')
@@ -94,7 +95,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     // Verify exact sequential top-to-bottom document ordering
     const orderedSections = [
       nav!,
-      heroSpacer!,
+      heroSection!,
       problem!,
       howItWorks!,
       product!,
@@ -121,7 +122,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     )
 
     const expectedAnchors = [
-      '#engine-scroll-spacer',
+      '#hero',
       '#problem',
       '#how-it-works',
       '#product',
@@ -197,7 +198,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     expect(railText).toBeDefined()
   })
 
-  it('renders the PresentationModePreview on dark blueprint-ink surface', () => {
+  it('renders PresentationModePreview with transparent section backdrop over continuous 3D canvas', () => {
     const { container } = render(
       <MemoryRouter>
         <Landing />
@@ -205,7 +206,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     )
 
     const presenterSection = container.querySelector('#presentation-mode-preview')
-    expect(presenterSection?.className).toContain('bg-blueprint-ink')
+    expect(presenterSection?.className).toContain('bg-transparent')
     expect(presenterSection?.className).toContain('text-chalk-line')
   })
 

@@ -517,11 +517,11 @@ export const SceneBuilderPreview: React.FC<SceneBuilderPreviewProps> = ({
     <section
       id="scene-builder-preview"
       aria-label="Scene Builder CAD Studio Preview"
-      className={`relative z-20 py-24 md:py-32 px-6 md:px-12 bg-blueprint-ink border-t border-chalk-line/15 text-blueprint-paper ${className}`}
+      className={`relative z-20 py-24 md:py-32 px-6 md:px-12 bg-transparent border-t border-chalk-line/15 text-blueprint-paper ${className}`}
     >
       <div className="max-w-7xl mx-auto">
-        {/* Section Header */}
-        <div className="mb-10">
+        {/* Section Header in Translucent Panel */}
+        <div className="mb-10 rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15 p-6 sm:p-8">
           <div className="flex items-center gap-6 mb-3">
             <p className="font-mono text-xs uppercase tracking-[0.2em] text-brass font-bold whitespace-nowrap">
               SCENE BUILDER STUDIO
@@ -533,7 +533,7 @@ export const SceneBuilderPreview: React.FC<SceneBuilderPreviewProps> = ({
               <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
                 A Studio Built for Systems Engineers.
               </h2>
-              <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-3 leading-relaxed">
+              <p className="font-body text-sm text-chalk-line/80 max-w-xl mt-3 leading-relaxed">
                 Stage your architecture visually. Automated Catmull-Rom routing, live chaos injection, and one-box AI generation eliminate manual keyframing.
               </p>
             </div>

@@ -30,8 +30,6 @@ import FooterSection from '../components/FooterSection'
 import useReducedMotion from '../hooks/useReducedMotion'
 import { useUIStore } from '../stores/uiStore'
 
-const TOTAL_SCREENS = 8
-
 export default function Landing() {
   const engineRef = useRef<SchematicEngineHandle>(null)
   const [loaded, setLoaded] = useState(false)
@@ -44,14 +42,14 @@ export default function Landing() {
   }, [loaded, setIntroActive])
 
   return (
-    <div className="bg-blueprint-ink text-blueprint-paper min-h-screen overflow-x-clip selection:bg-brass/30 selection:text-blueprint-paper">
+    <div className="bg-[#060E18] text-blueprint-paper min-h-screen overflow-x-clip selection:bg-brass/30 selection:text-blueprint-paper">
       {/* ─── 0. Cinematic Staged Loader ─── */}
       {!loaded && <Loader canvasReady={canvasReady} onDone={() => setLoaded(true)} />}
 
       {/* ─── 1. Nav: Global brand bar, sound controller, and anchor links ─── */}
       <Nav hideSoundToggle={!loaded} />
 
-      {/* ─── 2. Hero: Persistent 3D Vector Engine + Interactive EngineHUD Story ─── */}
+      {/* ─── Persistent 3D World Canvas Fixed Across Entire Page ─── */}
       <div
         className="fixed inset-0 z-0 pointer-events-none"
         style={{
@@ -64,21 +62,12 @@ export default function Landing() {
         <div className="absolute inset-0 pointer-events-none hero-vignette" />
       </div>
 
-      {/* Fixed HTML HUD Overlay Driven by 3D Scroll Progress */}
-      <EngineHUD />
+      {/* ─── 2. Continuous Scroll Sections Above Fixed 3D Canvas ─── */}
+      <main id="main-content" className="relative z-20 bg-transparent">
+        {/* Hero HUD Section */}
+        <EngineHUD />
 
-      {/* Scroll Track Spacer for 3D Camera Path */}
-      <div
-        id="engine-scroll-spacer"
-        className="relative w-full pointer-events-none"
-        style={{
-          height: `${TOTAL_SCREENS * 100}vh`,
-        }}
-      />
-
-      {/* ─── Continuous Scroll Sections in Exact Required Order ─── */}
-      <main id="main-content" className="relative z-20">
-        {/* 3. The Problem: "Why X fails" statements on light blueprint-paper */}
+        {/* 3. The Problem: "Why X fails" statements */}
         <ProblemSection />
 
         {/* 4. How It Works: 4-stage stepper with tightened runway & rail */}

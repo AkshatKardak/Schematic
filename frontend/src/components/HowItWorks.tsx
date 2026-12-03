@@ -170,7 +170,7 @@ export default function HowItWorks() {
     <section
       ref={containerRef}
       id="how-it-works"
-      className="relative z-20 bg-blueprint-ink border-t border-chalk-line/20 text-chalk-line"
+      className="relative z-20 bg-transparent border-t border-chalk-line/20 text-chalk-line"
       style={{
         minHeight: reducedMotion ? 'auto' : `${runwayHeightVh}vh`,
       }}
@@ -203,8 +203,8 @@ export default function HowItWorks() {
         )}
 
         <div className="max-w-6xl mx-auto w-full">
-          {/* Section Header (compact margins to prevent vertical overflow) */}
-          <div className="mb-4 md:mb-6 border-b border-chalk-line/10 pb-3">
+          {/* Section Header in Translucent Panel */}
+          <div className="mb-4 md:mb-6 rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15 p-4 sm:p-5">
             <div className="flex items-center gap-2 mb-1.5">
               <span className="h-2 w-2 rounded-full bg-brass" />
               <span className="font-mono text-xs uppercase tracking-widest text-brass font-bold">
@@ -214,7 +214,7 @@ export default function HowItWorks() {
             <h2 className="font-display font-bold text-2xl md:text-3xl lg:text-4xl uppercase tracking-tight text-chalk-line">
               How Schematic Works.
             </h2>
-            <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-1 max-w-xl">
+            <p className="font-display text-xs md:text-sm text-chalk-line/80 mt-1 max-w-xl">
               From raw requirement text to interactive 3D explainers in four deterministic stages.
             </p>
           </div>
@@ -222,7 +222,7 @@ export default function HowItWorks() {
           {/* Interactive Stepper with Thin Brass Vertical Connector */}
           <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-6 md:gap-10 items-center">
             {/* Left: Stages List with Vertical Connector that grows downward (Fix 23) */}
-            <div className="relative pl-8 py-2 md:py-4">
+            <div className="relative pl-8 pr-4 py-3 md:py-4 rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15">
               {/* Background connector track */}
               <div
                 data-testid="stage-connector-track"
@@ -278,7 +278,7 @@ export default function HowItWorks() {
 
             {/* Right: Active Stage Display Card (Fix 24 & Fix 25) */}
             <div
-              className="rounded-sm border border-chalk-line/25 bg-blueprint-ink p-5 md:p-6 shadow-lg flex flex-col justify-between"
+              className="rounded-sm border border-chalk-line/25 bg-blueprint-ink/80 backdrop-blur-md p-5 md:p-6 shadow-lg flex flex-col justify-between"
               data-testid="stage-display-card"
             >
               {/* Header row: owns its space, flows cleanly above diagram without clipping */}

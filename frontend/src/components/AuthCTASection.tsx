@@ -6,10 +6,10 @@ export default function AuthCTASection() {
     <section
       id="auth-cta"
       aria-label="Start Building with Schematic"
-      className="relative z-20 py-24 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/15 text-blueprint-paper"
+      className="relative z-20 py-24 px-6 md:px-12 bg-transparent border-t border-chalk-line/15 text-blueprint-paper"
     >
       <div className="max-w-5xl mx-auto">
-        <SpatialCard className="rounded-sm border border-brass/40 bg-blueprint-ink/90 p-10 md:p-16 text-center shadow-2xl relative overflow-hidden">
+        <SpatialCard className="rounded-sm border border-brass/40 bg-blueprint-ink/80 backdrop-blur-md p-10 md:p-16 text-center shadow-2xl relative overflow-hidden">
           <div className="flex items-center justify-center gap-4 mb-4">
             <span className="w-12 h-px bg-brass/40" />
             <span className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold">

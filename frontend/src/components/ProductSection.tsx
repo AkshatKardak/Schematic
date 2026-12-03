@@ -281,11 +281,11 @@ export default function ProductSection() {
     <section
       id="product"
       aria-label="Platform Capabilities and Architecture Intelligence"
-      className="relative z-20 py-28 px-6 md:px-12 bg-blueprint-ink/95 border-t border-chalk-line/15 text-blueprint-paper"
+      className="relative z-20 py-28 px-6 md:px-12 bg-transparent border-t border-chalk-line/15 text-blueprint-paper"
     >
       <div className="max-w-7xl mx-auto">
-        {/* Header with consistent section grammar */}
-        <div className="mb-16">
+        {/* Header with consistent section grammar in translucent scrim */}
+        <div className="mb-12 rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15 p-6 sm:p-8">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
               CAPABILITIES &amp; RADAR
@@ -295,7 +295,7 @@ export default function ProductSection() {
           <h2 className="font-heading text-3xl md:text-5xl font-bold uppercase tracking-tight text-chalk-line max-w-3xl">
             A system is not a static screenshot.
           </h2>
-          <p className="font-body text-sm text-chalk-line/60 max-w-xl mt-4 leading-relaxed">
+          <p className="font-body text-sm text-chalk-line/80 max-w-xl mt-4 leading-relaxed">
             Static screenshots and 2D diagrams fail when your product is an evolving process. Schematic turns complex requirements, services, and workflows into explainable, living system intelligence.
           </p>
         </div>

@@ -5,7 +5,7 @@ import SoundToggle from './SoundToggle'
 import { useUIStore } from '../stores/uiStore'
 
 const NAV_LINKS = [
-  { label: 'Story', href: '#engine-scroll-spacer' },
+  { label: 'Story', href: '#hero' },
   { label: 'Problem', href: '#problem' },
   { label: 'Process', href: '#how-it-works' },
   { label: 'Platform', href: '#product' },

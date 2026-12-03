@@ -120,11 +120,11 @@ export default function TemplateGallery() {
     <section
       id="templates"
       aria-label="Parametric 3D Topologies Gallery"
-      className="bg-blueprint-ink border-t border-chalk-line/15 py-24 md:py-32 text-blueprint-paper"
+      className="bg-transparent border-t border-chalk-line/15 py-24 md:py-32 text-blueprint-paper"
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12">
-        {/* Header with consistent section grammar */}
-        <div className="mb-10">
+        {/* Header in Translucent Panel */}
+        <div className="mb-10 rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15 p-6 sm:p-8">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
               PARAMETRIC TOPOLOGIES
@@ -140,7 +140,7 @@ export default function TemplateGallery() {
               >
                 8 Parametric Flow Topologies
               </h2>
-              <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-2 max-w-xl">
+              <p className="font-display text-xs md:text-sm text-chalk-line/80 mt-2 max-w-xl">
                 Every template is a pre-calculated 3D spatial curve. Define your stages and Schematic positions nodes in 3D space automatically.
               </p>
             </div>

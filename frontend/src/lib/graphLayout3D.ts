@@ -64,11 +64,19 @@ export interface PositionedEdge extends GraphEdgeInput {
   isAsyncQueue: boolean
 }
 
+export interface CameraCorridorConstraint {
+  occupiedSide: 'left' | 'right'
+  minNdcX?: number
+  fovDeg?: number
+  aspects?: number[]
+}
+
 export interface CameraKeyframe {
   pos: THREE.Vector3
   tgt: THREE.Vector3
   focusNodeIds: Set<string>
   stageTitle?: string
+  corridor?: CameraCorridorConstraint
 }
 
 // ─── Protocol Color Tokens (Adhering to Blueprint Specs) ───────────────────
@@ -357,32 +365,122 @@ export function computeSugiyamaLayout3D(
  * Calculates smooth orbital camera vantage points for each narrative stage.
  * Focuses on active stage nodes or computes cluster centroid with safe orbital angles.
  */
+function enforceCameraCorridor(
+  pos: THREE.Vector3,
+  tgt: THREE.Vector3,
+  points: THREE.Vector3[],
+  corridor: CameraCorridorConstraint,
+): void {
+  if (points.length === 0) return
+  const fov = corridor.fovDeg ?? 52
+  const aspects = corridor.aspects ?? [1.6, 16 / 9]
+  const targetMinNdcX = corridor.minNdcX ?? 0.08
+  const worldUp = new THREE.Vector3(0, 1, 0)
+  const cam = new THREE.PerspectiveCamera(fov, aspects[0], 0.1, 1000)
+  const proj = new THREE.Vector3()
+
+  const dir = pos.clone().sub(tgt)
+  const baseDist = Math.max(12, dir.length())
+  dir.normalize()
+
+  for (let scaleIter = 0; scaleIter < 7; scaleIter++) {
+    const dist = baseDist * (1 + scaleIter * 0.45)
+    pos.copy(tgt).addScaledVector(dir, dist)
+
+    const forward = tgt.clone().sub(pos).normalize()
+    const right = new THREE.Vector3().crossVectors(forward, worldUp)
+    if (right.lengthSq() < 1e-6) right.set(1, 0, 0)
+    else right.normalize()
+
+    let lo = 0
+    let hi = dist * 1.5
+    for (let step = 0; step < 14; step++) {
+      const mid = (lo + hi) * 0.5
+      const testTgt = tgt.clone().addScaledVector(right, corridor.occupiedSide === 'left' ? -mid : mid)
+      cam.position.copy(pos)
+      cam.lookAt(testTgt)
+      cam.updateMatrixWorld()
+
+      let minX = Infinity
+      for (const aspect of aspects) {
+        cam.aspect = aspect
+        cam.updateProjectionMatrix()
+        for (const pt of points) {
+          proj.copy(pt).project(cam)
+          if (proj.z >= -1 && proj.z <= 1) {
+            minX = Math.min(minX, proj.x)
+          }
+        }
+      }
+      if (minX < targetMinNdcX) lo = mid
+      else hi = mid
+    }
+
+    const finalTgt = tgt.clone().addScaledVector(right, corridor.occupiedSide === 'left' ? -hi : hi)
+    cam.position.copy(pos)
+    cam.lookAt(finalTgt)
+    cam.updateMatrixWorld()
+
+    let maxX = -Infinity
+    let maxAbsY = 0
+    let minXCheck = Infinity
+    for (const aspect of aspects) {
+      cam.aspect = aspect
+      cam.updateProjectionMatrix()
+      for (const pt of points) {
+        proj.copy(pt).project(cam)
+        minXCheck = Math.min(minXCheck, proj.x)
+        maxX = Math.max(maxX, proj.x)
+        maxAbsY = Math.max(maxAbsY, Math.abs(proj.y))
+      }
+    }
+
+    if (minXCheck >= targetMinNdcX && maxX <= 0.94 && maxAbsY <= 0.85) {
+      tgt.copy(finalTgt)
+      return
+    }
+  }
+}
+
 export function deriveDynamicCameraKeyframes(
   stages: GraphStageInput[],
   nodePositions: Map<string, [number, number, number]>,
-  allNodeIds: string[]
+  allNodeIds: string[],
+  options?: { corridor?: CameraCorridorConstraint },
 ): CameraKeyframe[] {
+  const corridor = options?.corridor
   if (stages.length === 0 || nodePositions.size === 0) {
     // Default fallback overview keyframe
+    const fallbackPos = new THREE.Vector3(0, 8, 25)
+    const fallbackTgt = new THREE.Vector3(0, 0, 0)
     return [
       {
-        pos: new THREE.Vector3(0, 8, 25),
-        tgt: new THREE.Vector3(0, 0, 0),
+        pos: fallbackPos,
+        tgt: fallbackTgt,
         focusNodeIds: new Set(allNodeIds),
+        ...(corridor ? { corridor } : {}),
       },
     ]
   }
 
   const keyframes: CameraKeyframe[] = []
 
-  // Global bounding centroid of entire graph
+  // Global bounding centroid & padded point cloud (for corridor constraints)
   let sumAllX = 0, sumAllY = 0, sumAllZ = 0
   let countAll = 0
+  const allPointsPadded: THREE.Vector3[] = []
   nodePositions.forEach(([x, y, z]) => {
     sumAllX += x
     sumAllY += y
     sumAllZ += z
     countAll++
+    // Pad node radius (~2.2 world units for wireframe/torus) horizontally & vertically
+    allPointsPadded.push(
+      new THREE.Vector3(x - 2.2, y, z),
+      new THREE.Vector3(x + 2.2, y, z),
+      new THREE.Vector3(x, y + 2.2, z),
+      new THREE.Vector3(x, y - 2.2, z),
+    )
   })
   const globalCentroid = new THREE.Vector3(
     countAll > 0 ? sumAllX / countAll : 0,
@@ -419,6 +517,7 @@ export function deriveDynamicCameraKeyframes(
     // 2. Compute focus centroid
     let sumX = 0, sumY = 0, sumZ = 0, focusCount = 0
     let maxDistFromCentroid = 2
+    const focusPointsPadded: THREE.Vector3[] = []
 
     focusIds.forEach((id) => {
       const p = nodePositions.get(id)
@@ -427,6 +526,12 @@ export function deriveDynamicCameraKeyframes(
         sumY += p[1]
         sumZ += p[2]
         focusCount++
+        focusPointsPadded.push(
+          new THREE.Vector3(p[0] - 2.2, p[1], p[2]),
+          new THREE.Vector3(p[0] + 2.2, p[1], p[2]),
+          new THREE.Vector3(p[0], p[1] + 2.2, p[2]),
+          new THREE.Vector3(p[0], p[1] - 2.2, p[2]),
+        )
       }
     })
 
@@ -454,21 +559,33 @@ export function deriveDynamicCameraKeyframes(
       target.z + Math.cos(angle) * distance
     )
 
+    if (corridor) {
+      const pointsToClear = idx === 0 || focusIds.size >= nodePositions.size ? allPointsPadded : focusPointsPadded
+      enforceCameraCorridor(camPos, target, pointsToClear, corridor)
+    }
+
     keyframes.push({
       pos: camPos,
       tgt: target,
       focusNodeIds: focusIds,
       stageTitle: stage.title,
+      ...(corridor ? { corridor } : {}),
     })
   })
 
   // Append a high-altitude cluster overview keyframe at the end
   const overviewDist = Math.max(28, countAll * 3.5)
+  const overviewPos = new THREE.Vector3(globalCentroid.x, globalCentroid.y + 22, globalCentroid.z + overviewDist)
+  const overviewTgt = globalCentroid.clone()
+  if (corridor) {
+    enforceCameraCorridor(overviewPos, overviewTgt, allPointsPadded, corridor)
+  }
   keyframes.push({
-    pos: new THREE.Vector3(globalCentroid.x, globalCentroid.y + 22, globalCentroid.z + overviewDist),
-    tgt: globalCentroid.clone(),
+    pos: overviewPos,
+    tgt: overviewTgt,
     focusNodeIds: new Set(allNodeIds),
     stageTitle: 'Architecture Overview',
+    ...(corridor ? { corridor } : {}),
   })
 
   return keyframes
