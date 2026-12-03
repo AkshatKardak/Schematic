@@ -99,6 +99,10 @@ async def test_assemble_endpoint_works_without_llm_keys(client: AsyncClient, mon
     assert len(scene["edges"]) >= 5
     assert len(scene["stages"]) == 3
     assert len(payload["defaults_applied"]) >= 3
+    assert all(len(s.get("focus_edge_ids") or []) > 0 for s in scene["stages"])
+    persisted_edge_ids = {e["id"] for e in scene["edges"]}
+    covered_persisted = {eid for s in scene["stages"] for eid in s.get("focus_edge_ids", [])}
+    assert covered_persisted == persisted_edge_ids
 
     # Verify SPOF & Publish work seamlessly on assembled scene (<60s flow)
     spofs = await client.get(f"/api/scenes/{scene['id']}/spofs", headers=headers)
@@ -121,15 +125,20 @@ async def test_assemble_endpoint_works_without_llm_keys(client: AsyncClient, mon
 
 def test_assemble_edges_and_stage_connections_match_node_ids():
     """Every edge produced by assemble() must reference valid node IDs and feed stages."""
-    assembled = assemble({"building": "saas", "audience": "teams", "capabilities": ["accounts", "payments"]})
+    assembled = assemble({"building": "saas_tool", "audience": "internal_team", "capabilities": ["user_accounts", "payments"]})
     node_ids = {n["id"] for n in assembled["nodes"]}
     assert assembled["edges"]
 
+    edge_ids = set()
     for edge in assembled["edges"]:
+        assert edge["id"]
         assert edge["from_node"] in node_ids
         assert edge["to_node"] in node_ids
+        edge_ids.add(edge["id"])
 
-    assert any(len(stage.get("connections", [])) > 0 for stage in assembled["stages"])
+    assert all(len(stage.get("focus_edge_ids", [])) > 0 for stage in assembled["stages"])
+    covered_edge_ids = {eid for stage in assembled["stages"] for eid in stage.get("focus_edge_ids", [])}
+    assert covered_edge_ids == edge_ids
     for stage in assembled["stages"]:
         for conn in stage.get("connections", []):
             assert conn["from_node"] in node_ids

@@ -362,6 +362,8 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
 
     edges_map: dict[tuple[str, str, str], dict[str, Any]] = {}
 
+    used_edge_ids: set[str] = set()
+
     def add_edge(edge_dict: dict[str, Any]) -> None:
         src = edge_dict["from_node"]
         dst = edge_dict["to_node"]
@@ -370,7 +372,11 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         proto = str(edge_dict.get("protocol") or "HTTPS")
         key = (src, dst, proto)
         if key not in edges_map:
+            base_id = str(edge_dict.get("id") or f"{src}->{dst}")
+            edge_id = base_id if base_id not in used_edge_ids else f"{base_id}:{proto.lower()}"
+            used_edge_ids.add(edge_id)
             edges_map[key] = {
+                "id": edge_id,
                 "from_node": src,
                 "to_node": dst,
                 "protocol": proto,
@@ -398,34 +404,51 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
     edges = list(edges_map.values())
 
     # Camera / narrative presets pointing to deduplicated nodes
-    storage_focus = ["core", "primary_db"] + [
-        nid for nid in nodes_map if nodes_map[nid]["node_type"] in {"database", "queue"} and nid != "primary_db"
-    ]
-    feature_focus = ["core"] + (cap_node_ids if cap_node_ids else ["primary_db"])
+    def stage_edges_for(focus_ids: list[str]) -> list[dict[str, Any]]:
+        focus_set = set(focus_ids)
+        return [e for e in edges if e["from_node"] in focus_set or e["to_node"] in focus_set]
+
+    entry_focus = ["client", "gateway", "core"]
+    entry_edges = stage_edges_for(entry_focus)
+
+    feature_focus = list(dict.fromkeys(["core"] + (cap_node_ids if cap_node_ids else ["primary_db"])))
+    feature_edges = stage_edges_for(feature_focus)
+
+    storage_focus = list(
+        dict.fromkeys(
+            ["core", "primary_db"]
+            + [nid for nid in nodes_map if nodes_map[nid]["node_type"] in {"database", "queue"} and nid != "primary_db"]
+        )
+    )
+    storage_edges = stage_edges_for(storage_focus)
+
     stages = [
         {
             "title": "1. Entry & Access Check",
             "description": f"{a_spec['label']} reach {nodes_map['gateway']['label']} before reaching the main app.",
             "color": "#4CB8C4",
-            "focus_node_ids": ["client", "gateway", "core"],
-            "nodes": [nodes_map["client"], nodes_map["gateway"], nodes_map["core"]],
-            "connections": [e for e in edges if e["from_node"] in {"client", "gateway"}],
+            "focus_node_ids": entry_focus,
+            "focus_edge_ids": [e["id"] for e in entry_edges],
+            "nodes": [nodes_map[nid] for nid in entry_focus if nid in nodes_map],
+            "connections": entry_edges,
         },
         {
             "title": "2. Feature Processing",
             "description": f"The {b_spec['core_label']} runs: {', '.join(cap_labels)}.",
             "color": "#A67C3D",
             "focus_node_ids": feature_focus,
+            "focus_edge_ids": [e["id"] for e in feature_edges],
             "nodes": [nodes_map[nid] for nid in feature_focus if nid in nodes_map],
-            "connections": [e for e in edges if e["from_node"] == "core"],
+            "connections": feature_edges,
         },
         {
             "title": "3. Data & Follow-Up",
             "description": "Important records and background work finish safely without losing user requests.",
             "color": "#6E8B5C",
-            "focus_node_ids": list(dict.fromkeys(storage_focus)),
-            "nodes": [nodes_map[nid] for nid in dict.fromkeys(storage_focus) if nid in nodes_map],
-            "connections": [e for e in edges if e["to_node"] in set(storage_focus)],
+            "focus_node_ids": storage_focus,
+            "focus_edge_ids": [e["id"] for e in storage_edges],
+            "nodes": [nodes_map[nid] for nid in storage_focus if nid in nodes_map],
+            "connections": storage_edges,
         },
     ]
 
