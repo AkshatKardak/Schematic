@@ -9,10 +9,10 @@
  * - Bottom Timeline: stage scrubber, play/pause sequence player
  */
 
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import type { UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form'
 import type { StudioStage } from './studioTypes'
-import type { TemplateType, HealthScore } from '../../lib/types'
+import type { TemplateType, HealthScore, GraphNode } from '../../lib/types'
 import type { InferredConnection } from '../../lib/builderAutomation'
 import type { ChaosState } from '../ChaosControlDeck'
 import StudioTopBar from './StudioTopBar'
@@ -37,6 +37,7 @@ interface StudioShellProps {
   onNavigateDashboard?: () => void
   // Stages & Selection
   stages: StudioStage[]
+  nodes?: GraphNode[]
   activeIdx: number
   onSelectStage: (idx: number) => void
   onAddStage: () => void
@@ -89,6 +90,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
   shareSlug,
   onNavigateDashboard = () => {},
   stages,
+  nodes = [],
   activeIdx,
   onSelectStage,
   onAddStage,
@@ -171,6 +173,28 @@ export const StudioShell: React.FC<StudioShellProps> = ({
     return () => window.removeEventListener('keydown', handleStudioKeyDown)
   }, [stages.length, activeIdx, onSelectStage])
 
+  // Map node-ID connections to stage indices for 3D CanvasViewport stage conduits without altering node-keyed Inspector state
+  const canvasConnections = useMemo(() => {
+    if (!connections || connections.length === 0) return connections
+    return connections.map((c) => {
+      if (typeof c.from === 'number' && typeof c.to === 'number') return c
+      const resolveStageEndpoint = (endpoint: string | number) => {
+        if (typeof endpoint === 'number') return endpoint
+        const directIdx = stages.findIndex((s) => s.id === endpoint || s.title === endpoint)
+        if (directIdx >= 0) return directIdx
+        const focusIdx = stages.findIndex(
+          (s) => s.node_id === endpoint || s.focus_node_ids?.includes(endpoint)
+        )
+        return focusIdx >= 0 ? focusIdx : endpoint
+      }
+      return {
+        ...c,
+        from: resolveStageEndpoint(c.from),
+        to: resolveStageEndpoint(c.to),
+      }
+    })
+  }, [connections, stages])
+
   return (
     <div
       className={`min-h-screen bg-[#050C16] text-chalk-line flex flex-col relative select-none overflow-hidden ${className}`}
@@ -235,7 +259,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
             selectedTemplate={selectedTemplate}
             chaosState={chaosState}
             highlightedNodeIds={highlightedNodeIds}
-            connections={connections}
+            connections={canvasConnections}
             onOpenGenerate={() => {
               if (isLeftRailCollapsed) setIsLeftRailCollapsed(false)
             }}
@@ -247,6 +271,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
         <Inspector
           selectedStageIdx={activeIdx}
           stages={stages}
+          nodes={nodes}
           onDeselect={() => onSelectStage(-1)}
           onSelectStage={onSelectStage}
           connections={connections}

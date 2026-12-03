@@ -117,3 +117,20 @@ async def test_assemble_endpoint_works_without_llm_keys(client: AsyncClient, mon
     assert "payments" in c_data["capabilities"]
     assert "notifications" in c_data["capabilities"]
     assert "ai_features" not in c_data["capabilities"]
+
+
+def test_assemble_edges_and_stage_connections_match_node_ids():
+    """Every edge produced by assemble() must reference valid node IDs and feed stages."""
+    assembled = assemble({"building": "saas", "audience": "teams", "capabilities": ["accounts", "payments"]})
+    node_ids = {n["id"] for n in assembled["nodes"]}
+    assert assembled["edges"]
+
+    for edge in assembled["edges"]:
+        assert edge["from_node"] in node_ids
+        assert edge["to_node"] in node_ids
+
+    assert any(len(stage.get("connections", [])) > 0 for stage in assembled["stages"])
+    for stage in assembled["stages"]:
+        for conn in stage.get("connections", []):
+            assert conn["from_node"] in node_ids
+            assert conn["to_node"] in node_ids

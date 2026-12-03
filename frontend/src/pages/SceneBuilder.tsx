@@ -59,6 +59,9 @@ const stageSchema = z.object({
   presenter_notes: z.string().optional(),
   narration_asset_id: z.string().nullable().optional(),
   architectural_type: z.enum(['Gateway', 'Security', 'Service', 'Database', 'Queue', 'Cache']).optional(),
+  node_id: z.string().optional(),
+  focus_node_ids: z.array(z.string()).optional(),
+  focus_edge_ids: z.array(z.string()).optional(),
 })
 
 const sceneSchema = z.object({
@@ -183,22 +186,58 @@ export default function SceneBuilder() {
         scene.stages && scene.stages.length > 0
           ? scene.stages.map((s: any) => ({
               id: s.id,
+              node_id: s.node_id,
               title: s.title || 'Stage',
               description: s.description || '',
               color: s.color || '#4CB8C4',
               presenter_notes: s.presenter_notes || '',
               narration_asset_id: s.narration_asset_id || null,
+              focus_node_ids: Array.isArray(s.focus_node_ids) ? s.focus_node_ids.map(String) : undefined,
+              focus_edge_ids: Array.isArray(s.focus_edge_ids) ? s.focus_edge_ids.map(String) : undefined,
             }))
           : scene.config_json?.stages && scene.config_json.stages.length > 0
           ? scene.config_json.stages.map((s: any) => ({
               id: s.id,
+              node_id: s.node_id,
               title: s.title || 'Stage',
               description: s.description || '',
               color: s.color || '#4CB8C4',
               presenter_notes: s.presenter_notes || '',
               narration_asset_id: null,
+              focus_node_ids: Array.isArray(s.focus_node_ids) ? s.focus_node_ids.map(String) : undefined,
+              focus_edge_ids: Array.isArray(s.focus_edge_ids) ? s.focus_edge_ids.map(String) : undefined,
             }))
           : null
+
+      const cfgAny = scene.config_json as any
+      if (Array.isArray(scene.edges) && scene.edges.length > 0) {
+        setCustomConnections(
+          scene.edges.map((e) => ({
+            from: e.from_node_id,
+            to: e.to_node_id,
+            protocol: e.protocol || 'HTTPS',
+            latencyMs: e.latency_ms,
+          }))
+        )
+      } else if (Array.isArray(cfgAny?.edges) && cfgAny.edges.length > 0) {
+        setCustomConnections(
+          cfgAny.edges.map((e: any) => ({
+            from: e.from_node || e.from || e.from_node_id,
+            to: e.to_node || e.to || e.to_node_id,
+            protocol: e.protocol || 'HTTPS',
+            latencyMs: e.latency_ms ?? e.latencyMs,
+          }))
+        )
+      } else if (Array.isArray(cfgAny?.connections) && cfgAny.connections.length > 0) {
+        setCustomConnections(
+          cfgAny.connections.map((c: any) => ({
+            from: c.from,
+            to: c.to,
+            protocol: c.protocol || 'HTTPS',
+            latencyMs: c.latencyMs,
+          }))
+        )
+      }
 
       if (existing && existing.length > 0) {
         reset({ stages: existing })
@@ -540,6 +579,7 @@ export default function SceneBuilder() {
         shareSlug={scene?.share_slug || undefined}
         onNavigateDashboard={() => navigate('/dashboard')}
         stages={watchedStages || []}
+        nodes={scene?.nodes || []}
         activeIdx={activeIdx}
         onSelectStage={setActiveIdx}
         onAddStage={() => append({ title: `Stage ${fields.length + 1}`, description: '', color: '#4CB8C4', presenter_notes: '' })}
@@ -650,19 +690,25 @@ export default function SceneBuilder() {
             const nextStages =
               updatedScene.stages && updatedScene.stages.length > 0
                 ? updatedScene.stages.map((s: any) => ({
+                    id: s.id,
                     title: s.title || 'Stage',
                     description: s.description || '',
                     color: s.color || '#4CB8C4',
                     presenter_notes: s.presenter_notes || '',
                     narration_asset_id: s.narration_asset_id || null,
+                    focus_node_ids: Array.isArray(s.focus_node_ids) ? s.focus_node_ids.map(String) : undefined,
+                    focus_edge_ids: Array.isArray(s.focus_edge_ids) ? s.focus_edge_ids.map(String) : undefined,
                   }))
                 : updatedScene.config_json?.stages && updatedScene.config_json.stages.length > 0
                 ? updatedScene.config_json.stages.map((s: any) => ({
+                    id: s.id,
                     title: s.title || 'Stage',
                     description: s.description || '',
                     color: s.color || '#4CB8C4',
                     presenter_notes: s.presenter_notes || '',
                     narration_asset_id: null,
+                    focus_node_ids: Array.isArray(s.focus_node_ids) ? s.focus_node_ids.map(String) : undefined,
+                    focus_edge_ids: Array.isArray(s.focus_edge_ids) ? s.focus_edge_ids.map(String) : undefined,
                   }))
                 : null
             if (nextStages) {
@@ -670,9 +716,21 @@ export default function SceneBuilder() {
               if (updatedScene.template_type) {
                 setSelectedTemplate(updatedScene.template_type as TemplateType)
               }
-              if (updatedScene.config_json?.edges) {
+              if (Array.isArray(updatedScene.edges) && updatedScene.edges.length > 0) {
                 setCustomConnections(
-                  updatedScene.config_json.edges.map((e: any) => ({ from: e.from_node, to: e.to_node }))
+                  updatedScene.edges.map((e: any) => ({
+                    from: e.from_node_id,
+                    to: e.to_node_id,
+                    protocol: e.protocol || 'HTTPS',
+                  }))
+                )
+              } else if (updatedScene.config_json?.edges) {
+                setCustomConnections(
+                  updatedScene.config_json.edges.map((e: any) => ({
+                    from: e.from_node,
+                    to: e.to_node,
+                    protocol: e.protocol || 'HTTPS',
+                  }))
                 )
               }
               setActiveIdx(0)

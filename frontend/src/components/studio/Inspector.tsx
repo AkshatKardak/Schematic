@@ -10,15 +10,16 @@
  * - Scene overview, topology, node/edge counts, and actionable health findings
  */
 
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import type { UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-form'
 import type { StudioStage } from './studioTypes'
-import type { TemplateType, HealthScore } from '../../lib/types'
+import type { TemplateType, HealthScore, GraphNode } from '../../lib/types'
 import type { InferredConnection } from '../../lib/builderAutomation'
 
 interface InspectorProps {
   selectedStageIdx: number | null
   stages: StudioStage[]
+  nodes?: Array<Pick<GraphNode, 'id' | 'label'> & { node_type?: string }>
   onDeselect: () => void
   onSelectStage: (idx: number) => void
   connections: InferredConnection[]
@@ -53,6 +54,7 @@ const TYPES: NonNullable<StudioStage['architectural_type']>[] = [
 export const Inspector: React.FC<InspectorProps> = ({
   selectedStageIdx,
   stages,
+  nodes = [],
   onDeselect,
   onSelectStage,
   connections = [],
@@ -73,38 +75,120 @@ export const Inspector: React.FC<InspectorProps> = ({
   const isSelected = selectedStageIdx !== null && selectedStageIdx >= 0 && selectedStageIdx < stages.length
   const currentStage = isSelected ? stages[selectedStageIdx] : null
 
+  const { nodeById, nodeLabelById, stageNodeIds, sourceNodeId, connectOptions } = useMemo(() => {
+    const byId = new Map<string, Pick<GraphNode, 'id' | 'label'> & { node_type?: string }>()
+    const labelById = new Map<string, string>()
+
+    nodes.forEach((n) => {
+      byId.set(n.id, n)
+      labelById.set(n.id, n.label || n.id)
+    })
+
+    stages.forEach((s, idx) => {
+      const fallback = s.title || `Stage ${idx + 1}`
+      if (s.node_id && !labelById.has(s.node_id)) labelById.set(s.node_id, fallback)
+      if (s.id && !labelById.has(s.id)) labelById.set(s.id, fallback)
+      labelById.set(String(idx), fallback)
+    })
+
+    const resolvedIds = new Set<string>()
+    if (isSelected && currentStage) {
+      if (currentStage.node_id) resolvedIds.add(String(currentStage.node_id))
+      if (Array.isArray(currentStage.focus_node_ids)) {
+        currentStage.focus_node_ids.forEach((nid) => {
+          if (nid) resolvedIds.add(String(nid))
+        })
+      }
+      if (currentStage.id && (byId.has(currentStage.id) || resolvedIds.size === 0)) {
+        resolvedIds.add(currentStage.id)
+      }
+      nodes.forEach((n) => {
+        if (n.id === currentStage.id || (currentStage.title && n.label === currentStage.title)) {
+          resolvedIds.add(n.id)
+        }
+      })
+    }
+
+    const primaryNodeId =
+      currentStage?.node_id ||
+      currentStage?.focus_node_ids?.[0] ||
+      nodes.find((n) => resolvedIds.has(n.id))?.id ||
+      currentStage?.id ||
+      (isSelected ? `stage_${selectedStageIdx}` : '')
+
+    const options =
+      nodes.length > 0
+        ? nodes
+            .filter((n) => !(resolvedIds.size === 1 && resolvedIds.has(n.id)) && n.id !== primaryNodeId)
+            .map((n) => ({ value: n.id, label: n.label || n.id }))
+        : stages
+            .map((stg, i) => ({ value: String(i), label: `0${i + 1} ${stg.title}` }))
+            .filter((_, i) => i !== selectedStageIdx)
+
+    return {
+      nodeById: byId,
+      nodeLabelById: labelById,
+      stageNodeIds: resolvedIds,
+      sourceNodeId: primaryNodeId,
+      connectOptions: options,
+    }
+  }, [nodes, stages, isSelected, currentStage, selectedStageIdx])
+
   // State for Add Edge form inside Inspector
-  const [targetEdgeStage, setTargetEdgeStage] = useState<number>(0)
+  const [targetEdgeTarget, setTargetEdgeTarget] = useState<string>('')
   const [edgeProtocol, setEdgeProtocol] = useState<string>('HTTPS')
+
+  useEffect(() => {
+    if (connectOptions.length === 0) {
+      setTargetEdgeTarget('')
+      return
+    }
+    if (!connectOptions.some((opt) => opt.value === targetEdgeTarget)) {
+      setTargetEdgeTarget(connectOptions[0].value)
+    }
+  }, [connectOptions, targetEdgeTarget])
 
   // Derive incoming and outgoing connections for the selected stage
   const currentStageId = currentStage?.id || (isSelected ? `stage_${selectedStageIdx}` : '')
   const currentStageTitle = currentStage?.title || ''
 
+  const matchesStageEndpoint = (endpoint: string | number) => {
+    if (typeof endpoint === 'string' && stageNodeIds.has(endpoint)) {
+      return true
+    }
+    // legacy stage-keyed scenes
+    return (
+      endpoint === selectedStageIdx ||
+      endpoint === currentStageId ||
+      endpoint === currentStageTitle
+    )
+  }
+
   const incomingEdges = connections
     .map((c, i) => ({ ...c, originalIndex: i }))
-    .filter((c) => {
-      const targetMatches =
-        c.to === selectedStageIdx ||
-        c.to === currentStageId ||
-        c.to === currentStageTitle
-      return targetMatches
-    })
+    .filter((c) => matchesStageEndpoint(c.to))
 
   const outgoingEdges = connections
     .map((c, i) => ({ ...c, originalIndex: i }))
-    .filter((c) => {
-      const sourceMatches =
-        c.from === selectedStageIdx ||
-        c.from === currentStageId ||
-        c.from === currentStageTitle
-      return sourceMatches
-    })
+    .filter((c) => matchesStageEndpoint(c.from))
+
+  const totalConduitCount = new Set([
+    ...incomingEdges.map((e) => e.originalIndex),
+    ...outgoingEdges.map((e) => e.originalIndex),
+  ]).size
 
   const handleCreateEdge = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!isSelected || targetEdgeStage === selectedStageIdx) return
-    onAddConnection(selectedStageIdx, targetEdgeStage, edgeProtocol)
+    if (!isSelected || !targetEdgeTarget) return
+    if (nodeById.size > 0) {
+      if (sourceNodeId === targetEdgeTarget) return
+      onAddConnection(sourceNodeId, targetEdgeTarget, edgeProtocol)
+      return
+    }
+    // legacy stage-keyed scenes
+    const targetIdx = Number(targetEdgeTarget)
+    if (Number.isNaN(targetIdx) || targetIdx === selectedStageIdx) return
+    onAddConnection(selectedStageIdx, targetIdx, edgeProtocol)
   }
 
   return (
@@ -292,7 +376,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           <div className="border-t border-chalk-line/15 pt-3 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-wider text-chalk-line/60 font-bold">
-                Conduits ({incomingEdges.length + outgoingEdges.length})
+                Conduits ({totalConduitCount})
               </span>
             </div>
 
@@ -305,13 +389,19 @@ export const Inspector: React.FC<InspectorProps> = ({
                 </div>
               ) : (
                 outgoingEdges.map((e) => {
-                  const targetTitle = typeof e.to === 'number' ? stages[e.to]?.title : e.to
+                  const targetTitle =
+                    typeof e.to === 'number'
+                      ? stages[e.to]?.title
+                      : (nodeLabelById.get(String(e.to)) ?? stages.find((s) => s.id === e.to)?.title ?? String(e.to))
                   return (
                     <div
                       key={`out-${e.originalIndex}`}
                       className="flex items-center justify-between p-2 rounded bg-[#0A1828] border border-chalk-line/15 text-[11px]"
                     >
-                      <span className="truncate max-w-[140px] text-chalk-line/80">
+                      <span
+                        title={targetTitle || 'Node'}
+                        className="truncate max-w-[140px] text-chalk-line/80"
+                      >
                         → {targetTitle || 'Node'}
                       </span>
                       <div className="flex items-center gap-2">
@@ -338,18 +428,16 @@ export const Inspector: React.FC<InspectorProps> = ({
               <span className="text-[9px] text-brass uppercase font-bold block">+ Connect To Node:</span>
               <div className="grid grid-cols-2 gap-1.5">
                 <select
-                  value={targetEdgeStage}
-                  onChange={(e) => setTargetEdgeStage(Number(e.target.value))}
-                  className="px-2 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px]"
+                  aria-label="Connect To Node"
+                  value={targetEdgeTarget}
+                  onChange={(e) => setTargetEdgeTarget(e.target.value)}
+                  className="px-2 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px] min-w-0"
                 >
-                  {stages.map((stg, i) => {
-                    if (i === selectedStageIdx) return null
-                    return (
-                      <option key={`edge-opt-${i}`} value={i}>
-                        0{i + 1} {stg.title}
-                      </option>
-                    )
-                  })}
+                  {connectOptions.map((opt) => (
+                    <option key={`edge-opt-${opt.value}`} value={opt.value} title={opt.label}>
+                      {opt.label}
+                    </option>
+                  ))}
                 </select>
                 <select
                   value={edgeProtocol}
