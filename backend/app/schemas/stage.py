@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import Optional, Any
 
 
 class StageCreate(BaseModel):
@@ -11,6 +11,9 @@ class StageCreate(BaseModel):
     narration_asset_id: Optional[str] = None
     presenter_notes: Optional[str] = ""
     order_index: int = 0
+    focus_node_ids: list[str] = Field(default_factory=list)
+    camera_keyframe: Optional[dict[str, Any]] = None
+    focus_edge_ids: list[str] = Field(default_factory=list)
 
 
 class StageUpdate(BaseModel):
@@ -22,6 +25,9 @@ class StageUpdate(BaseModel):
     narration_asset_id: Optional[str] = None
     presenter_notes: Optional[str] = None
     order_index: Optional[int] = None
+    focus_node_ids: Optional[list[str]] = None
+    camera_keyframe: Optional[dict[str, Any]] = None
+    focus_edge_ids: Optional[list[str]] = None
 
 
 class StageReorder(BaseModel):
@@ -40,6 +46,9 @@ class StageOut(BaseModel):
     media_asset_id: Optional[str]
     narration_asset_id: Optional[str] = None
     presenter_notes: Optional[str] = ""
+    focus_node_ids: list[str] = Field(default_factory=list)
+    camera_keyframe: Optional[dict[str, Any]] = None
+    focus_edge_ids: list[str] = Field(default_factory=list)
 
 
 class PublicStageOut(BaseModel):
@@ -54,6 +63,9 @@ class PublicStageOut(BaseModel):
     icon_asset_id: Optional[str]
     media_asset_id: Optional[str]
     narration_asset_id: Optional[str] = None
+    focus_node_ids: list[str] = Field(default_factory=list)
+    camera_keyframe: Optional[dict[str, Any]] = None
+    focus_edge_ids: list[str] = Field(default_factory=list)
 
 
 # Aliases — keep both names usable

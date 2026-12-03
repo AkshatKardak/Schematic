@@ -191,7 +191,7 @@ export default function Viewer() {
           Stages: {stageList.map((s, i) => `0${i + 1}: ${s.title}`).join(', ')}.
         </div>
         <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Viewer preview unavailable</div>}>
-          <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} />
+          <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} nodes={scene.nodes} edges={scene.edges} />
         </CanvasErrorBoundary>
       </div>
 

@@ -45,6 +45,8 @@ class GraphAnalysisResult:
     security_score: float
     scalability_score: float
     betweenness_scores: dict[str, float] = field(default_factory=dict)
+    dominator_tree: dict[str, str | None] = field(default_factory=dict)
+    min_cut: dict[str, Any] | None = None
 
 
 def compute_betweenness_centrality(
@@ -145,8 +147,167 @@ class TopologyGraphAnalyzer:
             return {k: round(v / max_s, 4) for k, v in scores.items()}
         return scores
 
+    def _identify_ingress_nodes(self) -> set[str]:
+        """Identify entry / ingress nodes for dominator and reachability simulation."""
+        ingress = {
+            nid
+            for nid, node in self.nodes.items()
+            if node.is_public or node.role in {"ingress", "client", "gateway", "cdn", "edge", "load_balancer"}
+        }
+        if not ingress:
+            ingress = {nid for nid in self.nodes if len(self.rev_adj.get(nid, [])) == 0}
+        if not ingress and self.nodes:
+            first_id = next(iter(self.nodes.keys()))
+            ingress = {first_id}
+        return ingress
+
+    def _reachable_from_ingress(self, forbidden_node: str | None = None) -> set[str]:
+        """BFS directed reachability starting at ingress nodes (optionally removing a single node)."""
+        ingress = self._identify_ingress_nodes()
+        seeds = [nid for nid in ingress if nid != forbidden_node]
+        visited: set[str] = set(seeds)
+        queue: list[str] = list(seeds)
+        while queue:
+            curr = queue.pop(0)
+            for nxt in self.adj.get(curr, []):
+                if nxt == forbidden_node or nxt in visited:
+                    continue
+                visited.add(nxt)
+                queue.append(nxt)
+        return visited
+
+    def compute_dominator_tree(self) -> tuple[dict[str, str | None], dict[str, list[str]]]:
+        """
+        Compute exact dominator tree from virtual super-ingress root over reachable nodes.
+        Returns (immediate_dominator_map, dominated_children_map).
+        """
+        if not self.nodes:
+            return {}, {}
+
+        VIRTUAL_ROOT = "__INGRESS_ROOT__"
+        ingress = list(self._identify_ingress_nodes())
+
+        # Compute reverse-postorder from VIRTUAL_ROOT
+        visited: set[str] = set()
+        postorder: list[str] = []
+
+        def dfs_rpo(u: str) -> None:
+            visited.add(u)
+            neighbors = ingress if u == VIRTUAL_ROOT else self.adj.get(u, [])
+            for v in neighbors:
+                if v not in visited:
+                    dfs_rpo(v)
+            postorder.append(u)
+
+        dfs_rpo(VIRTUAL_ROOT)
+        rpo = list(reversed(postorder))
+        rpo_idx = {node: i for i, node in enumerate(rpo)}
+
+        # Map directed predecessors within reachable subgraph
+        preds: dict[str, list[str]] = {n: [] for n in rpo}
+        for n in rpo:
+            if n == VIRTUAL_ROOT:
+                continue
+            if n in ingress:
+                preds[n].append(VIRTUAL_ROOT)
+            for p in self.rev_adj.get(n, []):
+                if p in rpo_idx:
+                    preds[n].append(p)
+
+        idom: dict[str, str | None] = {n: None for n in rpo}
+        idom[VIRTUAL_ROOT] = VIRTUAL_ROOT
+
+        def intersect(b1: str, b2: str) -> str:
+            f1, f2 = b1, b2
+            while f1 != f2:
+                while rpo_idx[f1] > rpo_idx[f2]:
+                    nxt = idom[f1]
+                    if nxt is None:
+                        return VIRTUAL_ROOT
+                    f1 = nxt
+                while rpo_idx[f2] > rpo_idx[f1]:
+                    nxt = idom[f2]
+                    if nxt is None:
+                        return VIRTUAL_ROOT
+                    f2 = nxt
+            return f1
+
+        changed = True
+        while changed:
+            changed = False
+            for node in rpo[1:]:
+                valid_preds = [p for p in preds[node] if idom.get(p) is not None]
+                if not valid_preds:
+                    continue
+                new_idom = valid_preds[0]
+                for p in valid_preds[1:]:
+                    new_idom = intersect(p, new_idom)
+                if idom[node] != new_idom:
+                    idom[node] = new_idom
+                    changed = True
+
+        clean_idom: dict[str, str | None] = {}
+        dominated_children: dict[str, list[str]] = {nid: [] for nid in self.nodes}
+        for node, parent in idom.items():
+            if node == VIRTUAL_ROOT:
+                continue
+            clean_parent = None if parent == VIRTUAL_ROOT else parent
+            clean_idom[node] = clean_parent
+            # Collect strict dominance upward to attribute gatekeepers
+            cur = clean_parent
+            seen: set[str] = set()
+            while cur is not None and cur not in seen:
+                seen.add(cur)
+                if node not in dominated_children[cur]:
+                    dominated_children[cur].append(node)
+                cur = None if idom.get(cur) == VIRTUAL_ROOT else idom.get(cur)
+
+        return clean_idom, dominated_children
+
+    def simulate_node_removals(self) -> tuple[dict[str, dict[str, Any]], dict[str, Any] | None]:
+        """
+        Directly remove each node v and measure disconnected downstream services from ingress,
+        plus identify the single minimum vertex cut dropping the most ingress->service paths.
+        """
+        baseline_reachable = self._reachable_from_ingress()
+        ingress_ids = self._identify_ingress_nodes()
+        non_ingress_total = max(1, len(baseline_reachable - ingress_ids)) if len(self.nodes) > 1 else len(self.nodes)
+
+        results: dict[str, dict[str, Any]] = {}
+        best_cut: dict[str, Any] | None = None
+
+        for node_id, node in self.nodes.items():
+            after_reachable = self._reachable_from_ingress(forbidden_node=node_id)
+            expected = baseline_reachable - {node_id}
+            disconnected = [nid for nid in expected if nid not in after_reachable]
+            lost_paths = len(disconnected)
+            results[node_id] = {
+                "disconnected_ids": disconnected,
+                "disconnected_count": lost_paths,
+                "total_services": len(expected),
+                "non_ingress_total": non_ingress_total,
+                "lost_paths_count": lost_paths + (1 if node.redundancy <= 1 and len(self.rev_adj[node_id]) >= 1 else 0),
+            }
+
+            if node.redundancy <= 1 and lost_paths > 0:
+                if best_cut is None or lost_paths > best_cut["paths_dropped"]:
+                    best_cut = {
+                        "node_id": node_id,
+                        "title": node.title,
+                        "paths_dropped": lost_paths,
+                        "disconnected_count": lost_paths,
+                        "total_services": len(expected),
+                    }
+
+        return results, best_cut
+
     def detect_spofs(self) -> list[dict[str, Any]]:
-        """Identify Single Points of Failure using Articulation Point (cut-vertex) analysis."""
+        """
+        Identify Single Points of Failure using exact deterministic checks:
+        1. Articulation points (Tarjan cut vertices)
+        2. Dominator tree from ingress nodes
+        3. Direct node-removal simulation & min-cut analysis
+        """
         visited: dict[str, bool] = {}
         tin: dict[str, int] = {}
         low: dict[str, int] = {}
@@ -179,13 +340,40 @@ class TopologyGraphAnalyzer:
             if node_id not in visited:
                 dfs(node_id)
 
+        _, dominated_children = self.compute_dominator_tree()
+        removal_impact, min_cut = self.simulate_node_removals()
+        min_cut_id = min_cut["node_id"] if min_cut else None
+
         spofs = []
         for node_id, cut in is_cut.items():
             node = self.nodes[node_id]
-            # If it's a cut vertex or has only 1 instance with multiple in/out connections
             in_deg = len(self.rev_adj[node_id])
             out_deg = len(self.adj[node_id])
-            if (cut or (in_deg >= 1 and out_deg >= 1)) and node.redundancy <= 1:
+            dominated_list = dominated_children.get(node_id, [])
+            is_dominator = len(dominated_list) > 0
+            impact = removal_impact.get(node_id, {})
+            disconnected_count = impact.get("disconnected_count", 0)
+            total_services = max(1, impact.get("total_services", len(self.nodes) - 1))
+
+            is_critical_sink = node.role in ("database", "storage", "queue") and in_deg >= 1
+            if (cut or is_dominator or disconnected_count > 0 or (in_deg >= 1 and out_deg >= 1) or is_critical_sink) and node.redundancy <= 1:
+                if disconnected_count > 0:
+                    explanation = (
+                        f"{node.title} is a single point of failure: removing it disconnects "
+                        f"{disconnected_count} of {total_services} services from ingress."
+                    )
+                elif is_critical_sink:
+                    explanation = (
+                        f"{node.title} is a single point of failure: 1 replica serves "
+                        f"{in_deg} upstream service(s) with no failover."
+                    )
+                else:
+                    explanation = (
+                        f"{node.title} is a single point of failure: single-instance component "
+                        f"with no failover redundancy."
+                    )
+
+                severity = "critical" if (cut or disconnected_count >= 2 or node_id == min_cut_id) else "high"
                 spofs.append({
                     "node_id": node_id,
                     "title": node.title,
@@ -193,8 +381,14 @@ class TopologyGraphAnalyzer:
                     "in_degree": in_deg,
                     "out_degree": out_deg,
                     "is_articulation_point": cut,
-                    "severity": "critical" if cut else "high",
-                    "explanation": f"Node '{node.title}' has no redundancy. Failure directly isolates downstream components.",
+                    "is_dominator": is_dominator,
+                    "dominates_count": len(dominated_list),
+                    "disconnected_count": disconnected_count,
+                    "disconnected_node_ids": impact.get("disconnected_ids", []),
+                    "is_min_cut_bottleneck": node_id == min_cut_id,
+                    "severity": severity,
+                    "explanation": explanation,
+                    "reason": explanation,
                 })
         return spofs
 
@@ -350,6 +544,8 @@ class TopologyGraphAnalyzer:
         """Run complete topological analysis suite."""
         pagerank = self.compute_pagerank()
         betweenness = self.compute_betweenness()
+        dominator_tree, _ = self.compute_dominator_tree()
+        _, min_cut = self.simulate_node_removals()
         spofs = self.detect_spofs()
         bottlenecks = self.detect_bottlenecks()
         cycles = self.detect_cycles()
@@ -390,4 +586,6 @@ class TopologyGraphAnalyzer:
             security_score=round(sec_score, 1),
             scalability_score=round(scale_score, 1),
             betweenness_scores=betweenness,
+            dominator_tree=dominator_tree,
+            min_cut=min_cut,
         )

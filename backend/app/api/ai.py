@@ -57,12 +57,14 @@ def get_user_id_key(request: Request) -> str:
 class TopologyAnalysisRequest(BaseModel):
     stages: list[dict[str, Any]] = Field(default_factory=list)
     connections: list[dict[str, Any]] | None = None
+    nodes: list[dict[str, Any]] | None = None
 
 
 class ArchitectureQueryRequest(BaseModel):
     query: str
     stages: list[dict[str, Any]] = Field(default_factory=list)
     connections: list[dict[str, Any]] | None = None
+    nodes: list[dict[str, Any]] | None = None
 
 
 @router.post("/analyze-topology")
@@ -72,8 +74,8 @@ async def analyze_topology_endpoint(
     body: TopologyAnalysisRequest,
     current_user: User = Depends(get_current_user),
 ):
-    """Run graph-theoretic topological risk and anomaly audit on architecture stages."""
-    return analyze_architecture(body.stages, body.connections)
+    """Run deterministic graph-theoretic topological risk and SPOF audit on architecture graphs."""
+    return analyze_architecture(body.stages, body.connections, nodes=body.nodes)
 
 
 @router.post("/query-copilot")
@@ -84,7 +86,7 @@ async def query_copilot_endpoint(
     current_user: User = Depends(get_current_user),
 ):
     """Conversational 3D Copilot: Answers questions, pinpoints nodes in 3D, and suggests architectural fixes."""
-    return await answer_copilot_query(body.query, body.stages, body.connections)
+    return await answer_copilot_query(body.query, body.stages, body.connections, nodes=body.nodes)
 
 
 @router.post("/generate-scene", response_model=GenerateSceneResponse)

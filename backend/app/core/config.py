@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_SECRET: str = ""
     RAZORPAY_WEBHOOK_SECRET: str = ""
 
+    # Feature flags & deprecated endpoints
+    ENABLE_LEGACY_ML_MODEL: bool = False
+    ENABLE_INLINE_AI_FALLBACK: bool = True
+
     # Clerk Authentication
     CLERK_PUBLISHABLE_KEY: str = ""
     CLERK_SECRET_KEY: str = ""

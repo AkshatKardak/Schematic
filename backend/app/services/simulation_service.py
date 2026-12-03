@@ -7,6 +7,8 @@ from sqlalchemy.orm import selectinload
 
 from app.models.scene import Scene
 from app.models.stage import Stage
+from app.models.node import Node
+from app.models.edge import Edge
 from app.models.simulation import SimulationDefinition, SimulationRun, SimulationEvent
 from app.schemas.simulation import SimulationStepConfig, SimulationMode
 
@@ -25,29 +27,68 @@ async def get_or_create_default_simulation(
     if sim:
         return sim
 
-    # Create default declarative steps based on scene stages
+    # Create default declarative steps using first-class graph edges/nodes when present, falling back to stages
     res_stages = await db.execute(
         select(Stage).where(Stage.scene_id == scene.id).order_by(Stage.order_index)
     )
     stages = res_stages.scalars().all()
+    res_nodes = await db.execute(select(Node).where(Node.scene_id == scene.id))
+    graph_nodes = {n.id: n for n in res_nodes.scalars().all()}
+    res_edges = await db.execute(select(Edge).where(Edge.scene_id == scene.id))
+    graph_edges = res_edges.scalars().all()
 
     default_steps = []
-    for idx, stg in enumerate(stages):
-        default_steps.append({
-            "stage_id": stg.id,
-            "step_index": idx,
-            "action": "http_request" if idx == 0 else "database_query" if "data" in stg.title.lower() else "service_call",
-            "method": "POST" if idx == 0 else "GET",
-            "path": f"/api/stage/{idx+1}",
-            "headers": {"Content-Type": "application/json"},
-            "input_payload": {"stage_title": stg.title, "payload_id": f"req_{idx+100}"},
-            "mock_response": {"status": "ok", "processed_by": stg.title, "latency_ms": 45 + (idx * 15)},
-            "illustrative_response": {"status": "ok", "processed_by": stg.title, "latency_ms": 45 + (idx * 15)},
-            "expected_status": 200,
-            "duration_ms": 120 + (idx * 30),
-            "success_rate": 1.0,
-            "retry_count": 0,
-        })
+    if graph_edges and graph_nodes:
+        node_stage_map: dict[str, str | None] = {}
+        for stg in stages:
+            for nid in (stg.focus_node_ids or []):
+                node_stage_map.setdefault(nid, stg.id)
+        for idx, edge in enumerate(graph_edges):
+            src = graph_nodes.get(edge.from_node_id)
+            dst = graph_nodes.get(edge.to_node_id)
+            src_label = src.label if src else edge.from_node_id
+            dst_label = dst.label if dst else edge.to_node_id
+            proto = (edge.protocol or "HTTPS").lower()
+            action = (
+                "database_query"
+                if (dst and dst.node_type in {"database", "storage"}) or "sql" in proto
+                else "queue_publish"
+                if (dst and dst.node_type == "queue") or proto in {"kafka", "amqp", "event"}
+                else "http_request"
+            )
+            dur = max(10, int(edge.latency_ms or 20))
+            default_steps.append({
+                "stage_id": node_stage_map.get(edge.from_node_id) or (stages[0].id if stages else None),
+                "step_index": idx,
+                "action": action,
+                "method": "QUERY" if action == "database_query" else "PUBLISH" if action == "queue_publish" else "POST",
+                "path": f"/{src_label.lower().replace(' ', '-')}->{dst_label.lower().replace(' ', '-')}",
+                "headers": {"Content-Type": "application/json", "X-Protocol": edge.protocol},
+                "input_payload": {"from": src_label, "to": dst_label, "protocol": edge.protocol},
+                "mock_response": {"status": "ok", "target": dst_label, "latency_ms": dur},
+                "illustrative_response": {"status": "ok", "target": dst_label, "latency_ms": dur},
+                "expected_status": 200,
+                "duration_ms": dur,
+                "success_rate": 1.0,
+                "retry_count": 0,
+            })
+    else:
+        for idx, stg in enumerate(stages):
+            default_steps.append({
+                "stage_id": stg.id,
+                "step_index": idx,
+                "action": "http_request" if idx == 0 else "database_query" if "data" in stg.title.lower() else "service_call",
+                "method": "POST" if idx == 0 else "GET",
+                "path": f"/api/stage/{idx+1}",
+                "headers": {"Content-Type": "application/json"},
+                "input_payload": {"stage_title": stg.title, "payload_id": f"req_{idx+100}"},
+                "mock_response": {"status": "ok", "processed_by": stg.title, "latency_ms": 45 + (idx * 15)},
+                "illustrative_response": {"status": "ok", "processed_by": stg.title, "latency_ms": 45 + (idx * 15)},
+                "expected_status": 200,
+                "duration_ms": 120 + (idx * 30),
+                "success_rate": 1.0,
+                "retry_count": 0,
+            })
 
     if not default_steps:
         default_steps = [

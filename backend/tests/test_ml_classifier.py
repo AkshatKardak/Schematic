@@ -80,8 +80,8 @@ def test_failure_critical_resilient_mesh_low_risk():
         assert p["failure_probability"] < 0.5
 
 
-def test_analyze_architecture_returns_ml_predictions():
-    """Verify high-level analyze_architecture integrates ML failure predictions."""
+def test_analyze_architecture_uses_exact_graph_spof_checks():
+    """Verify high-level analyze_architecture uses exact graph checks rather than GBDT predictions."""
     stages = [
         {"id": "stg_1", "title": "CDN Edge", "redundancy": 2},
         {"id": "stg_2", "title": "Orchestrator", "redundancy": 1},
@@ -89,17 +89,12 @@ def test_analyze_architecture_returns_ml_predictions():
     ]
 
     result = analyze_architecture(stages)
-    assert "ml_failure_predictions" in result
-    assert isinstance(result["ml_failure_predictions"], list)
-    assert len(result["ml_failure_predictions"]) == 3
-
-    for p in result["ml_failure_predictions"]:
-        assert "node_id" in p
-        assert "is_failure_critical" in p
-        assert "failure_probability" in p
-        assert "confidence" in p
-        assert "risk_factors" in p
-        assert "model_version" in p
+    assert "ml_failure_predictions" not in result
+    assert result["spof_analysis_method"] == "exact_graph_analysis"
+    assert "dominator_tree" in result
+    assert "min_cut" in result
+    assert isinstance(result["spof_nodes"], list)
+    assert any(s["node_id"] == "stg_2" and "disconnects" in s["explanation"] for s in result["spof_nodes"])
 
 
 def test_prediction_logs_and_returns_model_version(caplog):

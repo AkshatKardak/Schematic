@@ -2,6 +2,8 @@ from app.models.user import User  # noqa: F401
 from app.models.project import Project  # noqa: F401
 from app.models.scene import Scene  # noqa: F401
 from app.models.stage import Stage  # noqa: F401
+from app.models.node import Node  # noqa: F401
+from app.models.edge import Edge  # noqa: F401
 from app.models.asset import Asset  # noqa: F401
 from app.models.scene_version import SceneVersion  # noqa: F401
 from app.models.analytics_event import AnalyticsEvent  # noqa: F401
@@ -16,6 +18,8 @@ __all__ = [
     "Project",
     "Scene",
     "Stage",
+    "Node",
+    "Edge",
     "Asset",
     "SceneVersion",
     "AnalyticsEvent",

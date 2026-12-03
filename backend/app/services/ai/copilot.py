@@ -57,10 +57,12 @@ def generate_deterministic_answer(query: str, analysis: dict[str, Any]) -> str:
 
     if any(w in q for w in ("spof", "single point", "failure", "fail", "fragile")):
         if analysis.get("spof_nodes"):
-            spof_names = ", ".join(f"**{n['title']}**" for n in analysis["spof_nodes"])
+            spof_details = "; ".join(
+                f"**{n['title']}** ({n.get('reason') or n.get('explanation', 'single point of failure')})"
+                for n in analysis["spof_nodes"]
+            )
             answer_parts.append(
-                f"🚨 **Single Point of Failure (SPOF) Identified:** {spof_names}. "
-                f"These nodes lack failover redundancy. If any of them crash, downstream processing will halt."
+                f"🚨 **Single Point of Failure (SPOF) Identified:** {spof_details}"
             )
         else:
             answer_parts.append("✅ **No Single Points of Failure detected.** All critical nodes have redundancy or distributed fan-out.")
@@ -154,10 +156,11 @@ async def answer_copilot_query(
     stages: list[dict[str, Any]],
     connections: list[dict[str, Any]] | None = None,
     provider: Optional[Any] = None,
+    nodes: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Grounded architecture query answering with deterministic fallback."""
     # 1. Always run analyze_architecture first to get structured facts
-    analysis = analyze_architecture(stages, connections)
+    analysis = analyze_architecture(stages, connections, nodes=nodes)
 
     # 2. Extract highlight node IDs strictly from the analysis facts
     highlight_node_ids = extract_highlight_node_ids(query, analysis)

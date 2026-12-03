@@ -18,6 +18,7 @@ from app.services.ai.providers import (
     CompositeAIProvider,
 )
 from app.services.ai.domain_packs import stage_color
+from app.services.graph_service import sync_scene_graph
 from app.services.ai_scene_generation import (
     GeneratedNode,
     GeneratedEdge,
@@ -307,8 +308,11 @@ async def apply_ai_generation_to_project(
     scene.config_json = new_config
     scene.updated_at = datetime.now(timezone.utc)
     await db.flush()
+    await sync_scene_graph(db, scene)
 
     res_scene = await db.execute(
-        select(Scene).where(Scene.id == scene.id).options(selectinload(Scene.stages))
+        select(Scene)
+        .where(Scene.id == scene.id)
+        .options(selectinload(Scene.stages), selectinload(Scene.nodes), selectinload(Scene.edges))
     )
     return res_scene.scalar_one()
