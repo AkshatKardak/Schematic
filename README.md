@@ -14,7 +14,6 @@ Interactive 3D system mapping, deterministic single-point-of-failure graph diagn
   <a href="#system-architecture-and-folder-structure">System Architecture and Folder Structure</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#tech-stack">Tech Stack</a> ·
-  <a href="#measured">Measured</a> ·
   <a href="#how-to-clone-and-run">How to Clone and Run</a>
 </p>
 
@@ -139,19 +138,6 @@ Schematic/
 | Backend | FastAPI, Python 3.12, SQLAlchemy 2.0, Pydantic v2, Alembic, PostgreSQL, SQLite |
 | Analysis & Parsing | NumPy, scikit-learn, Joblib, PyYAML, sqlglot |
 | Auth, Export & Infra | Clerk, Google Gemini API, Groq API, Resend API, ReportLab, python-pptx, Docker, Playwright, Vitest, pytest |
-
----
-
-## Measured
-
-| Metric | Measured Result | Conditions / Target | Reproduce Command |
-|---|---|---|---|
-| Date / Commit Baseline | `2026-12-03` · `71210f8` *(pre-README update)* | Linux x86\_64, Node `v22.23.5`, npm `10.9.9` | `git rev-parse --short HEAD && node -v && npm -v` |
-| Frontend Tests | `97 passed`, `1 skipped` (`98` total across `18` files) in `11.20s` | jsdom (`WebGL` projection test skips in jsdom and runs in Playwright E2E) | `cd frontend && npx vitest run --reporter=basic` |
-| Backend Tests & Lint | `157 passed`, `0` lint issues | In-memory SQLite (`ruff check .` + `pytest -q`) | `cd backend && TEST_DATABASE_URL="sqlite+aiosqlite:///:memory:" SECRET_KEY="ci-test-secret-key-for-schematic-32-chars-long" pytest -q` |
-| Initial JS Bundle (gzip) | `559.78 kB` gzip (`index` `105.83` + `r3f-ecosystem` `380.26` + `gsap` `44.51` + `clerk-auth` `28.74` + `rolldown-runtime` `0.44`) | **Exceeds `< 300 kB` target by `+259.78 kB`** (`Loader`/`IntroScene` & `TemplatePreview` pull `r3f-ecosystem` eagerly) | `cd frontend && npx vite build` |
-| `three-core` Chunk (gzip) | Not emitted separately (`merged into r3f-ecosystem` = `380.26 kB` gzip) | Included in initial `<link rel="modulepreload">` set under Vite 8 Rolldown | `cd frontend && npx vite build && grep modulepreload dist/index.html` |
-| Mid-Tier FPS (`min / median / max`) | `0.7 / 4.5 / 23.4 fps` across `0%..100%` scroll stops (`1280×720`) | **Non-representative environment**: Headless Chromium `159.0` with **ANGLE SwiftShader CPU renderer** (below `60 fps` median hardware target) | Set `window.__SCHEMATIC_ENABLE_FPS_DEBUG__ = true` on `mid` tier in Playwright `vite preview` at `1280×720` |
 
 ---
 
