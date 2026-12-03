@@ -400,7 +400,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                     >
                       <span
                         title={targetTitle || 'Node'}
-                        className="truncate max-w-[140px] text-chalk-line/80"
+                        className="text-chalk-line/85 break-words min-w-0 leading-tight pr-2"
                       >
                         → {targetTitle || 'Node'}
                       </span>
@@ -426,12 +426,13 @@ export const Inspector: React.FC<InspectorProps> = ({
             {/* Add Outgoing Edge Inline Form */}
             <form onSubmit={handleCreateEdge} className="pt-2 border-t border-chalk-line/10 space-y-2">
               <span className="text-[9px] text-brass uppercase font-bold block">+ Connect To Node:</span>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="flex items-center gap-1.5">
                 <select
                   aria-label="Connect To Node"
+                  title={connectOptions.find((opt) => opt.value === targetEdgeTarget)?.label || 'Select node'}
                   value={targetEdgeTarget}
                   onChange={(e) => setTargetEdgeTarget(e.target.value)}
-                  className="px-2 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px] min-w-0"
+                  className="flex-1 min-w-0 px-2 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px]"
                 >
                   {connectOptions.map((opt) => (
                     <option key={`edge-opt-${opt.value}`} value={opt.value} title={opt.label}>
@@ -440,9 +441,10 @@ export const Inspector: React.FC<InspectorProps> = ({
                   ))}
                 </select>
                 <select
+                  aria-label="Protocol"
                   value={edgeProtocol}
                   onChange={(e) => setEdgeProtocol(e.target.value)}
-                  className="px-2 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px]"
+                  className="w-[74px] shrink-0 px-1.5 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px]"
                 >
                   {PROTOCOLS.map((p) => (
                     <option key={p} value={p}>

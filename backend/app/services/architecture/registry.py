@@ -13,61 +13,61 @@ from app.core.config import settings
 
 BUILDING_OPTIONS: dict[str, dict[str, Any]] = {
     "web_app": {
-        "title": "Web Application",
-        "client_label": "Web Browser App",
-        "gateway_label": "Web Entry & Traffic Router",
+        "title": "Web App",
+        "client_label": "Web Browser",
+        "gateway_label": "Web Entry Gate",
         "core_id": "app_server",
-        "core_label": "Main App Server",
+        "core_label": "App Server",
         "core_desc": "Handles requests, business rules, and user sessions",
         "template_type": "hub_spoke",
         "domain": "engineering",
     },
     "online_store": {
         "title": "Online Store",
-        "client_label": "Shopper Storefront",
-        "gateway_label": "Storefront Entry & Protection",
+        "client_label": "Storefront",
+        "gateway_label": "Store Gate",
         "core_id": "store_core",
-        "core_label": "Catalog & Cart Engine",
+        "core_label": "Cart Engine",
         "core_desc": "Manages product listings, inventory holds, and checkout",
         "template_type": "linear_pipeline",
         "domain": "engineering",
     },
     "mobile_app": {
         "title": "Mobile App",
-        "client_label": "iOS & Android App",
-        "gateway_label": "Mobile API Doorway",
+        "client_label": "Mobile App",
+        "gateway_label": "Mobile Gate",
         "core_id": "mobile_backend",
-        "core_label": "Mobile Backend Service",
+        "core_label": "Mobile Server",
         "core_desc": "Serves mobile screens and offline sync requests",
         "template_type": "hub_spoke",
         "domain": "engineering",
     },
     "saas_tool": {
-        "title": "Team & Customer Portal",
-        "client_label": "Workspace Web Portal",
-        "gateway_label": "Access Gate & Rate Guard",
+        "title": "Team Portal",
+        "client_label": "Web Portal",
+        "gateway_label": "Access Gate",
         "core_id": "workspace_api",
-        "core_label": "Workspace Core Service",
+        "core_label": "Workspace API",
         "core_desc": "Manages shared workspaces, settings, and workflows",
         "template_type": "hub_spoke",
         "domain": "engineering",
     },
     "approval_workflow": {
-        "title": "Approval & Intake Process",
-        "client_label": "Submission Portal",
-        "gateway_label": "Intake & Validation Gate",
+        "title": "Intake & Review",
+        "client_label": "Intake Portal",
+        "gateway_label": "Intake Gate",
         "core_id": "workflow_router",
-        "core_label": "Routing & Case Coordinator",
+        "core_label": "Case Router",
         "core_desc": "Routes requests through review rules and notifications",
         "template_type": "linear_pipeline",
         "domain": "business_process",
     },
     "api_service": {
-        "title": "Partner & Data API",
-        "client_label": "External App Callers",
-        "gateway_label": "API Gateway & Key Check",
+        "title": "Data API",
+        "client_label": "App Callers",
+        "gateway_label": "API Gate",
         "core_id": "api_engine",
-        "core_label": "Core Request Handler",
+        "core_label": "API Handler",
         "core_desc": "Validates incoming requests and coordinates data storage",
         "template_type": "linear_pipeline",
         "domain": "engineering",
@@ -86,7 +86,7 @@ AUDIENCE_OPTIONS: dict[str, dict[str, Any]] = {
         "label": "Internal Team",
         "is_public": False,
         "has_auth": True,
-        "client_prefix": "Staff",
+        "client_prefix": "Team",
         "gateway_redundancy": 1,
     },
     "partners": {
@@ -97,10 +97,10 @@ AUDIENCE_OPTIONS: dict[str, dict[str, Any]] = {
         "gateway_redundancy": 2,
     },
     "automated": {
-        "label": "Automated Systems",
+        "label": "Automated Jobs",
         "is_public": False,
         "has_auth": True,
-        "client_prefix": "Scheduled Trigger",
+        "client_prefix": "Auto",
         "gateway_redundancy": 1,
     },
 }
@@ -111,14 +111,14 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         "nodes": [
             {
                 "id": "auth_service",
-                "label": "Sign-In & Permissions",
+                "label": "Sign-In Service",
                 "node_type": "service",
                 "redundancy": 2,
                 "description": "Verifies logins, passwords, and access permissions",
             },
             {
                 "id": "session_cache",
-                "label": "Fast Login Memory",
+                "label": "Session Cache",
                 "node_type": "cache",
                 "redundancy": 1,
                 "description": "Keeps active logins fast without hitting the main database",
@@ -134,14 +134,14 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         "nodes": [
             {
                 "id": "payment_service",
-                "label": "Billing & Checkout Handler",
+                "label": "Billing Service",
                 "node_type": "service",
                 "redundancy": 1,
                 "description": "Coordinates invoices, charges, and payment webhooks",
             },
             {
                 "id": "payment_provider",
-                "label": "External Card Processor",
+                "label": "Card Processor",
                 "node_type": "external",
                 "redundancy": 2,
                 "is_public": False,
@@ -155,11 +155,11 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         ],
     },
     "file_uploads": {
-        "label": "File Uploads & Media",
+        "label": "File Uploads",
         "nodes": [
             {
                 "id": "file_storage",
-                "label": "Cloud File Vault",
+                "label": "File Vault",
                 "node_type": "database",
                 "redundancy": 2,
                 "description": "Stores documents, images, and uploaded files safely",
@@ -174,14 +174,14 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         "nodes": [
             {
                 "id": "alert_queue",
-                "label": "Background Message Queue",
+                "label": "Alert Queue",
                 "node_type": "queue",
                 "redundancy": 2,
                 "description": "Holds outgoing alerts so slow email delivery never delays users",
             },
             {
                 "id": "email_worker",
-                "label": "Email & Alert Sender",
+                "label": "Email Sender",
                 "node_type": "service",
                 "redundancy": 1,
                 "description": "Picks queued messages and dispatches emails or notifications",
@@ -193,11 +193,11 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         ],
     },
     "live_updates": {
-        "label": "Live Screen Updates",
+        "label": "Live Updates",
         "nodes": [
             {
                 "id": "realtime_hub",
-                "label": "Live Update Broadcaster",
+                "label": "Live Updates",
                 "node_type": "gateway",
                 "redundancy": 1,
                 "description": "Pushes live changes directly to open user screens",
@@ -213,14 +213,14 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         "nodes": [
             {
                 "id": "search_index",
-                "label": "Smart Search Index",
+                "label": "Search Index",
                 "node_type": "database",
                 "redundancy": 1,
                 "description": "Finds matching items by meaning as well as exact words",
             },
             {
                 "id": "assistant_api",
-                "label": "External AI Model Service",
+                "label": "AI Service",
                 "node_type": "external",
                 "redundancy": 2,
                 "description": "Generates summaries and smart suggestions on demand",
@@ -232,11 +232,11 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         ],
     },
     "scheduled_reports": {
-        "label": "Reports & Schedules",
+        "label": "Reports",
         "nodes": [
             {
                 "id": "report_worker",
-                "label": "Nightly Report Builder",
+                "label": "Report Builder",
                 "node_type": "service",
                 "redundancy": 1,
                 "description": "Builds summaries on a schedule without slowing live users",
@@ -247,11 +247,11 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         ],
     },
     "approvals": {
-        "label": "Review & Sign-Offs",
+        "label": "Sign-Offs",
         "nodes": [
             {
                 "id": "review_desk",
-                "label": "Reviewer Sign-Off Desk",
+                "label": "Approval Desk",
                 "node_type": "service",
                 "redundancy": 1,
                 "description": "Holds items awaiting manager or compliance approval",
@@ -263,11 +263,11 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         ],
     },
     "audit_trail": {
-        "label": "Activity History",
+        "label": "Activity Log",
         "nodes": [
             {
                 "id": "audit_archive",
-                "label": "Permanent Activity Ledger",
+                "label": "Activity Ledger",
                 "node_type": "database",
                 "redundancy": 2,
                 "description": "Stores an unchangeable history of important changes",
@@ -352,7 +352,7 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
     })
     add_node({
         "id": "primary_db",
-        "label": "Main System Database",
+        "label": "Main Database",
         "node_type": "database",
         "redundancy": db_redundancy,
         "is_public": False,

@@ -77,9 +77,11 @@ describe('Inspector Conduits Node-ID Resolution', () => {
 
     // Connect To Node dropdown uses node labels as option text and node IDs as option values
     const targetSelect = screen.getByLabelText('Connect To Node') as HTMLSelectElement
+    expect(targetSelect.getAttribute('title')).toBeTruthy()
     const coreOption = Array.from(targetSelect.options).find((o) => o.value === 'core')
     expect(coreOption).toBeDefined()
     expect(coreOption?.textContent).toBe('Order Service')
+    expect(coreOption?.getAttribute('title')).toBe('Order Service')
 
     fireEvent.change(targetSelect, { target: { value: 'core' } })
     fireEvent.click(screen.getByRole('button', { name: /\+ Add Route/i }))
