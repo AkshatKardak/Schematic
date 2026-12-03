@@ -131,3 +131,36 @@ def test_health_score_high_description_variance():
     expected = BASE_HEALTH_SCORE - PENALTY_HIGH_VARIANCE  # 100 - 10 = 90
     assert res["score"] == expected
     assert any(f["category"] == "readability" for f in res["findings"])
+
+
+def test_health_score_graph_checks_spof_unauth_and_disconnected():
+    nodes = [
+        {"id": "gw", "label": "Edge Gateway", "node_type": "gateway", "redundancy": 2, "is_public": True, "has_auth": False},
+        {"id": "api", "label": "Core API", "node_type": "service", "redundancy": 1, "is_public": False, "has_auth": True},
+        {"id": "db", "label": "Orders DB", "node_type": "database", "redundancy": 1, "is_public": False, "has_auth": True},
+        {"id": "orphan", "label": "Orphan Worker", "node_type": "service", "redundancy": 2, "is_public": False, "has_auth": True},
+    ]
+    edges = [
+        {"from_node_id": "gw", "to_node_id": "api", "protocol": "HTTPS"},
+        {"from_node_id": "api", "to_node_id": "db", "protocol": "SQL"},
+    ]
+    res = compute_health_score([], nodes=nodes, edges=edges)
+    assert res["method"] == "deterministic_graph_checks"
+    assert res["score"] < 80
+    messages = " ".join(f["message"] for f in res["findings"])
+    assert "Edge Gateway" in messages
+    assert "Core API" in messages
+    assert "Orders DB" in messages
+    assert "Orphan Worker" in messages
+
+    # Adding redundancy + auth + edge restores healthy score
+    healthy_nodes = [
+        {"id": "gw", "label": "Edge Gateway", "node_type": "gateway", "redundancy": 2, "is_public": True, "has_auth": True},
+        {"id": "api", "label": "Core API", "node_type": "service", "redundancy": 2, "is_public": False, "has_auth": True},
+        {"id": "db", "label": "Orders DB", "node_type": "database", "redundancy": 2, "is_public": False, "has_auth": True},
+        {"id": "orphan", "label": "Background Worker", "node_type": "service", "redundancy": 2, "is_public": False, "has_auth": True},
+    ]
+    healthy_edges = edges + [{"from_node_id": "api", "to_node_id": "orphan", "protocol": "AMQP"}]
+    healthy = compute_health_score([], nodes=healthy_nodes, edges=healthy_edges)
+    assert healthy["score"] == 100
+    assert healthy["findings"] == []

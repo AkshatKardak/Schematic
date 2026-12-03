@@ -78,6 +78,15 @@ async def test_scene_creation_deduplicates_nodes_and_exposes_exact_spofs(client:
     assert len(db_spofs) == 1
     assert "payments-db is a single point of failure: removing it disconnects 2 of 3 services from ingress." == db_spofs[0]["explanation"]
 
+    # Health endpoint returns numeric graph-backed score with node-specific findings
+    health_res = await client.get(f"/api/scenes/{scene['id']}/health", headers=headers)
+    assert health_res.status_code == 200
+    health_payload = health_res.json()
+    assert isinstance(health_payload["score"], int)
+    assert 0 <= health_payload["score"] < 100
+    assert health_payload["method"] == "deterministic_graph_checks"
+    assert any("payments-db" in f["message"] for f in health_payload["findings"])
+
 
 def test_dominator_tree_and_min_cut_human_readable():
     nodes = [

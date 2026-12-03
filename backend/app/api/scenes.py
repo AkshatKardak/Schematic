@@ -250,6 +250,13 @@ async def get_scene_health(
         stages = scene.config_json.get("stages", [])
     elif scene.stages:
         stages = scene.stages
+    node_dicts, edge_dicts = scene_graph_to_analysis_inputs(scene)
+    has_graph_nodes = bool(scene.nodes) or any(
+        isinstance(n, dict) and ("node_type" in n or "redundancy" in n)
+        for n in node_dicts
+    )
+    if has_graph_nodes:
+        return compute_health_score(stages, nodes=node_dicts, edges=edge_dicts)
     return compute_health_score(stages)
 
 
