@@ -281,10 +281,15 @@ describe('Fix 20: Scene Builder Automation & One-Shot Flow', () => {
         </QueryClientProvider>
       )
 
-      // Wait for loading to finish and One-Box prompt input to appear
+      // Wait for Studio shell to finish loading; prompt synthesis starts collapsed inside Advanced
       await waitFor(() => {
-        expect(screen.getByTestId('one-box-prompt-input')).toBeDefined()
+        expect(screen.getByTestId('left-rail-advanced-toggle')).toBeDefined()
       })
+      expect(screen.queryByTestId('one-box-prompt-input')).toBeNull()
+      expect(screen.queryByText('+CQRS')).toBeNull()
+
+      // Expand Advanced disclosure to access prompt synthesis
+      fireEvent.click(screen.getByTestId('left-rail-advanced-toggle'))
 
       const promptInput = screen.getByTestId('one-box-prompt-input')
       fireEvent.change(promptInput, {

@@ -58,13 +58,12 @@ export const LeftRail: React.FC<LeftRailProps> = ({
   className = '',
 }) => {
   const [activeTab, setActiveTab] = useState<LeftRailTab>('stages')
-  const [isGeneratorExpanded, setIsGeneratorExpanded] = useState(true)
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
 
-  // Expand generator automatically if no stages exist
+  // Switch to generate tab automatically if no stages exist
   useEffect(() => {
     if (stages.length === 0) {
       setActiveTab('generate')
-      setIsGeneratorExpanded(true)
     }
   }, [stages.length])
 
@@ -176,95 +175,9 @@ export const LeftRail: React.FC<LeftRailProps> = ({
         </div>
       </div>
 
-      {/* Tab 1: STAGES LIST */}
+      {/* Tab 1: STAGES LIST (Stage-first, Prompt Synthesis demoted behind Advanced) */}
       {activeTab === 'stages' && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Compact Generator Expander Bar (Requirement B.2) */}
-          <div className="border-b border-chalk-line/10 bg-[#071320] px-3.5 py-2 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setIsGeneratorExpanded((prev) => !prev)}
-              className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-brass font-bold hover:text-polished-brass transition-colors"
-            >
-              <span>{isGeneratorExpanded ? '▼' : '►'}</span>
-              <span>✦ Quick Prompt Synthesis</span>
-            </button>
-            <span className="font-mono text-[9px] text-chalk-line/40">AI v2.4</span>
-          </div>
-
-          {/* Collapsible One-Box Generator Mini-Drawer */}
-          {isGeneratorExpanded && (
-            <div className="p-3 border-b border-chalk-line/15 bg-[#06111C] space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[9px] text-chalk-line/60 uppercase">System Prompt / Spec</span>
-                <div className="flex rounded bg-[#0A1624] border border-chalk-line/15 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setOneBoxMode('prompt')}
-                    className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
-                      oneBoxMode === 'prompt' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
-                    }`}
-                  >
-                    Prompt
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOneBoxMode('url_spec')}
-                    className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
-                      oneBoxMode === 'url_spec' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
-                    }`}
-                  >
-                    Spec / URL
-                  </button>
-                </div>
-              </div>
-
-              {oneBoxMode === 'prompt' ? (
-                <>
-                  <textarea
-                    data-testid="one-box-prompt-input"
-                    value={oneBoxPrompt}
-                    onChange={(e) => setOneBoxPrompt(e.target.value)}
-                    placeholder="Describe architecture in one box..."
-                    rows={2}
-                    className="w-full px-2.5 py-1.5 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-body text-xs focus:border-signal-cyan focus:outline-none resize-none"
-                  />
-                  <div className="flex flex-wrap gap-1">
-                    {['Event-Driven Streaming', 'Zero-Trust Microservices', 'CQRS'].map((chip) => (
-                      <button
-                        key={chip}
-                        type="button"
-                        onClick={() => setOneBoxPrompt(chip)}
-                        className="px-1.5 py-0.5 rounded bg-[#0D1E30] hover:bg-[#132A45] text-chalk-line/60 hover:text-signal-cyan font-mono text-[9px] border border-chalk-line/10 transition-colors"
-                      >
-                        +{chip}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              ) : (
-                <textarea
-                  data-testid="one-box-spec-input"
-                  value={oneBoxPrompt}
-                  onChange={(e) => setOneBoxPrompt(e.target.value)}
-                  placeholder="Paste OpenAPI spec or URL (https://...)"
-                  rows={2}
-                  className="w-full px-2.5 py-1.5 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-mono text-[10px] focus:border-signal-cyan focus:outline-none resize-none"
-                />
-              )}
-
-              <button
-                type="button"
-                data-testid="one-box-generate-btn"
-                disabled={isOneBoxGenerating || !oneBoxPrompt.trim()}
-                onClick={onOneBoxGenerate}
-                className="w-full py-1.5 px-3 rounded font-mono text-[11px] uppercase tracking-widest font-bold bg-signal-cyan text-blueprint-ink hover:bg-signal-cyan/90 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(76,184,196,0.2)]"
-              >
-                {isOneBoxGenerating ? '⚙ Synthesizing…' : '✦ Generate Scene'}
-              </button>
-            </div>
-          )}
-
           {/* Action Toolbar above Stages List */}
           <div className="p-3 border-b border-chalk-line/15 flex items-center justify-between bg-[#07121E]">
             <span className="font-mono text-xs uppercase tracking-widest text-chalk-line/60 font-semibold">
@@ -386,6 +299,95 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                 </div>
               )
             })}
+          </div>
+
+          {/* Demoted Advanced Prompt Synthesis Disclosure (closed by default) */}
+          <div className="border-t border-chalk-line/15 bg-[#071320]">
+            <div className="px-3.5 py-2 flex items-center justify-between">
+              <button
+                type="button"
+                data-testid="left-rail-advanced-toggle"
+                aria-expanded={isAdvancedOpen}
+                onClick={() => setIsAdvancedOpen((prev) => !prev)}
+                className="px-2.5 py-1 rounded border border-slate-700 text-xs text-slate-300 hover:border-brass hover:text-white flex items-center gap-1.5 transition-colors"
+              >
+                <span>{isAdvancedOpen ? '▼' : '►'}</span>
+                <span>{isAdvancedOpen ? 'Hide Advanced' : 'Advanced'}</span>
+              </button>
+              <span className="font-mono text-[9px] text-chalk-line/40">Prompt synthesis</span>
+            </div>
+
+            {isAdvancedOpen && (
+              <div className="p-3 border-t border-chalk-line/10 bg-[#06111C] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[9px] text-chalk-line/60 uppercase">System Prompt / Spec</span>
+                  <div className="flex rounded bg-[#0A1624] border border-chalk-line/15 p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setOneBoxMode('prompt')}
+                      className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                        oneBoxMode === 'prompt' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
+                      }`}
+                    >
+                      Prompt
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setOneBoxMode('url_spec')}
+                      className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                        oneBoxMode === 'url_spec' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
+                      }`}
+                    >
+                      Spec / URL
+                    </button>
+                  </div>
+                </div>
+
+                {oneBoxMode === 'prompt' ? (
+                  <>
+                    <textarea
+                      data-testid="one-box-prompt-input"
+                      value={oneBoxPrompt}
+                      onChange={(e) => setOneBoxPrompt(e.target.value)}
+                      placeholder="Describe architecture in one box..."
+                      rows={2}
+                      className="w-full px-2.5 py-1.5 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-body text-xs focus:border-signal-cyan focus:outline-none resize-none"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {['Event-Driven Streaming', 'Zero-Trust Microservices', 'CQRS'].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => setOneBoxPrompt(chip)}
+                          className="px-1.5 py-0.5 rounded bg-[#0D1E30] hover:bg-[#132A45] text-chalk-line/60 hover:text-signal-cyan font-mono text-[9px] border border-chalk-line/10 transition-colors"
+                        >
+                          +{chip}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <textarea
+                    data-testid="one-box-spec-input"
+                    value={oneBoxPrompt}
+                    onChange={(e) => setOneBoxPrompt(e.target.value)}
+                    placeholder="Paste OpenAPI spec or URL (https://...)"
+                    rows={2}
+                    className="w-full px-2.5 py-1.5 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-mono text-[10px] focus:border-signal-cyan focus:outline-none resize-none"
+                  />
+                )}
+
+                <button
+                  type="button"
+                  data-testid="one-box-generate-btn"
+                  disabled={isOneBoxGenerating || !oneBoxPrompt.trim()}
+                  onClick={onOneBoxGenerate}
+                  className="w-full py-1.5 px-3 rounded font-mono text-[11px] uppercase tracking-widest font-bold bg-signal-cyan text-blueprint-ink hover:bg-signal-cyan/90 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(76,184,196,0.2)]"
+                >
+                  {isOneBoxGenerating ? '⚙ Synthesizing…' : '✦ Generate Scene'}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
