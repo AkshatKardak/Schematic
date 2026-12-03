@@ -5,9 +5,9 @@ import SoundToggle from '../components/SoundToggle'
 import Landing from '../pages/Landing'
 import { toggleSound } from '../lib/soundEngine'
 
-// Mock 3D canvas engine and R3F
-vi.mock('../components/SchematicEngine', () => ({
-  default: () => <div data-testid="mock-schematic-engine" />,
+// Mock 3D canvas world engine
+vi.mock('../three/World', () => ({
+  default: () => <div data-testid="mock-world" />,
 }))
 
 // Mock Loader to control intro completion state deterministically

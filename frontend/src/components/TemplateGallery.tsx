@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import useReducedMotion from '../hooks/useReducedMotion'
+import { useUIStore } from '../stores/uiStore'
 
 const TEMPLATES = [
   {
@@ -69,8 +70,8 @@ const TEMPLATES = [
   {
     id: 8,
     name: 'Event Stream',
-    tag: 'Data / Analytics',
-    desc: 'Producers push events to a bus; consumers subscribe and react. For Kafka pipelines, real-time analytics, and CQRS.',
+    tag: 'Data / Live Updates',
+    desc: 'Updates flow onto a shared stream so connected services react right away — great for notifications, orders, and live feeds.',
     nodes: 9,
     edges: 11,
     depth: 'Shallow',
@@ -83,16 +84,18 @@ export default function TemplateGallery() {
   const nameListRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   const reducedMotion = useReducedMotion()
+  const setActiveTemplatePreset = useUIStore((s) => s.setActiveTemplatePreset)
 
   const switchTo = useCallback((i: number) => {
     if (i === active) return
+    setActiveTemplatePreset(i)
     if (reducedMotion) {
       setActive(i)
       return
     }
     setFading(true)
     setTimeout(() => { setActive(i); setFading(false) }, 260)
-  }, [active, reducedMotion])
+  }, [active, reducedMotion, setActiveTemplatePreset])
 
   const prev = () => switchTo((active - 1 + TEMPLATES.length) % TEMPLATES.length)
   const next = () => switchTo((active + 1) % TEMPLATES.length)

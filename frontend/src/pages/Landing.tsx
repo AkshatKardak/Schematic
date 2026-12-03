@@ -1,37 +1,33 @@
 /**
  * Landing.tsx — Unified Schematic Landing Page & Continuous 3D Narrative Flow
  * ───────────────────────────────────────────────────────────────────────────
- * Required Section Order:
- *  1. Nav (keep) — brand bar, anchor navigation, and sound controller
- *  2. Hero — 3D SchematicEngine + EngineHUD chapter story + #engine-scroll-spacer
- *  3. The Problem — ProblemSection on blueprint-paper for immediate contrast
- *  4. How It Works — HowItWorks 4-stage stepper with tightened scroll runway
- *  5. Product / Capabilities — ProductSection living system capabilities & radar
- *  6. Template Gallery — TemplateGallery (8 parametric topologies with interactive previews)
- *  7. Scene Builder Preview — SceneBuilderPreview CAD studio stage list + viewport
- *  8. Presentation Mode Preview — PresentationModePreview walkthrough deck & talking notes
- *  9. Auth CTA — AuthCTASection start building call-to-action
- * 10. Footer — FooterSection platform status & navigation telemetry
+ * Six continuous scenes over one persistent lazy-loaded 3D world:
+ *  1. Hero — Converging core extruding into first nodes + plain-English value
+ *  2. The Problem — Flat 2D plane cracks and lifts into 3D space
+ *  3. How It Works — 4 beats from words to flow to shareable card
+ *  4. Break It — Interactive fault ripple & automatic backup takeover
+ *  5. Templates — Morphing between Pipeline, Hub & Spoke, Ring, and Tree
+ *  6. CTA — Collapse back into glowing core behind Start CTA & Footer
  */
 
-import { useRef, useState, useEffect } from 'react'
+import { lazy, Suspense, useRef, useState, useEffect } from 'react'
 import Nav from '../components/Nav'
 import Loader from '../components/Loader'
-import SchematicEngine, { type SchematicEngineHandle } from '../components/SchematicEngine'
 import EngineHUD from '../components/EngineHUD'
 import ProblemSection from '../components/ProblemSection'
 import HowItWorks from '../components/HowItWorks'
-import ProductSection from '../components/ProductSection'
+import BreakItSection from '../components/BreakItSection'
 import TemplateGallery from '../components/TemplateGallery'
-import SceneBuilderPreview from '../components/SceneBuilderPreview'
-import PresentationModePreview from '../components/PresentationModePreview'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
 import useReducedMotion from '../hooks/useReducedMotion'
 import { useUIStore } from '../stores/uiStore'
+import type { WorldHandle } from '../three/World'
+
+const World = lazy(() => import('../three/World'))
 
 export default function Landing() {
-  const engineRef = useRef<SchematicEngineHandle>(null)
+  const worldRef = useRef<WorldHandle>(null)
   const [loaded, setLoaded] = useState(false)
   const [canvasReady, setCanvasReady] = useState(false)
   const reducedMotion = useReducedMotion()
@@ -49,7 +45,7 @@ export default function Landing() {
       {/* ─── 1. Nav: Global brand bar, sound controller, and anchor links ─── */}
       <Nav hideSoundToggle={!loaded} />
 
-      {/* ─── Persistent 3D World Canvas Fixed Across Entire Page ─── */}
+      {/* ─── Persistent 3D World Canvas Fixed Across Entire Page (lazy-loaded) ─── */}
       <div
         className="fixed inset-0 z-0 pointer-events-none"
         style={{
@@ -57,39 +53,35 @@ export default function Landing() {
           transition: 'opacity 1200ms cubic-bezier(0.16,1,0.3,1)',
         }}
       >
-        <SchematicEngine ref={engineRef} onReady={() => setCanvasReady(true)} />
+        <Suspense fallback={null}>
+          <World ref={worldRef} onReady={() => setCanvasReady(true)} />
+        </Suspense>
         {/* Vignette overlay */}
         <div className="absolute inset-0 pointer-events-none hero-vignette" />
       </div>
 
-      {/* ─── 2. Continuous Scroll Sections Above Fixed 3D Canvas ─── */}
+      {/* ─── 2. Six Continuous Sections Above Fixed 3D Canvas ─── */}
       <main id="main-content" className="relative z-20 bg-transparent">
-        {/* Hero HUD Section */}
+        {/* Scene 1: Hero */}
         <EngineHUD />
 
-        {/* 3. The Problem: "Why X fails" statements */}
+        {/* Scene 2: The Problem */}
         <ProblemSection />
 
-        {/* 4. How It Works: 4-stage stepper with tightened runway & rail */}
+        {/* Scene 3: How It Works */}
         <HowItWorks />
 
-        {/* 5. Product / Capabilities: Living system graph & risk radar */}
-        <ProductSection />
+        {/* Scene 4: Break It */}
+        <BreakItSection />
 
-        {/* 6. Template Gallery: 8 parametric topologies & interactive previews */}
+        {/* Scene 5: Templates */}
         <TemplateGallery />
 
-        {/* 7. Scene Builder Preview: Real CAD studio stage list + viewport */}
-        <SceneBuilderPreview />
-
-        {/* 8. Presentation Mode Preview: Presenter walkthrough & talking notes */}
-        <PresentationModePreview />
-
-        {/* 9. Auth CTA: Start building call-to-action */}
+        {/* Scene 6: CTA */}
         <AuthCTASection />
       </main>
 
-      {/* ─── 10. Footer: Platform status & telemetry ─── */}
+      {/* Footer */}
       <FooterSection />
     </div>
   )

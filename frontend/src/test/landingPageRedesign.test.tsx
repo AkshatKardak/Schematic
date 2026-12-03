@@ -5,9 +5,9 @@ import Landing from '../pages/Landing'
 import fs from 'fs'
 import path from 'path'
 
-// Mock 3D Canvas Engine & R3F
-vi.mock('../components/SchematicEngine', () => ({
-  default: () => <div data-testid="mock-schematic-engine" />,
+// Mock lazy-loaded 3D World
+vi.mock('../three/World', () => ({
+  default: () => <div data-testid="mock-world" />,
 }))
 
 // Mock Loader to trigger completion deterministically
@@ -21,127 +21,61 @@ vi.mock('../components/Loader', () => ({
   ),
 }))
 
-describe('Landing Page Redesign & Continuous Section Narrative', () => {
+describe('Landing Page 6-Scene Continuous Narrative', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('renders all 13 sections in the exact required top-to-bottom order', () => {
+  it('renders the 6 core continuous scenes plus nav and footer in sequential order', async () => {
     const { container } = render(
       <MemoryRouter>
         <Landing />
       </MemoryRouter>
     )
 
-    // Finish loader intro
     const finishBtn = screen.getByTestId('finish-loader-btn')
-    act(() => {
+    await act(async () => {
       fireEvent.click(finishBtn)
     })
 
-    // 1. Nav
     const nav = container.querySelector('nav')
-    expect(nav).toBeDefined()
-    expect(nav).not.toBeNull()
-
-    // 2. Hero (#hero section containing EngineHUD; #engine-scroll-spacer removed)
-    const heroSection = container.querySelector('#hero')
-    expect(heroSection).toBeDefined()
-    expect(heroSection).not.toBeNull()
-    expect(container.querySelector('#engine-scroll-spacer')).toBeNull()
-
-    // 3. The Problem (#problem)
+    const hero = container.querySelector('#hero')
     const problem = container.querySelector('#problem')
-    expect(problem).toBeDefined()
-    expect(problem).not.toBeNull()
-
-    // 4. How It Works (#how-it-works)
     const howItWorks = container.querySelector('#how-it-works')
-    expect(howItWorks).toBeDefined()
-    expect(howItWorks).not.toBeNull()
-
-    // 5. Product / Capabilities (#product)
-    const product = container.querySelector('#product')
-    expect(product).toBeDefined()
-    expect(product).not.toBeNull()
-
-    // 6. Template Gallery (#templates)
+    const breakIt = container.querySelector('#break-it')
     const templates = container.querySelector('#templates')
-    expect(templates).toBeDefined()
-    expect(templates).not.toBeNull()
-
-    // 7. Scene Builder Preview (#scene-builder-preview)
-    const builderPreview = container.querySelector('#scene-builder-preview')
-    expect(builderPreview).toBeDefined()
-    expect(builderPreview).not.toBeNull()
-    expect(container.querySelector('[data-testid="scene-builder-preview"]')).not.toBeNull()
-
-    // 8. Presentation Mode Preview (#presentation-mode-preview)
-    const presenterPreview = container.querySelector('#presentation-mode-preview')
-    expect(presenterPreview).toBeDefined()
-    expect(presenterPreview).not.toBeNull()
-    expect(container.querySelector('[data-testid="presentation-mode-preview"]')).not.toBeNull()
-
-    // 9. Auth CTA (#auth-cta)
     const authCta = container.querySelector('#auth-cta')
-    expect(authCta).toBeDefined()
-    expect(authCta).not.toBeNull()
-
-    // 10. Footer (#footer)
     const footer = container.querySelector('#footer')
-    expect(footer).toBeDefined()
-    expect(footer).not.toBeNull()
 
-    // Verify exact sequential top-to-bottom document ordering
-    const orderedSections = [
-      nav!,
-      heroSection!,
-      problem!,
-      howItWorks!,
-      product!,
-      templates!,
-      builderPreview!,
-      presenterPreview!,
-      authCta!,
-      footer!,
-    ]
+    expect(container.querySelector('#engine-scroll-spacer')).toBeNull()
+    expect(container.querySelector('#product')).toBeNull()
+    expect(container.querySelector('#scene-builder-preview')).toBeNull()
+    expect(container.querySelector('#presentation-mode-preview')).toBeNull()
 
-    for (let i = 0; i < orderedSections.length - 1; i++) {
-      const current = orderedSections[i]
-      const next = orderedSections[i + 1]
-      const relation = current.compareDocumentPosition(next)
+    const ordered = [nav, hero, problem, howItWorks, breakIt, templates, authCta, footer]
+    ordered.forEach((el) => expect(el).not.toBeNull())
+
+    for (let i = 0; i < ordered.length - 1; i++) {
+      const relation = ordered[i]!.compareDocumentPosition(ordered[i + 1]!)
       expect(Boolean(relation & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
     }
   })
 
-  it('wires all nav anchor links exactly to the expected section IDs', () => {
+  it('wires all nav anchor links to the 6 landing section IDs', () => {
     const { container } = render(
       <MemoryRouter>
         <Landing />
       </MemoryRouter>
     )
 
-    const expectedAnchors = [
-      '#hero',
-      '#problem',
-      '#how-it-works',
-      '#product',
-      '#templates',
-      '#scene-builder-preview',
-    ]
-
+    const expectedAnchors = ['#hero', '#problem', '#how-it-works', '#break-it', '#templates', '#auth-cta']
     const nav = container.querySelector('nav')
-    expect(nav).toBeDefined()
+    expect(nav).not.toBeNull()
 
     expectedAnchors.forEach((anchor) => {
       const link = nav?.querySelector(`a[href="${anchor}"]`)
-      expect(link).toBeDefined()
       expect(link).not.toBeNull()
-
-      // Assert matching target section exists in the DOM
-      const target = container.querySelector(anchor)
-      expect(target).toBeDefined()
-      expect(target).not.toBeNull()
+      expect(container.querySelector(anchor)).not.toBeNull()
     })
   })
 
@@ -152,23 +86,22 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
       </MemoryRouter>
     )
 
-    const finishBtn = screen.getByTestId('finish-loader-btn')
     act(() => {
-      fireEvent.click(finishBtn)
+      fireEvent.click(screen.getByTestId('finish-loader-btn'))
     })
 
     const headline = screen.getByRole('heading', {
       name: /YOUR PRODUCT IS A SYSTEM/i,
     })
-    expect(headline).toBeDefined()
     expect(headline.textContent).toContain('YOUR PRODUCT IS A SYSTEM')
-    expect(headline.textContent).toContain('SHOW PEOPLE HOW IT WORKS')
   })
 
-  it('confirms orphaned duplicate components have been retired/deleted from repo', () => {
+  it('confirms ProductSection, SceneBuilderPreview, PresentationModePreview and retired duplicates are deleted', () => {
     const componentsDir = path.resolve(__dirname, '../components')
-
     const retiredFiles = [
+      'ProductSection.tsx',
+      'SceneBuilderPreview.tsx',
+      'PresentationModePreview.tsx',
       'Footer.tsx',
       'TemplatesSection.tsx',
       'FeatureTrio.tsx',
@@ -178,8 +111,7 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     ]
 
     retiredFiles.forEach((file) => {
-      const fullPath = path.join(componentsDir, file)
-      expect(fs.existsSync(fullPath)).toBe(false)
+      expect(fs.existsSync(path.join(componentsDir, file))).toBe(false)
     })
   })
 
@@ -191,23 +123,20 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     )
 
     const howItWorks = container.querySelector('#how-it-works')
-    expect(howItWorks).toBeDefined()
     expect(howItWorks?.getAttribute('style')).toContain('280vh')
-
-    const railText = container.querySelector('aside')
-    expect(railText).toBeDefined()
+    expect(container.querySelector('aside')).not.toBeNull()
   })
 
-  it('renders PresentationModePreview with transparent section backdrop over continuous 3D canvas', () => {
+  it('renders interactive Break It section over transparent canvas backdrop', () => {
     const { container } = render(
       <MemoryRouter>
         <Landing />
       </MemoryRouter>
     )
 
-    const presenterSection = container.querySelector('#presentation-mode-preview')
-    expect(presenterSection?.className).toContain('bg-transparent')
-    expect(presenterSection?.className).toContain('text-chalk-line')
+    const breakSection = container.querySelector('#break-it')
+    expect(breakSection).not.toBeNull()
+    expect(breakSection?.className).toContain('bg-transparent')
   })
 
   it('renders the navbar logo in the footer section', () => {
@@ -218,9 +147,6 @@ describe('Landing Page Redesign & Continuous Section Narrative', () => {
     )
 
     const footer = container.querySelector('#footer')
-    expect(footer).toBeDefined()
-    const logoImg = footer?.querySelector('img[src="/Navbar.png"]')
-    expect(logoImg).toBeDefined()
-    expect(logoImg).not.toBeNull()
+    expect(footer?.querySelector('img[src="/Navbar.png"]')).not.toBeNull()
   })
 })

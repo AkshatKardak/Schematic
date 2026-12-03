@@ -25,9 +25,9 @@ export default function FooterSection() {
           <div>
             <h4 className="font-mono text-xs uppercase tracking-widest text-brass mb-4">PLATFORM</h4>
             <ul className="space-y-2.5 font-mono text-xs">
-              <li><a href="#product" className="hover:text-chalk-line transition-colors">Product Specs</a></li>
+              <li><a href="#how-it-works" className="hover:text-chalk-line transition-colors">How It Works</a></li>
+              <li><a href="#break-it" className="hover:text-chalk-line transition-colors">Break It Simulation</a></li>
               <li><a href="#templates" className="hover:text-chalk-line transition-colors">3D Topologies</a></li>
-              <li><a href="#examples" className="hover:text-chalk-line transition-colors">Showcase Flows</a></li>
             </ul>
           </div>
 

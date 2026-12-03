@@ -20,61 +20,61 @@ const STORY_CHAPTERS: readonly StoryChapter[] = [
   {
     id: 'topology',
     num: '01',
-    label: 'TOPOLOGY',
-    eyebrow: '01 · 3D VECTOR TOPOLOGY',
-    title: 'Parametric 3D Flow Topologies',
-    description: 'Render complex microservices, Kafka pipelines, and logistics floors along deterministic Catmull-Rom splines as visitors scroll — zero video rendering required.',
-    metric: '60 FPS CATMULL-ROM',
+    label: 'MAP',
+    eyebrow: '01 · LIVE 3D SYSTEM MAP',
+    title: 'Interactive 3D System Map',
+    description: 'Every service, queue, and database sits in clear 3D depth with live traffic moving along every connection.',
+    metric: '60 FPS SMOOTH CAMERA',
     type: 'topology',
   },
   {
     id: 'alerts',
     num: '02',
     label: 'ALERTS',
-    eyebrow: '02 · AUTONOMOUS ALERTS',
-    title: 'Autonomous System Alerts',
-    description: 'Rich, actionable telemetry and anomaly alerts that "just work". No complex rule configuration required. Get notified instantly when service limits or latency thresholds breach.',
-    metric: 'ZERO LATENCY DETECT',
+    eyebrow: '02 · LIVE HEALTH ALERTS',
+    title: 'Spot Bottlenecks Early',
+    description: 'See immediately when one busy part slows everything else down before your users ever notice.',
+    metric: 'INSTANT DETECTION',
     type: 'alert',
   },
   {
     id: 'chat',
     num: '03',
-    label: 'CHAT',
-    eyebrow: '03 · CONVERSATIONAL DEBUGGING',
-    title: 'Conversational Node Debugging',
-    description: 'Interrogate your live topology in plain language. Stop digging through mountains of telemetry and disconnected dashboards. Ask questions, isolate bottlenecks, get instant answers.',
-    metric: 'NATURAL LANGUAGE AST',
+    label: 'ASK',
+    eyebrow: '03 · PLAIN-ENGLISH QUESTIONS',
+    title: 'Ask Questions in Plain English',
+    description: 'Ask which part of your app is slow or fragile and zoom straight to the exact spot in 3D.',
+    metric: 'PLAIN-LANGUAGE SEARCH',
     type: 'chat',
   },
   {
     id: 'chaos',
     num: '04',
-    label: 'CHAOS DECK',
-    eyebrow: '04 · LIVE CHAOS & TRAFFIC SIMULATOR',
-    title: 'Interactive Resilience & Surge Deck',
-    description: 'Simulate high-velocity traffic surges (100 to 10,000 req/sec), inject latency, or kill nodes to observe backpressure, dead-letter queues, and circuit breaker activations in real time.',
-    metric: 'LIVE RESILIENCE DECK',
+    label: 'BREAK IT',
+    eyebrow: '04 · BREAK IT SIMULATION',
+    title: 'Break It & Test Backups',
+    description: 'Turn up traffic or stop a single server to watch outages spread and backup paths take over in real time.',
+    metric: 'LIVE OUTAGE TEST',
     type: 'chaos',
   },
   {
     id: 'compiler',
     num: '05',
-    label: 'COMPILER',
-    eyebrow: '05 · DOCS-AS-CODE COMPILER',
-    title: 'Markdown to 3D Scene Compiler',
-    description: 'Version control your product explainers directly in Git alongside Markdown docs. Schematic parses structured YAML and Markdown headings into validated 3D stage scenes automatically.',
-    metric: 'AST GENERATION',
+    label: 'IMPORT',
+    eyebrow: '05 · IMPORT YOUR PROJECT FILES',
+    title: 'Turn Project Specs into 3D',
+    description: 'Paste a Docker Compose or OpenAPI spec — or simply tap what you are building — and assemble your 3D map.',
+    metric: 'DETERMINISTIC BUILD',
     type: 'compiler',
   },
   {
     id: 'presentation',
     num: '06',
-    label: 'PRESENT',
-    eyebrow: '06 · AR/VR & EMBED READY',
-    title: 'Interactive Presentations & Embeds',
-    description: 'Publish guided 3D explainers to public share links, documentation embeds, or spatial headsets. Observe engagement with granular stage drop-off analytics.',
-    metric: '1-CLICK EMBED & VR',
+    label: 'SHARE',
+    eyebrow: '06 · ONE-CLICK SHARE LINK',
+    title: 'Share With One Link',
+    description: 'Send an interactive 3D walkthrough link to teammates, leadership, or customers — no account required to explore.',
+    metric: '1-CLICK PUBLIC LINK',
     type: 'presentation',
   },
 ]
@@ -437,7 +437,7 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
           >
             <div className="inline-flex items-center gap-2 rounded-sm border border-brass/35 bg-brass/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-brass font-semibold">
               <span className="h-1.5 w-1.5 rounded-full bg-brass animate-ping" />
-              <span>AI-NATIVE 3D OBSERVABILITY</span>
+              <span>SEE HOW YOUR APP WORKS, IN 3D</span>
             </div>
 
             <h1
@@ -446,11 +446,11 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
               style={{ fontSize: 'clamp(1.75rem, 3.4vw, 3.0rem)' }}
             >
               YOUR PRODUCT IS A SYSTEM.{' '}
-              <span className="text-brass">SHOW PEOPLE HOW IT WORKS.</span>
+              <span className="text-brass">SEE HOW IT WORKS, IN 3D.</span>
             </h1>
 
             <p className="font-body text-xs sm:text-sm text-chalk-line/85 max-w-lg leading-relaxed">
-              Turn complex software architecture into interactive, spatial 3D explainers your team and stakeholders can explore.
+              Describe or tap what you&apos;re building. Watch it assemble in 3D, press Play to see data flow, press Break it to see what fails, and share the link.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -466,7 +466,7 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
                 onClick={() => selectChapter(3)}
                 className="rounded-sm border border-chalk-line/25 bg-blueprint-ink/80 px-4 py-2.5 font-mono text-xs uppercase tracking-widest text-chalk-line/90 hover:border-signal-cyan hover:text-signal-cyan transition-colors"
               >
-                Inspect Chaos Deck
+                Break something
               </button>
             </div>
           </div>

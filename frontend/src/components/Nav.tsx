@@ -7,10 +7,10 @@ import { useUIStore } from '../stores/uiStore'
 const NAV_LINKS = [
   { label: 'Story', href: '#hero' },
   { label: 'Problem', href: '#problem' },
-  { label: 'Process', href: '#how-it-works' },
-  { label: 'Platform', href: '#product' },
-  { label: 'Topologies', href: '#templates' },
-  { label: 'Studio', href: '#scene-builder-preview' },
+  { label: 'How It Works', href: '#how-it-works' },
+  { label: 'Break It', href: '#break-it' },
+  { label: 'Templates', href: '#templates' },
+  { label: 'Start', href: '#auth-cta' },
 ]
 
 interface NavProps {
