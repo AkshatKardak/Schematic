@@ -107,7 +107,7 @@ export default function XRScene({ sceneConfig, onClose }: XRSceneProps) {
       <div className="flex items-center justify-between border-b border-chalk-line/10 bg-blueprint-ink px-6 py-4">
         <div className="flex items-center gap-3">
           <span className="rounded bg-brass/20 border border-brass/40 px-2 py-0.5 font-mono text-xs text-brass uppercase tracking-widest font-bold">
-            WebXR Spatial Mode
+            Spatial 3D Orbit View
           </span>
           <span className="font-mono text-xs text-chalk-line/60">
             {sceneConfig?.title || 'Interactive 3D Stage'}
@@ -117,19 +117,19 @@ export default function XRScene({ sceneConfig, onClose }: XRSceneProps) {
         <div className="flex items-center gap-3">
           {xrSupported && (
             <>
-              <button
+                <button
                 type="button"
                 onClick={() => startSession('immersive-ar')}
                 className="btn-ghost text-xs"
               >
-                Launch AR Camera Mode
+                Experimental AR Pass-Through
               </button>
               <button
                 type="button"
                 onClick={() => startSession('immersive-vr')}
                 className="btn-brass text-xs"
               >
-                Enter VR Headset Mode
+                Experimental WebXR View
               </button>
             </>
           )}
