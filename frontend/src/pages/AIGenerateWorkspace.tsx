@@ -26,12 +26,15 @@ import {
 } from '../lib/sceneConfigConverter'
 import { useProjectStore } from '../stores/projectStore'
 import { useUiStore } from '../stores/uiStore'
+import QuickAssembleWizard from '../components/QuickAssembleWizard'
+
+const PRIMARY_FORMATS = new Set(['natural_language', 'docker_compose', 'openapi'])
 
 const FORMAT_OPTIONS = [
-  { id: 'natural_language', label: 'Natural Language Prompt', icon: Sparkles, placeholder: 'Describe your cloud infrastructure or microservice architecture in plain English...' },
-  { id: 'openapi', label: 'OpenAPI / Swagger', icon: FileCode, placeholder: 'paste swagger: "2.0" or openapi: 3.0.0 JSON / YAML spec here...' },
+  { id: 'natural_language', label: 'Text Description (Optional)', icon: Sparkles, placeholder: 'Describe your cloud infrastructure or microservice architecture in plain English...' },
+  { id: 'docker_compose', label: 'Import Docker Compose', icon: Terminal, placeholder: 'version: "3.8"\nservices:\n  web:\n    image: nginx\n  db:\n    image: postgres' },
+  { id: 'openapi', label: 'Import OpenAPI / Swagger', icon: FileCode, placeholder: 'paste swagger: "2.0" or openapi: 3.0.0 JSON / YAML spec here...' },
   { id: 'mermaid', label: 'Mermaid Diagram', icon: GitBranch, placeholder: 'graph TD\n  A[Client Request] --> B[API Gateway]\n  B --> C[Auth Service]\n  C --> D[(PostgreSQL)]' },
-  { id: 'docker_compose', label: 'Docker Compose', icon: Terminal, placeholder: 'version: "3.8"\nservices:\n  web:\n    image: nginx\n  db:\n    image: postgres' },
   { id: 'sql_ddl', label: 'SQL DDL Schema', icon: Database, placeholder: 'CREATE TABLE users (id SERIAL PRIMARY KEY, name VARCHAR(255));\nCREATE TABLE orders (...);' },
   { id: 'github_repo', label: 'GitHub Repository URL', icon: ExternalLink, placeholder: 'https://github.com/org/repo-name' },
   { id: 'markdown', label: 'Markdown Spec', icon: FileText, placeholder: '# Architecture Spec\n## Stage 1: API Gateway\n## Stage 2: Microservice' },
@@ -52,6 +55,7 @@ export default function AIGenerateWorkspace() {
   const [pendingMode, setPendingMode] = useState<'replace_scene' | 'create_new_scene' | 'append_stages'>('replace_scene')
   const [activeJobId, setActiveJobId] = useState<string | null>(null)
   const [compiledResult, setCompiledResult] = useState<CompiledSystemResult | null>(null)
+  const [showAdvancedImporters, setShowAdvancedImporters] = useState(false)
 
   const { data: scenes = [] } = useScenesForProject(projectId)
   const currentScene = scenes[0]
@@ -64,8 +68,11 @@ export default function AIGenerateWorkspace() {
     if (domain === 'business_process') {
       return FORMAT_OPTIONS.filter((f) => !['openapi', 'mermaid', 'docker_compose', 'sql_ddl'].includes(f.id))
     }
-    return FORMAT_OPTIONS
-  }, [domain])
+    if (showAdvancedImporters) {
+      return FORMAT_OPTIONS
+    }
+    return FORMAT_OPTIONS.filter((f) => PRIMARY_FORMATS.has(f.id) || f.id === inputFormat)
+  }, [domain, showAdvancedImporters, inputFormat])
 
   const handleDomainChange = (newDomain: 'engineering' | 'business_process') => {
     setDomain(newDomain)
@@ -175,16 +182,22 @@ export default function AIGenerateWorkspace() {
           <div className="space-y-1">
             <div className="flex items-center space-x-2">
               <Sparkles className="w-5 h-5 text-brass" />
-              <h1 className="text-xl font-bold text-white">Explainable AI Schematic Compiler</h1>
+              <h1 className="text-xl font-bold text-white">Build or Import Your System</h1>
               <span className="px-2 py-0.5 text-[10px] uppercase font-bold rounded-sm bg-brass/15 text-brass border border-brass/30">
-                100% Provenance Backed
+                Works Without AI Keys
               </span>
             </div>
             <p className="text-xs text-slate-300">
-              Transform natural language prompts, OpenAPI specs, Mermaid charts, Docker Compose, or SQL DDL into interactive living system blueprints with explicit confidence scoring and assumption review.
+              Tap three choices to assemble a 3D system map right away, or import Docker Compose or an OpenAPI spec directly.
             </p>
           </div>
         </div>
+
+        {/* Deterministic Guided 3-Tap Builder (Works 100% without LLM keys) */}
+        <QuickAssembleWizard
+          projectId={projectId}
+          onSwitchToImporter={(fmt) => setInputFormat(fmt)}
+        />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column: Input Form & Options */}
@@ -221,9 +234,20 @@ export default function AIGenerateWorkspace() {
                 </div>
               </div>
 
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                Select Input Source Type
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+                  Import Real Specs or Optional Text
+                </label>
+                {domain !== 'business_process' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedImporters((v) => !v)}
+                    className="text-[11px] text-slate-400 hover:text-brass underline"
+                  >
+                    {showAdvancedImporters ? 'Fewer formats' : 'Advanced importers (SQL DDL, Mermaid)'}
+                  </button>
+                )}
+              </div>
 
               {/* Source Format Selector Pills */}
               <div className="flex flex-wrap gap-2">

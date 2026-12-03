@@ -20,61 +20,61 @@ const STORY_CHAPTERS: readonly StoryChapter[] = [
   {
     id: 'topology',
     num: '01',
-    label: 'TOPOLOGY',
-    eyebrow: '01 · 3D VECTOR TOPOLOGY',
-    title: 'Parametric 3D Flow Topologies',
-    description: 'Render complex microservices, Kafka pipelines, and logistics floors along deterministic Catmull-Rom splines as visitors scroll — zero video rendering required.',
-    metric: '60 FPS CATMULL-ROM',
+    label: 'MAP',
+    eyebrow: '01 · LIVE 3D SYSTEM MAP',
+    title: 'Interactive 3D System Map',
+    description: 'Every service, queue, and database sits in clear 3D depth with live traffic moving along every connection.',
+    metric: '60 FPS SMOOTH CAMERA',
     type: 'topology',
   },
   {
     id: 'alerts',
     num: '02',
     label: 'ALERTS',
-    eyebrow: '02 · AUTONOMOUS ALERTS',
-    title: 'Autonomous System Alerts',
-    description: 'Rich, actionable telemetry and anomaly alerts that "just work". No complex rule configuration required. Get notified instantly when service limits or latency thresholds breach.',
-    metric: 'ZERO LATENCY DETECT',
+    eyebrow: '02 · LIVE HEALTH ALERTS',
+    title: 'Spot Bottlenecks Early',
+    description: 'See immediately when one busy part slows everything else down before your users ever notice.',
+    metric: 'INSTANT DETECTION',
     type: 'alert',
   },
   {
     id: 'chat',
     num: '03',
-    label: 'CHAT',
-    eyebrow: '03 · CONVERSATIONAL DEBUGGING',
-    title: 'Conversational Node Debugging',
-    description: 'Interrogate your live topology in plain language. Stop digging through mountains of telemetry and disconnected dashboards. Ask questions, isolate bottlenecks, get instant answers.',
-    metric: 'NATURAL LANGUAGE AST',
+    label: 'ASK',
+    eyebrow: '03 · PLAIN-ENGLISH QUESTIONS',
+    title: 'Ask Questions in Plain English',
+    description: 'Ask which part of your app is slow or fragile and zoom straight to the exact spot in 3D.',
+    metric: 'PLAIN-LANGUAGE SEARCH',
     type: 'chat',
   },
   {
     id: 'chaos',
     num: '04',
-    label: 'CHAOS DECK',
-    eyebrow: '04 · LIVE CHAOS & TRAFFIC SIMULATOR',
-    title: 'Interactive Resilience & Surge Deck',
-    description: 'Simulate high-velocity traffic surges (100 to 10,000 req/sec), inject latency, or kill nodes to observe backpressure, dead-letter queues, and circuit breaker activations in real time.',
-    metric: 'LIVE RESILIENCE DECK',
+    label: 'BREAK IT',
+    eyebrow: '04 · BREAK IT SIMULATION',
+    title: 'Break It & Test Backups',
+    description: 'Turn up traffic or stop a single server to watch outages spread and backup paths take over in real time.',
+    metric: 'LIVE OUTAGE TEST',
     type: 'chaos',
   },
   {
     id: 'compiler',
     num: '05',
-    label: 'COMPILER',
-    eyebrow: '05 · DOCS-AS-CODE COMPILER',
-    title: 'Markdown to 3D Scene Compiler',
-    description: 'Version control your product explainers directly in Git alongside Markdown docs. Schematic parses structured YAML and Markdown headings into validated 3D stage scenes automatically.',
-    metric: 'AST GENERATION',
+    label: 'IMPORT',
+    eyebrow: '05 · IMPORT YOUR PROJECT FILES',
+    title: 'Turn Project Specs into 3D',
+    description: 'Paste a Docker Compose or OpenAPI spec — or simply tap what you are building — and assemble your 3D map.',
+    metric: 'DETERMINISTIC BUILD',
     type: 'compiler',
   },
   {
     id: 'presentation',
     num: '06',
-    label: 'PRESENT',
-    eyebrow: '06 · AR/VR & EMBED READY',
-    title: 'Interactive Presentations & Embeds',
-    description: 'Publish guided 3D explainers to public share links, documentation embeds, or spatial headsets. Observe engagement with granular stage drop-off analytics.',
-    metric: '1-CLICK EMBED & VR',
+    label: 'SHARE',
+    eyebrow: '06 · ONE-CLICK SHARE LINK',
+    title: 'Share With One Link',
+    description: 'Send an interactive 3D walkthrough link to teammates, leadership, or customers — no account required to explore.',
+    metric: '1-CLICK PUBLIC LINK',
     type: 'presentation',
   },
 ]
@@ -107,35 +107,6 @@ function useEngineProgress(): number {
   }), [])
 
   return progress
-}
-
-function useLandingNarrativeVisible(): boolean {
-  const [visible, setVisible] = useState(true)
-
-  useEffect(() => {
-    const checkVisibility = () => {
-      const spacer = document.getElementById('engine-scroll-spacer')
-      if (!spacer) return
-      const rect = spacer.getBoundingClientRect()
-      // In JSDOM / headless test runners, getBoundingClientRect returns 0 for all properties
-      if (rect.bottom === 0 && rect.top === 0 && rect.height === 0) {
-        setVisible(true)
-        return
-      }
-      const isVisible = rect.bottom > 40 && rect.top < window.innerHeight
-      setVisible(isVisible)
-    }
-
-    window.addEventListener('scroll', checkVisibility, { passive: true })
-    window.addEventListener('resize', checkVisibility, { passive: true })
-    checkVisibility()
-    return () => {
-      window.removeEventListener('scroll', checkVisibility)
-      window.removeEventListener('resize', checkVisibility)
-    }
-  }, [])
-
-  return visible
 }
 
 /* ─────────────────────────────────────────────────────────────
@@ -347,8 +318,11 @@ export interface EngineHUDProps {
 export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) {
   const navigate = useNavigate()
   const progress = useEngineProgress()
-  const narrativeVisible = useLandingNarrativeVisible()
-  const activeRange = useMemo(() => getStoryRange(progress), [progress])
+  const [selectedChapterIdx, setSelectedChapterIdx] = useState<number | null>(null)
+  const activeRange = useMemo(() => {
+    if (selectedChapterIdx !== null) return STORY_RANGES[selectedChapterIdx] ?? STORY_RANGES[0]
+    return getStoryRange(progress)
+  }, [progress, selectedChapterIdx])
   const activeIndex = STORY_CHAPTERS.findIndex((c) => c.id === activeRange.chapter.id)
   const [displayedRange, setDisplayedRange] = useState(activeRange)
   const [captionOpacity, setCaptionOpacity] = useState(1)
@@ -359,80 +333,92 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
       const timer = setTimeout(() => {
         setDisplayedRange(activeRange)
         setCaptionOpacity(1)
-      }, 300)
+      }, 200)
       return () => clearTimeout(timer)
     }
   }, [activeRange, displayedRange])
 
-  const isHeroState = progress < 0.05
+  const isHeroState = selectedChapterIdx === null
   const isLast = activeIndex === STORY_CHAPTERS.length - 1
 
-  const scrollToStep = (index: number) => {
+  const selectChapter = (index: number | null) => {
     playUiClick()
-    const spacer = document.getElementById('engine-scroll-spacer')
-    if (!spacer) return
-    const spacerHeight = spacer.offsetHeight
-    const targetScroll = (index / STORY_CHAPTERS.length) * spacerHeight + 80
-    window.scrollTo({ top: targetScroll, behavior: 'smooth' })
+    setSelectedChapterIdx((prev) => (prev === index ? null : index))
   }
 
   const scrollNext = () => {
     playUiClick()
-    if (activeIndex < STORY_CHAPTERS.length - 1) {
-      scrollToStep(activeIndex + 1)
+    if (isHeroState) {
+      setSelectedChapterIdx(0)
+    } else if (activeIndex < STORY_CHAPTERS.length - 1) {
+      setSelectedChapterIdx(activeIndex + 1)
     } else {
-      const productSection = document.getElementById('product')
-      if (productSection) {
-        productSection.scrollIntoView({ behavior: 'smooth' })
+      const problemSection = document.getElementById('problem')
+      if (problemSection) {
+        problemSection.scrollIntoView({ behavior: 'smooth' })
       }
     }
   }
 
   const scrollPrev = () => {
     playUiClick()
-    if (activeIndex > 0) {
-      scrollToStep(activeIndex - 1)
+    if (selectedChapterIdx !== null && selectedChapterIdx > 0) {
+      setSelectedChapterIdx(selectedChapterIdx - 1)
     } else {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      setSelectedChapterIdx(null)
     }
   }
 
-  if (!narrativeVisible) return null
-
   return (
-    <div
-      className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-5 md:p-8 select-none overflow-hidden max-h-[100dvh]"
-      style={{ height: '100dvh' }}
+    <section
+      id="hero"
+      aria-label="Hero 3D Topology"
+      className="relative z-20 min-h-screen flex flex-col justify-between pt-20 pb-6 px-4 sm:px-8 md:px-12 bg-transparent select-none"
     >
       {/* ─── Top Header HUD Status ─── */}
-      <div className="flex items-center justify-between pointer-events-auto pt-14 md:pt-14 shrink-0">
+      <div
+        data-testid="hud-chapter-bar"
+        className="flex flex-wrap items-center justify-between gap-3 shrink-0"
+      >
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Sound Toggle (opt-in, default false to avoid duplication) */}
           {showSoundControl && <SoundToggle />}
 
           {/* Active Story Step Pill */}
-          <div className="flex items-center gap-1.5 rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 px-2.5 py-1">
+          <div className="flex items-center gap-1.5 rounded-sm border border-chalk-line/20 bg-blueprint-ink/80 backdrop-blur-md px-2.5 py-1">
             <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
             <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
               3D TOPOLOGY
             </span>
             <span className="font-mono text-[10px] text-chalk-line/40">·</span>
-            <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/70">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/80">
               {String(activeIndex + 1).padStart(2, '0')} / {String(STORY_CHAPTERS.length).padStart(2, '0')}
             </span>
           </div>
         </div>
 
         {/* Stepper Navigation Tabs */}
-        <div className="hidden lg:flex items-center gap-1 rounded-sm border border-chalk-line/15 bg-blueprint-ink/90 p-0.5">
+        <div className="hidden lg:flex items-center gap-1 rounded-sm border border-chalk-line/20 bg-blueprint-ink/80 backdrop-blur-md p-0.5">
+          <button
+            type="button"
+            onClick={() => selectChapter(null)}
+            className={`rounded-sm px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-all ${
+              isHeroState
+                ? 'bg-brass text-blueprint-ink font-bold'
+                : 'text-chalk-line/70 hover:text-chalk-line hover:bg-chalk-line/5'
+            }`}
+          >
+            00 OVERVIEW
+          </button>
           {STORY_CHAPTERS.map((c, idx) => (
             <button
+              type="button"
               key={c.id}
-              onClick={() => scrollToStep(idx)}
+              onClick={() => selectChapter(idx)}
               className={`rounded-sm px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest transition-all ${
-                activeIndex === idx
+                selectedChapterIdx === idx
                   ? 'bg-brass text-blueprint-ink font-bold'
-                  : 'text-chalk-line/60 hover:text-chalk-line hover:bg-chalk-line/5'
+                  : 'text-chalk-line/70 hover:text-chalk-line hover:bg-chalk-line/5'
               }`}
             >
               {c.num} {c.label}
@@ -441,29 +427,33 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
         </div>
       </div>
 
-      {/* ─── Center Display: Compact Hero Headline OR Active Chapter Card ─── */}
-      <div className="my-auto flex items-center justify-center pointer-events-auto py-2 min-h-0 shrink">
+      {/* ─── Main Hero Composition (Left Open-Corridor Scrim Panel + 2-Column Chapter Below 1440px) ─── */}
+      <div className="my-auto py-4 max-w-7xl w-full mx-auto">
         {isHeroState ? (
-          /* Hero Intro State */
-          <div className="max-w-2xl text-center space-y-3 sm:space-y-4 animate-fade-in px-2">
-            <div className="inline-flex items-center gap-2 rounded-sm border border-brass/30 bg-brass/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-brass font-semibold">
+          /* Hero Intro State anchored in left empty corridor so 3D nodes stay unobstructed on right */
+          <div
+            data-testid="hero-headline-panel"
+            className="w-full md:w-[46%] max-w-xl rounded-sm border border-chalk-line/20 bg-blueprint-ink/75 backdrop-blur-md p-5 sm:p-7 text-left space-y-4 animate-fade-in"
+          >
+            <div className="inline-flex items-center gap-2 rounded-sm border border-brass/35 bg-brass/10 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-brass font-semibold">
               <span className="h-1.5 w-1.5 rounded-full bg-brass animate-ping" />
-              <span>AI-NATIVE 3D OBSERVABILITY</span>
+              <span>SEE HOW YOUR APP WORKS, IN 3D</span>
             </div>
 
             <h1
+              data-testid="hero-headline"
               className="font-heading font-extrabold uppercase tracking-tight text-chalk-line leading-[1.06]"
-              style={{ fontSize: 'clamp(1.75rem, 4vw, 3.25rem)' }}
+              style={{ fontSize: 'clamp(1.75rem, 3.4vw, 3.0rem)' }}
             >
               YOUR PRODUCT IS A SYSTEM.{' '}
-              <span className="text-brass">SHOW PEOPLE HOW IT WORKS.</span>
+              <span className="text-brass">SEE HOW IT WORKS, IN 3D.</span>
             </h1>
 
-            <p className="font-body text-xs sm:text-sm text-chalk-line/80 max-w-lg mx-auto leading-relaxed">
-              Turn complex software architecture into interactive, spatial 3D explainers your team and stakeholders can explore.
+            <p className="font-body text-xs sm:text-sm text-chalk-line/85 max-w-lg leading-relaxed">
+              Describe or tap what you&apos;re building. Watch it assemble in 3D, press Play to see data flow, press Break it to see what fails, and share the link.
             </p>
 
-            <div className="flex flex-row items-center justify-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => navigate('/register')}
@@ -471,59 +461,81 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
               >
                 Start Building Free →
               </button>
+              <button
+                type="button"
+                onClick={() => selectChapter(3)}
+                className="rounded-sm border border-chalk-line/25 bg-blueprint-ink/80 px-4 py-2.5 font-mono text-xs uppercase tracking-widest text-chalk-line/90 hover:border-signal-cyan hover:text-signal-cyan transition-colors"
+              >
+                Break something
+              </button>
             </div>
           </div>
         ) : (
-          /* Active Story Step Card */
+          /* Active Chapter: Two-Column Grid below 1440px with explicit max-heights so panels never overlap */
           <div
-            className="w-full max-w-xl flex flex-col items-center gap-3 transition-opacity duration-300 ease-out"
+            className="w-full grid grid-cols-1 md:grid-cols-2 min-[1440px]:grid-cols-1 min-[1440px]:max-w-lg gap-4 items-start transition-opacity duration-300 ease-out"
             style={{ opacity: captionOpacity }}
           >
-            {/* Story Chapter Content Description */}
-            <div className="text-center max-w-md px-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass font-bold mb-1">
+            {/* Chapter Narrative Card */}
+            <div
+              data-testid="hud-chapter-card"
+              className="rounded-sm border border-chalk-line/20 bg-blueprint-ink/80 backdrop-blur-md p-5 max-h-[380px] overflow-y-auto text-left space-y-3"
+            >
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-brass font-bold">
                 {displayedRange.chapter.eyebrow}
               </p>
               <h2 className="font-heading text-xl sm:text-2xl font-bold uppercase tracking-tight text-chalk-line leading-tight">
                 {displayedRange.chapter.title}
               </h2>
-              <p className="font-body text-xs text-chalk-line/75 mt-1 line-clamp-2 leading-relaxed">
+              <p className="font-body text-xs text-chalk-line/80 leading-relaxed">
                 {displayedRange.chapter.description}
               </p>
+
+              {/* Chapter Stepper Actions */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-chalk-line/10">
+                <button
+                  type="button"
+                  onClick={scrollPrev}
+                  className="rounded-sm border border-chalk-line/20 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/80 hover:text-chalk-line hover:border-chalk-line/40 transition-colors"
+                >
+                  ← Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={scrollNext}
+                  className="rounded-sm border border-brass/40 bg-brass/15 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-bold transition-all"
+                >
+                  {isLast ? 'View Specs ↓' : 'Next Chapter →'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => selectChapter(null)}
+                  className="ml-auto rounded-sm border border-chalk-line/15 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/60 hover:text-chalk-line"
+                >
+                  Back to Hero
+                </button>
+              </div>
             </div>
 
-            {/* Dynamic Interactive Card Based on Chapter Type */}
-            {displayedRange.chapter.type === 'topology' && <TopologyInteractiveCard />}
-            {displayedRange.chapter.type === 'alert' && <AlertInteractiveCard />}
-            {displayedRange.chapter.type === 'chat' && <ChatInteractiveCard />}
-            {displayedRange.chapter.type === 'chaos' && <ChaosInteractiveCard />}
-            {displayedRange.chapter.type === 'compiler' && <CompilerInteractiveCard />}
-            {displayedRange.chapter.type === 'presentation' && <PresentationInteractiveCard />}
-
-            {/* Chapter Stepper Actions */}
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={scrollPrev}
-                className="rounded-sm border border-chalk-line/20 bg-blueprint-ink/80 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-chalk-line/70 hover:text-chalk-line hover:border-chalk-line/40 transition-colors"
-              >
-                ← Prev
-              </button>
-              <button
-                type="button"
-                onClick={scrollNext}
-                className="rounded-sm border border-brass/40 bg-brass/15 px-3 py-1 font-mono text-[10px] uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-bold transition-all"
-              >
-                {isLast ? 'View Product Specs ↓' : 'Next Chapter →'}
-              </button>
+            {/* Interactive Chaos / Telemetry Card */}
+            <div
+              data-testid="hud-interactive-panel"
+              className="max-h-[400px] overflow-y-auto rounded-sm bg-blueprint-ink/80 backdrop-blur-md"
+            >
+              {displayedRange.chapter.type === 'topology' && <TopologyInteractiveCard />}
+              {displayedRange.chapter.type === 'alert' && <AlertInteractiveCard />}
+              {displayedRange.chapter.type === 'chat' && <ChatInteractiveCard />}
+              {displayedRange.chapter.type === 'chaos' && <ChaosInteractiveCard />}
+              {displayedRange.chapter.type === 'compiler' && <CompilerInteractiveCard />}
+              {displayedRange.chapter.type === 'presentation' && <PresentationInteractiveCard />}
             </div>
           </div>
         )}
       </div>
 
       {/* ─── Bottom Scroll Guidance Bar ─── */}
-      <div className="flex flex-col items-center gap-1.5 pointer-events-auto pb-1 shrink-0">
-        <div className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-widest text-chalk-line/60">
+      <div className="flex flex-col items-center gap-1.5 pb-1 shrink-0">
+        <div className="rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15 px-3 py-1 flex items-center gap-2 font-mono text-[9px] uppercase tracking-widest text-chalk-line/80">
           <svg className="h-3.5 w-3.5 animate-pulse text-brass" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <rect x="5" y="2" width="14" height="20" rx="7" />
             <line x1="12" y1="6" x2="12" y2="10" />
@@ -539,7 +551,7 @@ export default function EngineHUD({ showSoundControl = false }: EngineHUDProps) 
           />
         </div>
       </div>
-    </div>
+    </section>
   )
 }
 

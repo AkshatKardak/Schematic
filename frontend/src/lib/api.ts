@@ -76,6 +76,11 @@ export const scenes = {
   publish: async (id: string) => (await api.post(`/scenes/${id}/publish`)).data,
   delete: async (id: string) => (await api.delete(`/scenes/${id}`)).data,
   importMarkdown: async (id: string, content: string) => (await api.post(`/scenes/${id}/import-markdown`, { content })).data,
+  assemble: async (projectId: string | number, payload: any) =>
+    (await api.post(`/projects/${projectId}/scenes/assemble`, payload)).data,
+  suggestChips: async (prompt: string) =>
+    (await api.post('/scenes/suggest-chips', { prompt })).data,
+  getSpofs: async (id: string) => (await api.get(`/scenes/${id}/spofs`)).data,
 }
 
 export const stages = {

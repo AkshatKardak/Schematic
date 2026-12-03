@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { PerformanceTier } from '../three/performanceTier'
 
 // ---------------------------------------------------------------------------
 // Toast
@@ -29,11 +30,21 @@ interface UIState {
   // Intro overlay active state
   isIntroActive: boolean
 
+  // Manual GPU tier override for 3D World ('high' | 'mid' | 'low' | null)
+  tierOverride: PerformanceTier | null
+
+  // Interactive landing controls synced with the continuous 3D world
+  breakItNodeIdx: number
+  activeTemplatePreset: number
+
   // --- Actions ---
   setLoading: (v: boolean) => void
   setIntroActive: (v: boolean) => void
   toggleSidebar: () => void
   setSidebarOpen: (v: boolean) => void
+  setTierOverride: (tier: PerformanceTier | null) => void
+  setBreakItNodeIdx: (idx: number) => void
+  setActiveTemplatePreset: (idx: number) => void
 
   // Show a toast (auto-dismissed after `durationMs`)
   showToast: (message: string, variant?: ToastVariant, durationMs?: number) => void
@@ -49,9 +60,15 @@ export const useUIStore = create<UIState>((set) => ({
   isSidebarOpen: false,
   isIntroActive: true,
   toasts: [],
+  tierOverride: null,
+  breakItNodeIdx: 2,
+  activeTemplatePreset: 0,
 
   setLoading: (v) => set({ isLoading: v }),
   setIntroActive: (v) => set({ isIntroActive: v }),
+  setTierOverride: (tier) => set({ tierOverride: tier }),
+  setBreakItNodeIdx: (idx) => set({ breakItNodeIdx: idx }),
+  setActiveTemplatePreset: (idx) => set({ activeTemplatePreset: idx }),
 
   toggleSidebar: () => set((s) => ({ isSidebarOpen: !s.isSidebarOpen })),
   setSidebarOpen: (v) => set({ isSidebarOpen: v }),

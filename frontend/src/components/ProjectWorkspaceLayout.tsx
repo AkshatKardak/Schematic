@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useProject, useScenesForProject, usePublishScene } from '../lib/hooks'
 import { useUIStore } from '../stores/uiStore'
+import { FEATURE_FLAGS } from '../lib/featureFlags'
 
 interface Props {
   children: React.ReactNode
@@ -87,10 +88,14 @@ export default function ProjectWorkspaceLayout({ children, activeTab }: Props) {
 
   const navItems = [
     { key: 'builder', label: 'Scene Builder', path: `/projects/${projectId}/builder`, icon: Layers },
-    { key: 'generate', label: 'AI Generate', path: `/projects/${projectId}/generate`, icon: Sparkles, badge: 'AI' },
-    { key: 'simulate', label: 'Simulation Lab', path: `/projects/${projectId}/simulate`, icon: PlayCircle },
-    { key: 'versions', label: 'Version History', path: `/projects/${projectId}/versions`, icon: History },
-    { key: 'analytics', label: 'Analytics', path: `/projects/${projectId}/analytics`, icon: BarChart3 },
+    { key: 'generate', label: 'Build / Import', path: `/projects/${projectId}/generate`, icon: Sparkles, badge: '3-Tap' },
+    { key: 'simulate', label: 'Break It / Test', path: `/projects/${projectId}/simulate`, icon: PlayCircle },
+    ...(FEATURE_FLAGS.versionsTab
+      ? [{ key: 'versions', label: 'Version History', path: `/projects/${projectId}/versions`, icon: History }]
+      : []),
+    ...(FEATURE_FLAGS.analyticsTab
+      ? [{ key: 'analytics', label: 'Analytics', path: `/projects/${projectId}/analytics`, icon: BarChart3 }]
+      : []),
     { key: 'assets', label: 'Assets', path: `/projects/${projectId}/assets`, icon: ImageIcon },
     { key: 'settings', label: 'Settings', path: `/projects/${projectId}/settings`, icon: Settings },
   ]

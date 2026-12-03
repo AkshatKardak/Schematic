@@ -140,25 +140,63 @@ function getSegmentEasedProgress(rawProgress: number, numKeyframes: number): num
 // ─────────────────────────────────────────────────────────────
 // 3D Camera Controller
 // ─────────────────────────────────────────────────────────────
+interface ProjectedNodeScreenInfo {
+  id: string
+  ndcX: number
+  ndcY: number
+  screenX: number
+  screenY: number
+  radiusPx: number
+}
+
+declare global {
+  interface Window {
+    __SCHEMATIC_PROJECTED_NODES__?: ProjectedNodeScreenInfo[]
+  }
+}
+
 function CameraController({
   progress,
   camPosCurve,
   camTgtCurve,
   keyframeCount,
+  nodes,
   reducedMotion,
 }: {
   progress: React.MutableRefObject<number>
   camPosCurve: THREE.CatmullRomCurve3
   camTgtCurve: THREE.CatmullRomCurve3
   keyframeCount: number
+  nodes: PositionedNode[]
   reducedMotion: boolean
 }) {
-  const { camera } = useThree()
+  const { camera, size } = useThree()
   const curPos = useRef(new THREE.Vector3())
   const curTgt = useRef(new THREE.Vector3())
   const targetPos = useRef(new THREE.Vector3())
   const targetTgt = useRef(new THREE.Vector3())
+  const projVec = useRef(new THREE.Vector3())
+  const projEdgeVec = useRef(new THREE.Vector3())
+  const camRightVec = useRef(new THREE.Vector3())
+  const forwardVec = useRef(new THREE.Vector3())
+  const worldUp = useRef(new THREE.Vector3(0, 1, 0))
   const initialized = useRef(false)
+  const projectedBuffer = useRef<ProjectedNodeScreenInfo[]>([])
+
+  // Pre-size projected node metadata array once per node set (zero per-frame allocations)
+  useEffect(() => {
+    projectedBuffer.current = nodes.map((n) => ({
+      id: n.id,
+      ndcX: 0,
+      ndcY: 0,
+      screenX: 0,
+      screenY: 0,
+      radiusPx: 0,
+    }))
+    if (typeof window !== 'undefined') {
+      window.__SCHEMATIC_PROJECTED_NODES__ = projectedBuffer.current
+    }
+  }, [nodes])
 
   useFrame((state, rawDelta) => {
     const delta = clampFrameDelta(rawDelta)
@@ -169,31 +207,58 @@ function CameraController({
     camTgtCurve.getPoint(easedT, targetTgt.current)
 
     if (reducedMotion) {
-      camera.position.copy(targetPos.current)
-      camera.lookAt(targetTgt.current)
-      return
-    }
-
-    // Subtle pointer parallax offset
-    const mouseX = state.pointer.x * 2.0
-    const mouseY = state.pointer.y * 2.0
-
-    targetPos.current.x += mouseX
-    targetPos.current.y += mouseY
-    targetTgt.current.x += mouseX * 0.3
-    targetTgt.current.y += mouseY * 0.3
-
-    if (!initialized.current) {
       curPos.current.copy(targetPos.current)
       curTgt.current.copy(targetTgt.current)
-      initialized.current = true
+      camera.position.copy(curPos.current)
+      camera.lookAt(curTgt.current)
+    } else {
+      // Subtle pointer parallax offset
+      const mouseX = state.pointer.x * 1.2
+      const mouseY = state.pointer.y * 1.2
+
+      targetPos.current.x += mouseX
+      targetPos.current.y += mouseY
+      targetTgt.current.x += mouseX * 0.25
+      targetTgt.current.y += mouseY * 0.25
+
+      if (!initialized.current) {
+        curPos.current.copy(targetPos.current)
+        curTgt.current.copy(targetTgt.current)
+        initialized.current = true
+      }
+
+      // Smooth following with power2.inOut damping
+      curPos.current.lerp(targetPos.current, Math.min(1, delta * 6))
+      curTgt.current.lerp(targetTgt.current, Math.min(1, delta * 6))
+      camera.position.copy(curPos.current)
+      camera.lookAt(curTgt.current)
     }
 
-    // Smooth following with power2.inOut damping
-    curPos.current.lerp(targetPos.current, Math.min(1, delta * 6))
-    curTgt.current.lerp(targetTgt.current, Math.min(1, delta * 6))
-    camera.position.copy(curPos.current)
-    camera.lookAt(curTgt.current)
+    camera.updateMatrixWorld()
+    forwardVec.current.subVectors(curTgt.current, camera.position).normalize()
+    camRightVec.current.crossVectors(forwardVec.current, worldUp.current)
+    if (camRightVec.current.lengthSq() < 1e-6) camRightVec.current.set(1, 0, 0)
+    else camRightVec.current.normalize()
+
+    const buf = projectedBuffer.current
+    for (let i = 0; i < nodes.length && i < buf.length; i++) {
+      const n = nodes[i]
+      projVec.current.set(n.pos[0], n.pos[1], n.pos[2]).project(camera)
+      projEdgeVec.current
+        .set(n.pos[0], n.pos[1], n.pos[2])
+        .addScaledVector(camRightVec.current, n.size * 1.15)
+        .project(camera)
+
+      const sx = (projVec.current.x * 0.5 + 0.5) * size.width
+      const sy = (-projVec.current.y * 0.5 + 0.5) * size.height
+      const edgeSx = (projEdgeVec.current.x * 0.5 + 0.5) * size.width
+
+      buf[i].ndcX = projVec.current.x
+      buf[i].ndcY = projVec.current.y
+      buf[i].screenX = sx
+      buf[i].screenY = sy
+      buf[i].radiusPx = Math.abs(edgeSx - sx)
+    }
   })
 
   return null
@@ -202,18 +267,23 @@ function CameraController({
 // ─────────────────────────────────────────────────────────────
 // Background Nebula Dust Particles
 // ─────────────────────────────────────────────────────────────
-function BackgroundParticles({ reducedMotion }: { reducedMotion: boolean }) {
+function BackgroundParticles({
+  reducedMotion,
+  particleCount,
+}: {
+  reducedMotion: boolean
+  particleCount: number
+}) {
   const ref = useRef<THREE.Points>(null)
-  const count = 750
   const positions = useMemo(() => {
-    const arr = new Float32Array(count * 3)
-    for (let i = 0; i < count; i++) {
+    const arr = new Float32Array(particleCount * 3)
+    for (let i = 0; i < particleCount; i++) {
       arr[i * 3 + 0] = (Math.random() - 0.5) * 450
       arr[i * 3 + 1] = (Math.random() - 0.5) * 200
       arr[i * 3 + 2] = -(Math.random() * 250) + 20
     }
     return arr
-  }, [])
+  }, [particleCount])
 
   useFrame((_, rawDelta) => {
     if (!ref.current || reducedMotion) return
@@ -475,6 +545,7 @@ function DataPackets({
   reducedMotion: boolean
 }) {
   const meshRefs = useRef<(THREE.Mesh | null)[]>([])
+  const tmpPacketPos = useRef(new THREE.Vector3())
 
   const packetPaths = useMemo(() => {
     return edges.map((e, i) => {
@@ -496,8 +567,8 @@ function DataPackets({
       const mesh = meshRefs.current[i]
       if (!mesh) return
       p.progress = (p.progress + delta * p.speed) % 1
-      const point = p.curve.getPoint(p.progress)
-      mesh.position.copy(point)
+      p.curve.getPoint(p.progress, tmpPacketPos.current)
+      mesh.position.copy(tmpPacketPos.current)
     })
   })
 
@@ -530,12 +601,14 @@ function MasterScene({
   nodes,
   edges,
   keyframes,
+  particleCount,
   reducedMotion,
 }: {
   progress: React.MutableRefObject<number>
   nodes: PositionedNode[]
   edges: PositionedEdge[]
   keyframes: CameraKeyframe[]
+  particleCount: number
   reducedMotion: boolean
 }) {
   const { scene } = useThree()
@@ -557,7 +630,7 @@ function MasterScene({
       <directionalLight position={[10, 20, 15]} intensity={1.2} color={C.chalk} />
       <pointLight position={[0, 15, 10]} intensity={2.0} color={C.cyan} />
 
-      <BackgroundParticles reducedMotion={reducedMotion} />
+      <BackgroundParticles reducedMotion={reducedMotion} particleCount={particleCount} />
       <FloorCoordinateGrid reducedMotion={reducedMotion} />
       <LuminousTopologyNodes
         nodes={nodes}
@@ -573,6 +646,7 @@ function MasterScene({
         camPosCurve={camPosCurve}
         camTgtCurve={camTgtCurve}
         keyframeCount={keyframes.length}
+        nodes={nodes}
         reducedMotion={reducedMotion}
       />
     </>
@@ -608,39 +682,6 @@ function useEngineViewport(containerRef: RefObject<HTMLDivElement | null>): bool
   return active
 }
 
-// Mobile static fallback (6 nodes simplified)
-function MobileStaticTopology({ onReady }: { onReady?: () => void }) {
-  useEffect(() => {
-    onReady?.()
-  }, [onReady])
-
-  return (
-    <div className="fixed inset-0 z-0 flex items-center justify-center p-6 bg-[#060E18]">
-      <svg viewBox="0 0 320 200" className="w-full max-w-sm h-auto opacity-70" role="img" aria-label="Simplified system topology">
-        <g stroke="rgba(76,184,196,0.5)" strokeWidth="1.5" fill="none">
-          <path d="M40 100L90 60L160 60L230 100L280 100" />
-          <path d="M90 60L160 140L230 100" />
-        </g>
-        {[
-          { x: 40, y: 100, label: 'GW' },
-          { x: 90, y: 60, label: 'ALERT' },
-          { x: 160, y: 60, label: 'AI' },
-          { x: 160, y: 140, label: 'CHAOS' },
-          { x: 230, y: 100, label: 'DECK' },
-          { x: 280, y: 100, label: 'DB' },
-        ].map((n, i) => (
-          <g key={i}>
-            <circle cx={n.x} cy={n.y} r="8" fill="#060E18" stroke={i === 0 ? '#4CB8C4' : i === 1 ? '#D9415D' : '#A67C3D'} strokeWidth="2" />
-            <text x={n.x} y={n.y + 16} textAnchor="middle" fill="#C9D6E3" fontSize="8" fontFamily="monospace">
-              {n.label}
-            </text>
-          </g>
-        ))}
-      </svg>
-    </div>
-  )
-}
-
 // ─────────────────────────────────────────────────────────────
 // Public SchematicEngine Component
 // ─────────────────────────────────────────────────────────────
@@ -665,11 +706,15 @@ const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>(
 
   useImperativeHandle(ref, () => ({ progress: progressRef }))
 
-  // Compute Sugiyama Layout & Dynamic Camera Keyframes
+  // Compute Sugiyama Layout & Corridor-Safe Dynamic Camera Keyframes
   const { positionedNodes, positionedEdges, keyframes } = useMemo(() => {
     const rawNodes = propNodes || DEFAULT_SYSTEM_NODES
     const rawEdges = propEdges || DEFAULT_SYSTEM_EDGES
-    const rawStages = propStages || DEFAULT_SYSTEM_STAGES
+    const allNodeIds = rawNodes.map((n) => n.id)
+    const rawStages = propStages || [
+      { title: 'Hero System Overview', focusNodeIds: allNodeIds },
+      ...DEFAULT_SYSTEM_STAGES,
+    ]
 
     const layout = computeSugiyamaLayout3D(rawNodes, rawEdges, {
       layerSpacing: 18,
@@ -678,24 +723,35 @@ const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>(
       primaryAxis: 'z',
     })
 
-    const allNodeIds = rawNodes.map((n) => n.id)
-    const kfs = deriveDynamicCameraKeyframes(rawStages, layout.nodePositions, allNodeIds)
+    const kfs = deriveDynamicCameraKeyframes(rawStages, layout.nodePositions, allNodeIds, {
+      corridor: isMobile
+        ? undefined
+        : {
+            occupiedSide: 'left',
+            minNdcX: 0.08,
+            fovDeg: 52,
+            aspects: [1.6, 16 / 9],
+          },
+    })
 
     return {
       positionedNodes: layout.nodes,
       positionedEdges: layout.edges,
       keyframes: kfs,
     }
-  }, [propNodes, propEdges, propStages])
+  }, [propNodes, propEdges, propStages, isMobile])
 
   useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 768)
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768)
+      ScrollTrigger.refresh()
+    }
     window.addEventListener('resize', handleResize)
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
   useEffect(() => {
-    // prefers-reduced-motion: disable ALL scroll animation and render final state immediately
+    // prefers-reduced-motion: disable ALL scroll animation and render final composed frame immediately
     if (reducedMotion) {
       progressRef.current = 1.0
       setEngineProgress(1.0)
@@ -703,12 +759,12 @@ const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>(
     }
 
     const context = gsap.context(() => {
-      // Scroll driver: GSAP ScrollTrigger with scrub: 1.5 for smooth following
+      // One document-wide ScrollTrigger driving normalized 0 -> 1 progress across the entire page
       ScrollTrigger.create({
-        trigger: '#engine-scroll-spacer',
+        trigger: document.body,
         start: 'top top',
         end: 'bottom bottom',
-        scrub: 1.5,
+        scrub: 1.2,
         onUpdate: (self) => {
           progressRef.current = self.progress
           setEngineProgress(self.progress)
@@ -716,25 +772,40 @@ const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>(
       })
     })
 
-    // Kill every ScrollTrigger on component unmount
+    // Refresh ScrollTrigger once fonts and images settle so total document height matches
+    let cancelled = false
+    const onSettled = () => {
+      if (!cancelled) ScrollTrigger.refresh()
+    }
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(onSettled).catch(() => undefined)
+    }
+    window.addEventListener('load', onSettled)
+
     return () => {
+      cancelled = true
+      window.removeEventListener('load', onSettled)
+      // Globally killing every ScrollTrigger instance is forbidden here because
+      // sibling sections or route components own their own triggers; context.revert()
+      // safely tears down only the triggers created inside this gsap.context.
       context.revert()
-      ScrollTrigger.getAll().forEach((t) => t.kill())
     }
   }, [reducedMotion])
 
-  if (isMobile) {
-    return <MobileStaticTopology onReady={onReady} />
-  }
+  const isLowTier = isMobile || reducedMotion
+  const particleCount = isLowTier ? 150 : 750
+  const initialCamPos: [number, number, number] = keyframes[0]
+    ? [keyframes[0].pos.x, keyframes[0].pos.y, keyframes[0].pos.z]
+    : [0, 5, 26]
 
   return (
-    <div ref={containerRef} className="fixed inset-0 z-0">
+    <div ref={containerRef} className="fixed inset-0 z-0" data-testid="schematic-engine-canvas">
       <Canvas
-        camera={{ fov: 52, near: 0.1, far: 500, position: [0, 5, 26] }}
-        dpr={[1, 1.5]}
-        frameloop={active ? 'always' : 'demand'}
+        camera={{ fov: 52, near: 0.1, far: 500, position: initialCamPos }}
+        dpr={isLowTier ? [1, 1] : [1, 1.5]}
+        frameloop={reducedMotion ? 'demand' : active ? 'always' : 'demand'}
         resize={{ scroll: false, debounce: { resize: 120, scroll: 40 } }}
-        gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+        gl={{ antialias: !isLowTier, alpha: false, powerPreference: 'high-performance' }}
         onCreated={() => onReady?.()}
       >
         <MasterScene
@@ -742,6 +813,7 @@ const SchematicEngine = forwardRef<SchematicEngineHandle, SchematicEngineProps>(
           nodes={positionedNodes}
           edges={positionedEdges}
           keyframes={keyframes}
+          particleCount={particleCount}
           reducedMotion={reducedMotion}
         />
       </Canvas>

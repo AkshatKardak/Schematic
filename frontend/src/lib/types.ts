@@ -119,6 +119,28 @@ export interface SceneConfig {
   system_model?: unknown
 }
 
+export interface GraphNode {
+  id: string
+  scene_id: string
+  label: string
+  node_type: string
+  position_hint?: Record<string, unknown> | null
+  redundancy: number
+  is_public: boolean
+  has_auth: boolean
+  meta?: Record<string, unknown>
+}
+
+export interface GraphEdge {
+  id: string
+  scene_id: string
+  from_node_id: string
+  to_node_id: string
+  protocol: string
+  latency_ms: number
+  label?: string | null
+}
+
 export interface Scene {
   id: string
   project_id: number | string
@@ -132,6 +154,8 @@ export interface Scene {
   created_at: string
   updated_at: string
   stages?: Stage[]
+  nodes?: GraphNode[]
+  edges?: GraphEdge[]
 }
 
 export interface SceneCreate {
@@ -157,6 +181,9 @@ export interface Stage {
   narration_asset_id?: string | null
   presenter_notes?: string | null
   camera_position?: [number, number, number] | null
+  focus_node_ids?: string[]
+  camera_keyframe?: Record<string, unknown> | null
+  focus_edge_ids?: string[]
   node_count?: number
   config_json?: Record<string, unknown>
   created_at?: string

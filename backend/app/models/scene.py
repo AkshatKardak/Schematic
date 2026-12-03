@@ -10,6 +10,8 @@ from app.db.base import Base, JsonType
 if TYPE_CHECKING:
     from app.models.project import Project
     from app.models.stage import Stage
+    from app.models.node import Node
+    from app.models.edge import Edge
     from app.models.analytics_event import AnalyticsEvent
 
 class Scene(Base):
@@ -31,4 +33,6 @@ class Scene(Base):
 
     project: Mapped["Project"] = relationship("Project", back_populates="scenes")
     stages: Mapped[list["Stage"]] = relationship("Stage", back_populates="scene", cascade="all, delete-orphan", order_by="Stage.order_index", lazy="selectin")
+    nodes: Mapped[list["Node"]] = relationship("Node", back_populates="scene", cascade="all, delete-orphan", lazy="selectin")
+    edges: Mapped[list["Edge"]] = relationship("Edge", back_populates="scene", cascade="all, delete-orphan", lazy="selectin")
     analytics_events: Mapped[list["AnalyticsEvent"]] = relationship("AnalyticsEvent", back_populates="scene", cascade="all, delete-orphan")

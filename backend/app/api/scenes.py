@@ -10,11 +10,22 @@ from app.core.config import settings
 from app.models.user import User
 from app.models.project import Project
 from app.models.scene import Scene
+from app.models.stage import Stage
 from app.models.scene_version import SceneVersion
-from app.schemas.scene import SceneCreate, SceneUpdate, SceneOut, PublishSceneRequest
+from app.schemas.scene import (
+    SceneCreate,
+    SceneUpdate,
+    SceneOut,
+    PublishSceneRequest,
+    SceneAssembleRequest,
+    SuggestChipsRequest,
+)
 from app.services.scene_config import validate_scene_config
 from app.services.health_score import compute_health_score
 from app.services.publish_checklist import evaluate_publish_checklist
+from app.services.graph_service import sync_scene_graph, scene_graph_to_analysis_inputs
+from app.services.architecture.registry import assemble as assemble_architecture, suggest_chips_from_prompt
+from app.ml import analyze_architecture
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -71,12 +82,17 @@ async def create_scene(
         error = validate_scene_config(body.config_json)
         if error:
             raise HTTPException(status_code=422, detail=error)
-    scene = Scene(project_id=project.id, template_type=body.template_type, config_json=body.config_json)
+    scene = Scene(
+        project_id=project.id,
+        title=body.title,
+        template_type=body.template_type,
+        config_json=body.config_json,
+    )
     db.add(scene)
     await db.flush()
-    await db.refresh(scene)
 
     if body.config_json:
+        await sync_scene_graph(db, scene)
         version = SceneVersion(
             scene_id=scene.id,
             version_number=1,
@@ -87,7 +103,83 @@ async def create_scene(
         db.add(version)
         await db.flush()
 
+    await db.refresh(scene, attribute_names=["stages", "nodes", "edges"])
     return scene
+
+
+@router.post("/scenes/suggest-chips")
+async def suggest_chips_endpoint(
+    body: SuggestChipsRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Pre-select architecture wizard chips from an optional prompt without calling LLMs to invent topology."""
+    return suggest_chips_from_prompt(body.prompt)
+
+
+@router.post("/scenes/assemble", status_code=status.HTTP_201_CREATED)
+@router.post("/projects/{project_id}/scenes/assemble", status_code=status.HTTP_201_CREATED)
+async def assemble_scene_endpoint(
+    body: SceneAssembleRequest,
+    project_id: str | None = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Deterministically assemble a complete node/edge graph + stage presets from 3 skippable choices."""
+    assembled = assemble_architecture(body.model_dump(exclude={"project_id"}))
+
+    target_pid = project_id if project_id is not None else body.project_id
+    if target_pid is not None:
+        project = await _get_project_for_user(str(target_pid), current_user, db)
+    else:
+        project = Project(owner_id=current_user.id, name=assembled["title"])
+        db.add(project)
+        await db.flush()
+
+    scene = Scene(
+        project_id=project.id,
+        title=assembled["title"],
+        template_type=assembled["template_type"],
+        config_json=assembled["config_json"],
+        status="draft",
+    )
+    db.add(scene)
+    await db.flush()
+
+    for idx, stg in enumerate(assembled["stages"]):
+        stage = Stage(
+            scene_id=scene.id,
+            order_index=idx,
+            title=stg["title"],
+            description=stg.get("description", ""),
+            color=stg.get("color", "#A67C3D"),
+            focus_node_ids=[],
+            focus_edge_ids=[],
+        )
+        db.add(stage)
+    await db.flush()
+
+    await sync_scene_graph(
+        db,
+        scene,
+        explicit_nodes=assembled["nodes"],
+        explicit_edges=assembled["edges"],
+    )
+
+    version = SceneVersion(
+        scene_id=scene.id,
+        version_number=1,
+        config_json_snapshot=assembled["config_json"],
+        change_summary="Assembled deterministically via guided builder",
+        created_by=str(current_user.id),
+    )
+    db.add(version)
+    await db.flush()
+
+    await db.refresh(scene, attribute_names=["stages", "nodes", "edges"])
+    return {
+        "scene": SceneOut.model_validate(scene).model_dump(),
+        "defaults_applied": assembled["defaults_applied"],
+    }
 
 
 @router.get("/scenes/{scene_id}", response_model=SceneOut)
@@ -117,6 +209,7 @@ async def update_scene(
     scene.updated_at = datetime.now(timezone.utc)
 
     if config_changed and scene.config_json:
+        await sync_scene_graph(db, scene)
         max_ver_q = await db.execute(
             select(func.max(SceneVersion.version_number)).where(SceneVersion.scene_id == scene_id)
         )
@@ -131,6 +224,7 @@ async def update_scene(
         db.add(version)
         await db.flush()
 
+    await db.refresh(scene, attribute_names=["stages", "nodes", "edges"])
     return scene
 
 
@@ -157,6 +251,28 @@ async def get_scene_health(
     elif scene.stages:
         stages = scene.stages
     return compute_health_score(stages)
+
+
+@router.get("/scenes/{scene_id}/spofs")
+async def get_scene_spofs(
+    scene_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Exact deterministic graph SPOF analysis reading first-class nodes & edges."""
+    scene = await _get_scene_for_user(scene_id, current_user, db)
+    node_dicts, edge_dicts = scene_graph_to_analysis_inputs(scene)
+    analysis = analyze_architecture([], connections=edge_dicts, nodes=node_dicts)
+    return {
+        "scene_id": scene.id,
+        "method": "exact_graph_analysis",
+        "spofs": analysis["spof_nodes"],
+        "dominator_tree": analysis["dominator_tree"],
+        "min_cut": analysis["min_cut"],
+        "reliability_score": analysis["reliability_score"],
+        "node_count": analysis["node_count"],
+        "edge_count": analysis["edge_count"],
+    }
 
 
 @router.post("/scenes/{scene_id}/publish", response_model=SceneOut)

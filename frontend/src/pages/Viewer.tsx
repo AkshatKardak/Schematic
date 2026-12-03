@@ -16,6 +16,7 @@ import GraphFlow3DScene from '../components/GraphFlow3DScene'
 import { useSceneCollaboration } from '../hooks/useSceneCollaboration'
 import { CursorLayer } from '../components/CursorLayer'
 import { API_BASE_URL } from '../lib/api'
+import { FEATURE_FLAGS } from '../lib/featureFlags'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -191,7 +192,7 @@ export default function Viewer() {
           Stages: {stageList.map((s, i) => `0${i + 1}: ${s.title}`).join(', ')}.
         </div>
         <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Viewer preview unavailable</div>}>
-          <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} />
+          <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} nodes={scene.nodes} edges={scene.edges} />
         </CanvasErrorBoundary>
       </div>
 
@@ -209,13 +210,15 @@ export default function Viewer() {
 
       {/* Bottom Floating Control Dock */}
       <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-3">
-        <button
-          type="button"
-          onClick={() => setShowXRMode(true)}
-          className="motion-pressable rounded border border-brass/40 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-semibold transition-colors shadow-lg"
-        >
-          AR / VR 🥽
-        </button>
+        {FEATURE_FLAGS.spatialInspectMode && (
+          <button
+            type="button"
+            onClick={() => setShowXRMode(true)}
+            className="motion-pressable rounded border border-brass/40 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink font-semibold transition-colors shadow-lg"
+          >
+            3D Inspect
+          </button>
+        )}
 
         <button
           type="button"

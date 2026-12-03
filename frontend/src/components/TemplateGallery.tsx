@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import useReducedMotion from '../hooks/useReducedMotion'
+import { useUIStore } from '../stores/uiStore'
 
 const TEMPLATES = [
   {
@@ -69,8 +70,8 @@ const TEMPLATES = [
   {
     id: 8,
     name: 'Event Stream',
-    tag: 'Data / Analytics',
-    desc: 'Producers push events to a bus; consumers subscribe and react. For Kafka pipelines, real-time analytics, and CQRS.',
+    tag: 'Data / Live Updates',
+    desc: 'Updates flow onto a shared stream so connected services react right away — great for notifications, orders, and live feeds.',
     nodes: 9,
     edges: 11,
     depth: 'Shallow',
@@ -83,16 +84,18 @@ export default function TemplateGallery() {
   const nameListRef = useRef<HTMLDivElement>(null)
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   const reducedMotion = useReducedMotion()
+  const setActiveTemplatePreset = useUIStore((s) => s.setActiveTemplatePreset)
 
   const switchTo = useCallback((i: number) => {
     if (i === active) return
+    setActiveTemplatePreset(i)
     if (reducedMotion) {
       setActive(i)
       return
     }
     setFading(true)
     setTimeout(() => { setActive(i); setFading(false) }, 260)
-  }, [active, reducedMotion])
+  }, [active, reducedMotion, setActiveTemplatePreset])
 
   const prev = () => switchTo((active - 1 + TEMPLATES.length) % TEMPLATES.length)
   const next = () => switchTo((active + 1) % TEMPLATES.length)
@@ -120,11 +123,11 @@ export default function TemplateGallery() {
     <section
       id="templates"
       aria-label="Parametric 3D Topologies Gallery"
-      className="bg-blueprint-ink border-t border-chalk-line/15 py-24 md:py-32 text-blueprint-paper"
+      className="bg-transparent border-t border-chalk-line/15 py-24 md:py-32 text-blueprint-paper"
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12">
-        {/* Header with consistent section grammar */}
-        <div className="mb-10">
+        {/* Header in Translucent Panel */}
+        <div className="mb-10 rounded-sm bg-blueprint-ink/75 backdrop-blur-md border border-chalk-line/15 p-6 sm:p-8">
           <div className="flex items-center gap-6 mb-4">
             <p className="font-mono text-xs uppercase tracking-[0.18em] text-brass font-bold whitespace-nowrap">
               PARAMETRIC TOPOLOGIES
@@ -140,7 +143,7 @@ export default function TemplateGallery() {
               >
                 8 Parametric Flow Topologies
               </h2>
-              <p className="font-display text-xs md:text-sm text-chalk-line/70 mt-2 max-w-xl">
+              <p className="font-display text-xs md:text-sm text-chalk-line/80 mt-2 max-w-xl">
                 Every template is a pre-calculated 3D spatial curve. Define your stages and Schematic positions nodes in 3D space automatically.
               </p>
             </div>

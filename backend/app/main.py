@@ -150,11 +150,12 @@ async def metrics():
 
 # Mount unified API router (single /api mount)
 from app.api import api_router
-from app.api.ml import router as ml_router
 from app.api.collaboration import websocket_scene_collaboration
 
 app.include_router(api_router, prefix="/api")
-app.include_router(ml_router, prefix="/ml", tags=["ml"], include_in_schema=False)
+if getattr(settings, "ENABLE_LEGACY_ML_MODEL", False):
+    from app.api.ml import router as ml_router
+    app.include_router(ml_router, prefix="/ml", tags=["ml"], include_in_schema=False)
 
 # WebSocket routes
 app.add_api_websocket_route("/api/ws/scenes/{scene_id}", websocket_scene_collaboration)

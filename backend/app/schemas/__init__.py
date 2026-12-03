@@ -30,6 +30,8 @@ from app.schemas.scene import (
     SceneUpdate,
     SceneResponse,
     SceneConfigSchema,
+    NodeOut,
+    EdgeOut,
 )  # noqa: F401
 
 # Stage
@@ -83,7 +85,7 @@ __all__ = [
     # project
     "ProjectCreate", "ProjectUpdate", "ProjectResponse",
     # scene
-    "SceneCreate", "SceneUpdate", "SceneResponse", "SceneConfigSchema",
+    "SceneCreate", "SceneUpdate", "SceneResponse", "SceneConfigSchema", "NodeOut", "EdgeOut",
     # stage
     "StageCreate", "StageUpdate", "StageResponse", "StageReorderRequest",
     # asset

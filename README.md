@@ -4,15 +4,15 @@
 
 # Schematic
 
-Interactive 3D living system blueprints, real-time chaos engineering simulation, and ML-powered architecture radar.
+**Describe or tap what you're building. Watch it assemble in 3D. Press Play to see data flow. Press Break it to see what fails. Share the link.**
+
+Interactive 3D system maps built deterministically from three skippable choices or real specs (Docker Compose, OpenAPI), with exact graph single-point-of-failure checks and continuous scroll choreography.
 
 <p align="center">
   <a href="#problem-statement">Problem Statement</a> ·
-  <a href="#solution">Solution</a> ·
-  <a href="#core-features">Core Features</a> ·
-  <a href="#unique-features">Unique Features</a> ·
-  <a href="#system-architecture-and-folder-structure">System Architecture and Folder Structure</a> ·
-  <a href="#screenshots">Screenshots</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#core-capabilities">Core Capabilities</a> ·
+  <a href="#architecture-and-folder-structure">Architecture & Folder Structure</a> ·
   <a href="#tech-stack">Tech Stack</a> ·
   <a href="#how-to-clone-and-run">How to Clone and Run</a> ·
   <a href="#author--credits">Author & Credits</a>
@@ -22,225 +22,145 @@ Interactive 3D living system blueprints, real-time chaos engineering simulation,
 
 ## Problem Statement
 
-Architecture diagrams should explain how complex distributed systems work. In practice, static architecture documentation consistently breaks down:
+Most system diagrams break down quickly in two ways:
 
-1. **Static 2D Diagrams Decay Quickly**: Software teams draw architectures in tools like Miro, Lucidchart, or static PNG exports. Within weeks of shipping changes, diagrams fall out of sync with deployed services, creating untrusted and obsolete documentation.
-2. **Flat Boxes and Crossing Arrows Obscure Real System Physics**: Flat 2D diagrams fail to communicate data flow, concurrency, network protocols, latency, and spatial hierarchy. Technical leads struggle to convey system mechanics to stakeholders and new team members.
-3. **Inability to Simulate Failure and Stress Conditions**: Flat pictures cannot reveal how an architecture behaves under a 10x traffic surge, elevated network jitter, or sudden container outage. Single points of failure (SPOFs) and cascading bottlenecks are typically discovered during production incidents rather than design reviews.
-
----
-
-## Solution
-
-Schematic replaces decaying diagrams with **interactive, living 3D blueprints** coupled with real-time chaos simulation and topological machine learning:
-
-- **Orbital 3D CAD Visualization**: Inspect complex software topologies with orbital camera controls, protocol-colored curved conduits, and animated instanced packet streams.
-- **Real-Time Chaos Simulation**: Dial traffic from $100 \to 10{,}000\text{ req/sec}$, inject network latency ($0 \to 2{,}500\text{ms}$), and trigger service outages to observe circuit breakers and dead-letter queues in real time.
-- **Machine Learning Architecture Radar**: Automatically detect Single Points of Failure, throughput choke points, and trust boundary violations before deploying code.
-- **Conversational 3D Copilot**: Query your architecture in natural language (*"Where are the single points of failure?"*); the 3D viewport smoothly targets and highlights vulnerable services.
-- **Multi-Provider AI Generation Pipeline**: Synthesize complete production-grade architectures from natural language prompts, OpenAPI specs, Docker Compose files, SQL DDL schemas, or Mermaid graphs with automated fallback resilience.
+1. **Too much technical jargon too early**: Non-engineers and mixed product teams are forced to pick protocols, orchestrators, and replicas before they can even see how requests move from user to database.
+2. **Static boxes hide failure impact**: Flat 2D boxes rarely answer the practical question stakeholders ask before launch: *"If this single database or gateway goes down, how many services stop working?"*
 
 ---
 
-## Core Features
+## How It Works
 
-- **8 Parametric 3D Topologies**: Mathematically generates 3D spatial curves for Linear Pipelines, Hub & Spoke clusters, Warehouse Grids, Branching Flows, Event-Driven Meshes, CQRS & Event Sourcing, Microservices DAGs, and Serverless Edge networks.
-- **Trained Failure-Critical Node Classifier**: A Gradient-Boosted Decision Tree (GBDT via `scikit-learn`) trained on simulated architecture topology graphs matches the simulator's failure-critical node labels with **97.0% accuracy, 94.8% F1, 92.8% precision, and 96.9% recall** on held-out simulated graphs (these metrics measure agreement with the simulator rather than validation against production incidents). Ground-truth labels are derived from dynamic failure propagation simulations measuring downstream unreachable blast radius and critical-path throughput loss upon node removal.
-- **Continuous Serving Parity**: At inference time, the serving pipeline computes continuous Brandes betweenness and PageRank centrality identically to the training pipeline using shared algorithms from `graph_intelligence.py`, eliminating feature skew between training and production.
-- **Interactive Chaos & Telemetry Deck**: Features real-time readouts for $p99$ latency, error rate percentages, circuit breaker states (`CLOSED`, `HALF-OPEN`, `TRIPPED`), and Dead-Letter Queue (DLQ) backpressure.
-- **Conversational 3D Architecture Copilot**: Integrates natural language querying with spatial node targeting, providing root-cause explanations and concrete remediation advice.
-- **Real-Time Multi-User Collaboration**: WebSocket-based presence channels with server-side identity derivation, cursor tracking, and heartbeat connection pruning.
-- **Docs-as-Code Synchronization**: Lossless bidirectional AST synchronization between YAML/Markdown specifications and backend canonical scene representations.
-- **Time-Travel Snapshots & Versioning**: Automatic immutable version snapshots upon publishing with one-click non-destructive rollbacks.
-- **One-Command Containerized Deployment**: Multi-stage Dockerfiles and Docker Compose configuration for one-command startup of PostgreSQL 16, FastAPI backend, and React 19 frontend.
+1. **Tap 3 Choices or Import Real Specs**: Choose *what you're building*, *who uses it*, and *what capabilities it needs* (every step skippable, zero LLM API keys required), or paste a **Docker Compose** / **OpenAPI** spec directly (`backend/app/services/architecture/registry.py`, `backend/app/services/ai/parsers.py`).
+2. **Watch It Assemble in 3D**: A single continuous, GPU-instanced Three.js world (`frontend/src/three/World.tsx`) transitions smoothly across all landing sections without mounting multiple WebGL canvases or video loops.
+3. **Press Play**: Inspect typed connections and latency-scaled packet flow across deduplicated system `nodes` and `edges` tables (`backend/app/models/node.py`, `backend/app/models/edge.py`), with `stages` acting as camera/focus presets (`focus_node_ids`, `focus_edge_ids`, `camera_keyframe`).
+4. **Press Break It**: Run exact graph failure checks (`GET /api/scenes/{id}/spofs`) using articulation points, dominator trees from ingress, min-cut, and direct removal simulation (`backend/app/ml/graph_intelligence.py`)—alongside an interactive client-side load/outage simulator (`frontend/src/components/BreakItSection.tsx`, `frontend/src/lib/simulationEngine.ts`) to see plain-English outage impact.
+5. **Share the Link**: Publish a read-only public 3D interactive link (`/p/{share_slug}`).
 
 ---
 
-## Unique Features
+## Core Capabilities
 
-- **Continuous Brandes Centrality Serving Parity**: Inference features match training features identically using shared continuous graph centrality calculations rather than coarse binary heuristics.
-- **Physics-Driven Blast Radius Ground Truth**: Training labels are established via dynamic failure propagation simulations and multi-replica failover physics ($redundancy > 1$), not hardcoded feature thresholds.
-- **Multi-Tier AI Provider Resilience Cascade**: Structured requests execute through deterministic schema parsers, followed by Gemini (`gemini-3.6-flash`), with automated fallback to Groq (`llama-3.3-70b-versatile`), and deterministic template synthesis if external APIs are unavailable.
-- **Strict Key Redaction & Transport Security**: Automatic regex redaction masks API keys and tokens across URLs, headers, and logs, while silencing transport-level HTTP request logs.
-- **Cinematic 3D CAD Motion Choreography**: Coordinated animations including entrance stagger (70ms index offset, cubic-out easing), multi-axis wireframe cage rotation, active node emissive breathing with signal-cyan torus pulses, simulated failure jitter and flicker, quadratic Bezier curved conduits, and comet-tail packet instancing.
-- **Safe WebSocket Lifecycle Handshake**: Rejection checks prevent unhandled disconnect exceptions (`1006`), ensuring clean connection cleanup across rapid reconnects.
+- **Continuous 6-Scene Instanced 3D World**: `frontend/src/three/World.tsx` renders one lazy-loaded `<Canvas>` across `document.body` using `InstancedMesh` nodes, wireframe cages, packets, and ambient particles with automatic GPU/software-renderer tiering (`frontend/src/three/performanceTier.ts`: `high`, `mid`, `low`).
+- **First-Class Graph Persistence (`nodes`, `edges`, `stages`)**: Alembic migration `0008_graph_nodes_edges.py` lifts and deduplicates nodes/edges out of `scene.config_json` into relational `nodes` and `edges` tables while migrating per-stage `focus_node_ids`, `focus_edge_ids`, and `camera_keyframe` columns.
+- **Exact Deterministic SPOF Analysis**: Active single-point-of-failure checks (`backend/app/ml/graph_intelligence.py` & `GET /api/scenes/{scene_id}/spofs`) are implemented directly in Python (no NetworkX dependency) via:
+  - Tarjan articulation point detection
+  - Cooper–Harvey–Kennedy iterative dominator trees rooted at ingress nodes
+  - Direct single-node removal reachability simulation & min-cut calculation, producing concrete findings such as `"payments-db is a single point of failure: removing it disconnects 4 of 7 services from ingress."`
+- **Deterministic Composable Assembly + Optional AI Pre-Selection**:
+  - `POST /api/scenes/assemble` constructs validated, deduplicated node/edge graphs in milliseconds with `GEMINI_API_KEY` and `GROQ_API_KEY` unset.
+  - `POST /api/scenes/suggest-chips` and template routing use strict word-boundary matching (`re.search(r"\b...\b", ...)`) so words like `email` or `metadata` never falsely trigger AI/LLM or ETL templates.
+  - When external keys are provided, `CompositeAIProvider` tries `gemini-3.6-flash` and falls back to Groq `llama-3.3-70b-versatile` before deterministic templates (`backend/app/services/ai/providers.py`).
+- **Interactive Client-Side Chaos & Outage Deck**: `frontend/src/lib/simulationEngine.ts` computes illustrative latency, error rates, and circuit-breaker transitions (`CLOSED`, `HALF-OPEN`, `TRIPPED`) in browser memory from user sliders and stage outage toggles (it does not probe live production infrastructure).
+- **Offline Reference ML Classifier (Disabled in Active API)**: An offline GBDT training script (`backend/app/ml/train_failure_critical_model.py`, `2,835` simulated node samples in `backend/app/ml/model_metadata.json`) remains in the repository for reference only; `/ml/model` is disabled by default (`ENABLE_LEGACY_ML_MODEL=false`) and active SPOF checks never rely on GBDT predictions.
 
 ---
 
-## System Architecture and Folder Structure
+## Architecture and Folder Structure
 
-Schematic utilizes a decoupled full-stack architecture designed for high-performance 3D rendering and distributed graph intelligence. The frontend is built on React 19, TypeScript, Vite, React Three Fiber (Three.js r185), and Tailwind CSS. The backend is an asynchronous FastAPI service utilizing SQLAlchemy 2.0, PostgreSQL 16, Alembic migrations, and scikit-learn for machine learning classification.
+Schematic pairs a React 19 + TypeScript + Vite frontend (React Three Fiber v9, `@react-three/drei`, `@react-three/postprocessing`, Three.js r185, GSAP ScrollTrigger) with an async FastAPI + SQLAlchemy 2.0 + Alembic + PostgreSQL 16 backend.
 
 ```text
 product/
-├── .github/
-│   └── workflows/
-│       └── ci.yml                 # GitHub Actions CI (frontend build/lint/test + backend pytest)
+├── .github/workflows/ci.yml                 # CI checks (backend pytest + frontend build/lint/test)
 ├── backend/
-│   ├── alembic/                   # Database schema migrations
+│   ├── alembic/versions/                    # Migrations 0001..0008 (0008_graph_nodes_edges.py)
 │   ├── app/
-│   │   ├── api/                   # REST and WebSocket route controllers
-│   │   │   ├── ai.py              # AI architecture generation & 3D Copilot
-│   │   │   ├── collaboration.py   # WebSocket presence, cursors, and safe close
-│   │   │   ├── projects.py        # Project workspace management
-│   │   │   ├── scenes.py          # 3D scene management & health metrics
-│   │   │   └── ...                # Auth, assets, export, simulations
-│   │   ├── core/                  # Security, JWT, config, rate limiting
-│   │   ├── ml/                    # Machine Learning & Graph Intelligence
-│   │   │   ├── models/            # Trained failure_critical_model.joblib & metadata
-│   │   │   ├── classifier.py      # Production ML inference engine
-│   │   │   ├── graph_intelligence.py # Continuous Brandes betweenness & PageRank
-│   │   │   └── train_failure_critical_model.py # Simulation-based training pipeline
-│   │   ├── services/
-│   │   │   └── ai/
-│   │   │       ├── providers.py   # Gemini + Groq multi-provider cascade & redaction
-│   │   │       └── parsers.py     # OpenAPI, Compose, DDL, and Mermaid parsers
-│   │   └── main.py                # FastAPI entrypoint & Prometheus telemetry
-│   ├── tests/                     # Backend test suite (119 pytest tests)
-│   ├── Dockerfile                 # Multi-stage production backend container
-│   └── requirements.txt           # Pinned Python package dependencies
+│   │   ├── api/                             # FastAPI route handlers (scenes, ai, simulations, public, export...)
+│   │   ├── ml/
+│   │   │   ├── graph_intelligence.py        # PageRank, Brandes betweenness, articulation, dominator tree, min-cut
+│   │   │   └── train_failure_critical_model.py # Offline-only synthetic training script (unused at runtime)
+│   │   ├── models/                          # User, Project, Scene, Stage, Node, Edge, Simulation, ...
+│   │   └── services/
+│   │       ├── architecture/registry.py     # Deterministic 3-tap assembly registry & chip suggester
+│   │       ├── graph_service.py             # Deduplicated Node/Edge sync + stage focus mapping
+│   │       └── ai/
+│   │           ├── providers.py             # Word-boundary templates + optional Gemini / Groq fallback
+│   │           ├── parsers.py               # OpenAPI, Docker Compose, SQL DDL, and Mermaid parsers
+│   │           └── copilot.py               # Graph-grounded architecture Q&A
+│   ├── tests/                               # Backend pytest suite (154 tests)
+│   ├── Dockerfile
+│   └── requirements.txt
 ├── frontend/
-│   ├── public/                    # Static assets (Navbar.png, textures)
+│   ├── e2e/                                 # Playwright corridor, mobile canvas & motion specs
 │   ├── src/
+│   │   ├── three/
+│   │   │   ├── World.tsx                    # Single continuous 6-scene instanced R3F WebGL world
+│   │   │   └── performanceTier.ts           # High / Mid / Low rendering tier heuristic
 │   │   ├── components/
-│   │   │   ├── studio/
-│   │   │   │   ├── CanvasViewport.tsx # 3D CAD canvas with full motion choreography
-│   │   │   │   ├── studio3DUtils.ts   # AABB bounding-box & camera auto-fit math
-│   │   │   │   └── ViewControls.tsx   # CAD navigation cluster (Fit, Reset, Zoom)
-│   │   │   ├── AICopilotDrawer.tsx    # Conversational 3D Copilot
-│   │   │   └── ChaosControlDeck.tsx   # Interactive traffic & failure deck
-│   │   ├── lib/                   # 3D layout engines & graph utilities
-│   │   ├── pages/                 # SceneBuilder, Dashboard, Viewer
-│   │   └── test/                  # Vitest test suite (93 unit & render tests)
-│   ├── Dockerfile                 # Multi-stage production frontend container
-│   ├── package.json               # Frontend dependencies & scripts
-│   └── vite.config.ts             # Vite build configuration
-└── docker-compose.yml             # Single-command stack orchestration
+│   │   │   ├── QuickAssembleWizard.tsx      # 3-tap zero-jargon builder + Play / Break it / Share actions
+│   │   │   ├── BreakItSection.tsx           # Interactive plain-English failure & load simulator section
+│   │   │   ├── ChaosControlDeck.tsx         # Interactive traffic/latency sliders + Advanced metrics toggle
+│   │   │   ├── GraphFlow3DScene.tsx         # Public viewer interactive 3D graph canvas
+│   │   │   └── studio/CanvasViewport.tsx    # Studio editor 3D viewport
+│   │   ├── lib/
+│   │   │   ├── graphLayout3D.ts             # Sugiyama 3D layered layout + camera corridor constraints
+│   │   │   ├── featureFlags.ts              # Visibility flags for secondary workspaces
+│   │   │   └── simulationEngine.ts          # Deterministic in-browser outage & latency model
+│   │   ├── pages/                           # Landing, Dashboard, AIGenerateWorkspace, SceneBuilder, Viewer
+│   │   └── test/                            # Vitest suite (18 test files, 97 tests)
+│   ├── Dockerfile
+│   ├── package.json
+│   └── vite.config.ts
+└── docker-compose.yml
 ```
-
----
-
-## Screenshots
-
-### 1. Interactive 3D CAD Blueprint Canvas
-![3D CAD Architecture Blueprint](screenshots/studio_blueprint.png)
-*Interactive 3D viewport featuring protocol-colored quadratic Bezier conduits, animated packet streams, and dynamic grid floor.*
-
-### 2. Conversational Architecture Copilot & Radar
-![AI Architecture Copilot](screenshots/copilot_radar.png)
-*Natural language query assistant highlighting single points of failure, throughput bottlenecks, and trust boundary leaks.*
-
-### 3. Real-Time Chaos & Failure Simulation Deck
-![Chaos Control Deck](screenshots/chaos_simulation.png)
-*Traffic rate injection, network latency sliders, node outage switch, and live circuit breaker telemetry.*
-
-### 4. 8 Parametric Topology Presets
-![Topology Templates](screenshots/topology_templates.png)
-*Parametric layout calculations for Event-Driven Meshes, CQRS pipelines, Serverless Edge networks, and Microservice DAGs.*
 
 ---
 
 ## Tech Stack
 
-| Category | Technologies |
+| Category | Verified Implementation |
 |---|---|
-| **Frontend** | React 19, TypeScript, Vite, React Three Fiber (R3F v9), `@react-three/drei`, Three.js (r185), Tailwind CSS, Zustand, TanStack Query |
-| **Backend** | FastAPI, Python 3.12, SQLAlchemy 2.0 (async), Alembic, Pydantic v2, PostgreSQL 16 (psycopg v3 / asyncpg) |
-| **Machine Learning** | scikit-learn (Gradient-Boosted Decision Trees), NumPy, NetworkX graph centrality, Joblib |
-| **AI Providers** | Google Generative Language REST API (`gemini-3.6-flash`), Groq API (`llama-3.3-70b-versatile`), Deterministic parsers |
-| **Auth & Infra** | OAuth2 Password Bearer JWT, WebSockets, Docker, Docker Compose, Prometheus metrics, OpenTelemetry |
+| **Frontend** | React 19, TypeScript, Vite, React Three Fiber (`@react-three/fiber` v9), `@react-three/drei`, `@react-three/postprocessing`, Three.js (`0.185.x`), GSAP ScrollTrigger, Tailwind CSS, Zustand, TanStack Query |
+| **Backend** | FastAPI, Python 3.12, SQLAlchemy 2.0 (async), Alembic (`0008`), Pydantic v2, PostgreSQL 16 (production) / SQLite + aiosqlite (tests) |
+| **Graph Intelligence** | Pure Python algorithms in `graph_intelligence.py` (Tarjan articulation points & SCC, Cooper–Harvey–Kennedy dominator tree, min-cut, Brandes betweenness, PageRank) |
+| **Creation & Parsers** | Composable Python registry (`services/architecture/registry.py`), deterministic YAML/OpenAPI/Compose/SQL/Mermaid parsers (`parsers.py`), optional Gemini (`gemini-3.6-flash`) & Groq (`llama-3.3-70b-versatile`) |
+| **Export & Ops** | PDF (`reportlab`) & PPTX (`python-pptx`) exporters, Prometheus `/metrics`, OpenTelemetry tracing, WebSockets |
 
 ---
 
 ## How to Clone and Run
 
-### ⚡ One-Command Docker Quickstart (Recommended)
-
-Schematic boots with a single command via Docker Compose. This starts PostgreSQL 16, runs Alembic migrations, boots the FastAPI backend, and serves the React 19 frontend:
+### Quickstart (Docker Compose)
 
 ```bash
-# Clone the repository
 git clone https://github.com/AkshatKardak/Schematic.git
 cd Schematic
-
-# Launch complete stack
 docker compose up --build
 ```
 
-Once started:
-- **Frontend Application**: [http://localhost:5173](http://localhost:5173)
+- **Frontend**: [http://localhost:5173](http://localhost:5173)
 - **Backend API**: [http://localhost:8000](http://localhost:8000)
-- **Interactive Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **PostgreSQL**: `localhost:5432` (credentials: `postgres` / `postgrespassword` / `schematic`)
+- **Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-To stop the stack:
-```bash
-docker compose down
-```
-
----
-
-### Local Development Setup (Without Docker)
-
-#### 1. Backend Setup
+### Local Development & Verification
 
 ```bash
+# Backend
 cd backend
-
-# Create and activate Python virtual environment
 python3 -m venv .venv
 source .venv/bin/activate
-
-# Upgrade pip and install dependencies
-pip install --upgrade pip
 pip install -r requirements.txt
-
-# Configure environment variables
 cp .env.example .env
-
-# Run database schema migrations
 alembic upgrade head
-
-# Start FastAPI development server
-python3 -m uvicorn app.main:app --port 8000 --reload
-```
-
-#### 2. Frontend Setup
-
-```bash
-cd ../frontend
-
-# Install dependencies
-npm install
-
-# Start Vite development server
-npm run dev
-```
-
-#### 3. Run Test Suites
-
-```bash
-# Run backend test suite (119 tests)
-cd backend
-source .venv/bin/activate
 pytest -q
+ruff check .
 
-# Run backend linter (ruff)
-ruff check app
-
-# Run frontend tests, typecheck & build (93 tests)
+# Frontend
 cd ../frontend
+npm install
 npx tsc -b
 npx vitest run
-npx eslint src/components/studio src/lib src/test
+npm run lint
+npm run build
 ```
 
 ---
 
 <div align="center">
 
-### Living 3D Blueprints for Resilient Software Systems
+### Living 3D System Maps for Everyone Building Software
 
-Architected and engineered with dedication by [Akshat Kardak](https://github.com/AkshatKardak) · Released under the [MIT License](LICENSE)
+Engineered by [Akshat Kardak](https://github.com/AkshatKardak) · Released under the [MIT License](LICENSE)
 
 </div>

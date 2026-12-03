@@ -19,6 +19,7 @@ export default function ChaosControlDeck({
   compact = false,
   className = '',
 }: ChaosControlDeckProps) {
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [internalState, setInternalState] = useState<ChaosState>({
     trafficRps: 1250,
     injectedLatencyMs: 15,
@@ -186,29 +187,49 @@ export default function ChaosControlDeck({
         </button>
       </div>
 
-      {/* Real-time Telemetry Gauges */}
+      {/* Real-time Health Readouts */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-chalk-line/10">
         <div className="p-2 rounded bg-blueprint-ink/60 border border-chalk-line/10">
-          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">p99 Latency</p>
+          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">
+            {showAdvanced ? 'p99 Latency' : 'Response Time'}
+          </p>
           <p className={`text-sm font-bold mt-0.5 ${toneText}`}>{p99Latency} ms</p>
         </div>
         <div className="p-2 rounded bg-blueprint-ink/60 border border-chalk-line/10">
-          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">Error Rate</p>
+          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">Failed Requests</p>
           <p className={`text-sm font-bold mt-0.5 ${Number(errorRate) > 5 ? 'text-oxide-red' : 'text-signal-cyan'}`}>
             {errorRate}%
           </p>
         </div>
         <div className="p-2 rounded bg-blueprint-ink/60 border border-chalk-line/10">
-          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">Circuit Breaker</p>
+          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">
+            {showAdvanced ? 'Circuit Breaker' : 'Backup Switch'}
+          </p>
           <p className={`text-[10px] font-bold mt-1 truncate ${toneText}`}>{circuitBreakerStatus}</p>
         </div>
         <div className="p-2 rounded bg-blueprint-ink/60 border border-chalk-line/10">
-          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">DLQ Backpressure</p>
+          <p className="text-[9px] text-chalk-line/50 uppercase tracking-widest">
+            {showAdvanced ? 'DLQ Backlog' : 'Queued Retries'}
+          </p>
           <p className={`text-sm font-bold mt-0.5 ${dlqBacklog > 0 ? 'text-polished-brass' : 'text-chalk-line/60'}`}>
             {dlqBacklog.toLocaleString()} msg/s
           </p>
         </div>
       </div>
+      <div className="mt-2 flex items-center justify-end">
+        <button
+          type="button"
+          onClick={() => setShowAdvanced((v) => !v)}
+          className="text-[10px] text-chalk-line/60 hover:text-chalk-line underline underline-offset-2"
+        >
+          {showAdvanced ? 'Plain view' : 'Advanced terms'}
+        </button>
+      </div>
+      {showAdvanced && (
+        <p className="mt-1.5 text-[10px] text-chalk-line/60 leading-snug">
+          p99 latency: slowest 1% of requests · Circuit breaker: automatic shutoff when a part fails · DLQ: saved queue for retries.
+        </p>
+      )}
     </div>
   )
 }

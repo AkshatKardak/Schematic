@@ -133,4 +133,23 @@ describe('Sugiyama 3D Graph Layout & Flow Engine (C3)', () => {
       expect(dist).toBeGreaterThanOrEqual(5)
     })
   })
+
+  it('maintains an empty left text corridor in camera keyframes when corridor constraint is supplied', () => {
+    const nodePositions = new Map<string, [number, number, number]>([
+      ['n_ingress', [0, 0, 12]],
+      ['n_service', [4, 2, 0]],
+      ['n_db', [-3, -2, -12]],
+    ])
+    const stages = [
+      { title: 'Hero Overview', focusNodeIds: ['n_ingress', 'n_service', 'n_db'] },
+      { title: 'Service Stage', focusNodeIds: ['n_service'] },
+    ]
+
+    const keyframes = deriveDynamicCameraKeyframes(stages, nodePositions, ['n_ingress', 'n_service', 'n_db'], {
+      corridor: { occupiedSide: 'left', minNdcX: 0.08, fovDeg: 52, aspects: [1.6, 16 / 9] },
+    })
+
+    expect(keyframes[0].corridor?.occupiedSide).toBe('left')
+    expect(keyframes[0].corridor?.minNdcX).toBe(0.08)
+  })
 })

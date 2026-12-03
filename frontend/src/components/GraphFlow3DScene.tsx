@@ -27,7 +27,7 @@ import {
   type GraphEdgeInput,
   type GraphStageInput,
 } from '../lib/graphLayout3D'
-import type { Stage, StageConfig } from '../lib/types'
+import type { GraphEdge, GraphNode, Stage, StageConfig } from '../lib/types'
 
 type PresentableStage = Stage | StageConfig | (Pick<Stage, 'id' | 'title' | 'description'> & Record<string, unknown>)
 
@@ -35,6 +35,8 @@ interface GraphFlow3DSceneProps {
   stages: PresentableStage[]
   activeIdx: number
   onSelectStage?: (idx: number) => void
+  nodes?: GraphNode[]
+  edges?: GraphEdge[]
 }
 
 function StageCameraController({
@@ -106,11 +108,34 @@ function TravelingPacket({
   )
 }
 
-export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage }: GraphFlow3DSceneProps) {
+export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nodes, edges }: GraphFlow3DSceneProps) {
   const reducedMotion = useReducedMotion()
 
-  // 1. Convert stages to Sugiyama graph inputs
+  // 1. Prioritize first-class graph nodes & edges; fall back to stages only for legacy scenes
   const { gNodes, gEdges, gStages } = useMemo(() => {
+    if (nodes && nodes.length > 0) {
+      const firstClassNodes: GraphNodeInput[] = nodes.map((n) => ({
+        id: n.id,
+        label: n.label,
+        type: n.node_type,
+      }))
+      const firstClassEdges: GraphEdgeInput[] = (edges ?? []).map((e) => ({
+        id: e.id,
+        from: e.from_node_id,
+        to: e.to_node_id,
+        protocol: e.protocol,
+        latencyMs: e.latency_ms,
+        label: e.label ?? undefined,
+      }))
+      const firstClassStages: GraphStageInput[] = stages.map((st, idx) => ({
+        id: ('id' in st && st.id) ? String(st.id) : `stage_${idx}`,
+        title: st.title || `Stage ${idx + 1}`,
+        description: st.description ?? undefined,
+        focusNodeIds: ('focus_node_ids' in st && Array.isArray(st.focus_node_ids)) ? st.focus_node_ids : undefined,
+      }))
+      return { gNodes: firstClassNodes, gEdges: firstClassEdges, gStages: firstClassStages }
+    }
+
     const rawNodes: GraphNodeInput[] = []
     const rawEdges: GraphEdgeInput[] = []
     const rawStages: GraphStageInput[] = []
@@ -171,7 +196,7 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage }: G
     }
 
     return { gNodes: rawNodes, gEdges: rawEdges, gStages: rawStages }
-  }, [stages])
+  }, [stages, nodes, edges])
 
   // 2. Compute Sugiyama 3D Layout & Dynamic Camera Keyframes
   const { layout, keyframes } = useMemo(() => {
@@ -214,7 +239,8 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage }: G
 
       {/* Sugiyama Positioned 3D Nodes */}
       {layout.nodes.map((node, i) => {
-        const isFocused = i === activeIdx
+        const focusedSet = activeKeyframe?.focusNodeIds
+        const isFocused = focusedSet && focusedSet.size > 0 ? focusedSet.has(node.id) : i === activeIdx
         const isDimmed = !isFocused
 
         return (

@@ -976,11 +976,15 @@ class TemplateProvider:
         )
         return validate_and_repair_specificity(ir, domain="business_process")
 
+    @staticmethod
+    def _has_keyword(text: str, keywords: tuple[str, ...]) -> bool:
+        return any(re.search(rf"\b{re.escape(k)}\b", text) for k in keywords)
+
     def _generate_template_schematic(self, content: str, flow_type: str, style: str) -> AiIntermediateRepresentation:
         content_lower = content.lower()
 
         # Domain 1: Payments & E-commerce
-        if any(k in content_lower for k in ("pay", "checkout", "order", "stripe", "billing", "cart", "commerce", "store")):
+        if self._has_keyword(content_lower, ("pay", "payment", "payments", "checkout", "order", "orders", "stripe", "billing", "cart", "ecommerce", "commerce", "store")):
             stages = [
                 AiStageIntermediate(
                     title="Client Ingress & WAF Challenge",
@@ -1038,7 +1042,7 @@ class TemplateProvider:
             title = "High-Throughput E-Commerce & Payment Settlement Mesh"
 
         # Domain 2: AI, LLM, RAG & Vector Search
-        elif any(k in content_lower for k in ("ai", "llm", "rag", "vector", "embedding", "gemini", "langchain", "prompt", "inference")):
+        elif self._has_keyword(content_lower, ("ai", "llm", "rag", "vector", "embedding", "embeddings", "gemini", "langchain", "prompt", "inference")):
             stages = [
                 AiStageIntermediate(
                     title="Query Ingress & Semantic Embedding",
@@ -1085,7 +1089,7 @@ class TemplateProvider:
             title = "Real-Time RAG & Vector Knowledge Retrieval Architecture"
 
         # Domain 3: IoT & Real-Time Telemetry
-        elif any(k in content_lower for k in ("iot", "telemetry", "sensor", "time-series", "mqtt", "devices")):
+        elif self._has_keyword(content_lower, ("iot", "telemetry", "sensor", "sensors", "time-series", "mqtt", "devices")):
             stages = [
                 AiStageIntermediate(
                     title="IoT Edge Telemetry Ingress",
@@ -1129,7 +1133,7 @@ class TemplateProvider:
             title = "Massive IoT Telemetry & Anomaly Processing Mesh"
 
         # Domain 4: Authentication, Identity & Security
-        elif any(k in content_lower for k in ("auth", "login", "security", "identity", "oauth", "jwt", "sso", "keycloak")):
+        elif self._has_keyword(content_lower, ("auth", "authentication", "login", "security", "identity", "oauth", "oauth2", "jwt", "sso", "keycloak")):
             stages = [
                 AiStageIntermediate(
                     title="Client TLS Challenge & Web Application Firewall",
@@ -1173,7 +1177,7 @@ class TemplateProvider:
             title = "Zero-Trust Identity Provider & OAuth2 Security Architecture"
 
         # Domain 5: Streaming, Media & Real-Time WebRTC
-        elif any(k in content_lower for k in ("stream", "video", "media", "audio", "webrtc", "hls", "live")):
+        elif self._has_keyword(content_lower, ("stream", "streaming", "video", "media", "audio", "webrtc", "hls", "live")):
             stages = [
                 AiStageIntermediate(
                     title="Media Ingest & WebRTC Signaling",
@@ -1217,7 +1221,7 @@ class TemplateProvider:
             title = "Ultra-Low Latency Live Media Streaming Infrastructure"
 
         # Domain 6: Microservices, Kubernetes & Service Mesh
-        elif any(k in content_lower for k in ("microservice", "kubernetes", "k8s", "service mesh", "istio", "grpc")):
+        elif self._has_keyword(content_lower, ("microservice", "microservices", "kubernetes", "k8s", "service mesh", "istio", "grpc")):
             stages = [
                 AiStageIntermediate(
                     title="Ingress Traffic Routing & Envoy Proxy",
@@ -1261,7 +1265,7 @@ class TemplateProvider:
             title = "Resilient Cloud-Native Kubernetes Microservices Mesh"
 
         # Domain 7: Data Lakehouse, Analytics & ETL
-        elif any(k in content_lower for k in ("data", "analytics", "etl", "warehouse", "lakehouse", "snowflake", "spark")):
+        elif self._has_keyword(content_lower, ("data", "analytics", "etl", "warehouse", "lakehouse", "snowflake", "spark")):
             stages = [
                 AiStageIntermediate(
                     title="Event Ingestion & Change Data Capture (CDC)",
