@@ -1,17 +1,41 @@
 """Tests for honest export generation and failure handling."""
+import io
 import sys
+import zipfile
 import pytest
 from httpx import AsyncClient
+from pypdf import PdfReader
 from app.services.pdf_export import generate_scene_pdf
 from app.services.pptx_export import generate_scene_pptx
 
 
 def test_generate_pdf_success():
-    """generate_scene_pdf({}) with reportlab importable returns bytes starting b'%PDF-'."""
+    """generate_scene_pdf produces a >2000B PDF containing custom stage titles, not the empty stub."""
     pytest.importorskip("reportlab")
-    res = generate_scene_pdf({})
+    scene_data = {
+        "title": "Ledger Pipeline",
+        "description": "x",
+        "stages": [
+            {"title": "Quasar Ingress Edge", "description": "a"},
+            {"title": "Tungsten Ledger Commit", "description": "b"},
+        ],
+        "nodes": [{"label": "Edge Gateway", "type": "gateway", "position": [0, 0, 0]}],
+    }
+    res = generate_scene_pdf(scene_data, live_url="https://schematic.app/view/ledger")
     assert isinstance(res, bytes)
     assert res.startswith(b"%PDF-")
+    assert len(res) > 2000
+
+    reader = PdfReader(io.BytesIO(res))
+    extracted_text = "\n".join((page.extract_text() or "") for page in reader.pages)
+    assert "Quasar Ingress Edge" in extracted_text
+    assert "Tungsten Ledger Commit" in extracted_text
+    non_empty_lines = [line.strip() for line in extracted_text.splitlines() if line.strip()]
+    assert non_empty_lines != [
+        "Ledger Pipeline",
+        "Interactive 3D Diagram Spec & Stages",
+        "Live URL: https://schematic.app/view/ledger",
+    ]
 
 
 def test_generate_pdf_missing_dependency(monkeypatch):
@@ -24,11 +48,22 @@ def test_generate_pdf_missing_dependency(monkeypatch):
 
 
 def test_generate_pptx_success():
-    """generate_scene_pptx({}) with python-pptx importable returns bytes starting b'PK'."""
+    """generate_scene_pptx returns a real PPTX archive containing ppt/presentation.xml."""
     pytest.importorskip("pptx")
-    res = generate_scene_pptx({})
+    scene_data = {
+        "title": "Ledger Pipeline",
+        "description": "x",
+        "stages": [
+            {"title": "Quasar Ingress Edge", "description": "a"},
+            {"title": "Tungsten Ledger Commit", "description": "b"},
+        ],
+        "nodes": [{"label": "Edge Gateway", "type": "gateway", "position": [0, 0, 0]}],
+    }
+    res = generate_scene_pptx(scene_data, live_url="https://schematic.app/view/ledger")
     assert isinstance(res, bytes)
     assert res.startswith(b"PK")
+    with zipfile.ZipFile(io.BytesIO(res)) as zf:
+        assert "ppt/presentation.xml" in zf.namelist()
 
 
 def test_generate_pptx_missing_dependency(monkeypatch):
