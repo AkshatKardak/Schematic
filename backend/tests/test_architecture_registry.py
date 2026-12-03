@@ -139,7 +139,11 @@ def test_assemble_edges_and_stage_connections_match_node_ids():
     assert all(len(stage.get("focus_edge_ids", [])) > 0 for stage in assembled["stages"])
     covered_edge_ids = {eid for stage in assembled["stages"] for eid in stage.get("focus_edge_ids", [])}
     assert covered_edge_ids == edge_ids
+    banned_jargon = ("cors", "grpc", "ast", "p99", "dlq", "cqrs", "tls", "betweenness", "gbdt")
     for stage in assembled["stages"]:
+        text = f"{stage['title']} {stage['description']}".lower()
+        for word in banned_jargon:
+            assert word not in text
         for conn in stage.get("connections", []):
             assert conn["from_node"] in node_ids
             assert conn["to_node"] in node_ids

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import Inspector from '../components/studio/Inspector'
+import LeftRail from '../components/studio/LeftRail'
 import type { StudioStage } from '../components/studio/studioTypes'
 
 const noopRegister = ((name: string) => ({
@@ -120,5 +121,76 @@ describe('Inspector Conduits Node-ID Resolution', () => {
 
     expect(screen.getByText('Conduits (1)')).toBeTruthy()
     expect(screen.queryByText('No outbound conduits')).toBeNull()
+  })
+
+  it('uses plain-language Component Type / Protocol labels and keeps LeftRail free of jargon', () => {
+    const stages: StudioStage[] = [
+      {
+        id: 'stg-1',
+        title: '1. Entry & Check',
+        description: 'Requests from public customers enter through Web Entry Gate first.',
+        color: '#4CB8C4',
+      },
+      {
+        id: 'stg-2',
+        title: '2. Main Features',
+        description: 'Main App Server handles sign-in & accounts.',
+        color: '#A67C3D',
+      },
+    ]
+
+    render(
+      <Inspector
+        selectedStageIdx={0}
+        stages={stages}
+        onDeselect={vi.fn()}
+        onSelectStage={vi.fn()}
+        connections={[]}
+        onAddConnection={vi.fn()}
+        onRemoveConnection={vi.fn()}
+        selectedTemplate="linear_pipeline"
+        onAutoDescribe={vi.fn()}
+        uploadingAudioIdx={null}
+        onAudioUpload={vi.fn()}
+        register={noopRegister}
+        setValue={vi.fn()}
+        watch={makeWatch(stages)}
+      />
+    )
+
+    expect(screen.getByText('Component Type')).toBeTruthy()
+    expect(screen.getByText('Protocol')).toBeTruthy()
+    expect(screen.queryByText('Architectural Archetype')).toBeNull()
+    expect(screen.queryByText('Protocol / Status Tone')).toBeNull()
+
+    const { container } = render(
+      <LeftRail
+        fields={stages.map((s, i) => ({ id: s.id || `f-${i}` }))}
+        stages={stages}
+        activeIdx={0}
+        onSelectStage={vi.fn()}
+        onAddStage={vi.fn()}
+        onDuplicateStage={vi.fn()}
+        onDeleteStage={vi.fn()}
+        onAutoDescribe={vi.fn()}
+        oneBoxPrompt=""
+        setOneBoxPrompt={vi.fn()}
+        oneBoxMode="prompt"
+        setOneBoxMode={vi.fn()}
+        isOneBoxGenerating={false}
+        onOneBoxGenerate={vi.fn()}
+        register={noopRegister}
+        watch={makeWatch(stages)}
+        isCollapsed={false}
+        onToggleCollapse={vi.fn()}
+      />
+    )
+
+    const bannedJargon = /\b(CORS|gRPC|AST|p99|DLQ|CQRS|TLS|betweenness|GBDT)\b/i
+    const visibleText = container.textContent || ''
+    const inputValues = Array.from(container.querySelectorAll('input, textarea'))
+      .map((el) => (el as HTMLInputElement | HTMLTextAreaElement).value || el.getAttribute('placeholder') || '')
+      .join(' ')
+    expect(bannedJargon.test(`${visibleText} ${inputValues}`)).toBe(false)
   })
 })

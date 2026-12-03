@@ -271,7 +271,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           {/* Architectural Type Selector */}
           <div>
             <label className="text-[10px] uppercase tracking-wider text-chalk-line/50 block mb-1">
-              Architectural Archetype
+              Component Type
             </label>
             <select
               defaultValue={currentStage.architectural_type || 'Service'}
@@ -289,7 +289,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           {/* Color Palette Swatches */}
           <div>
             <label className="text-[10px] uppercase tracking-wider text-chalk-line/50 block mb-1.5">
-              Protocol / Status Tone
+              Protocol
             </label>
             <div className="flex items-center gap-2">
               {SWATCHES.map((hex) => {

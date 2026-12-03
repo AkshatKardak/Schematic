@@ -424,8 +424,8 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
 
     stages = [
         {
-            "title": "1. Entry & Access Check",
-            "description": f"{a_spec['label']} reach {nodes_map['gateway']['label']} before reaching the main app.",
+            "title": "1. Entry & Check",
+            "description": f"Requests from {a_spec['label'].lower()} enter through {nodes_map['gateway']['label']} first.",
             "color": "#4CB8C4",
             "focus_node_ids": entry_focus,
             "focus_edge_ids": [e["id"] for e in entry_edges],
@@ -433,8 +433,8 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             "connections": entry_edges,
         },
         {
-            "title": "2. Feature Processing",
-            "description": f"The {b_spec['core_label']} runs: {', '.join(cap_labels)}.",
+            "title": "2. Main Features",
+            "description": f"{b_spec['core_label']} handles {', '.join(cap_labels).lower()}.",
             "color": "#A67C3D",
             "focus_node_ids": feature_focus,
             "focus_edge_ids": [e["id"] for e in feature_edges],
@@ -442,8 +442,8 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
             "connections": feature_edges,
         },
         {
-            "title": "3. Data & Follow-Up",
-            "description": "Important records and background work finish safely without losing user requests.",
+            "title": "3. Saving & Follow-Up",
+            "description": "Saved records and follow-up work finish reliably without losing requests.",
             "color": "#6E8B5C",
             "focus_node_ids": storage_focus,
             "focus_edge_ids": [e["id"] for e in storage_edges],

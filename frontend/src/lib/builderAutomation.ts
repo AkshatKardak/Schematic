@@ -40,25 +40,25 @@ export function generateStarterStages(
     return [
       {
         title: `${name} Ingestion Edge`,
-        description: 'Real-time telemetry and streaming event ingestion with backpressure control and TLS termination.',
+        description: 'Receives live updates safely and keeps sudden bursts smoothly buffered.',
         color: '#4CB8C4',
         presenter_notes: 'Ingests high-frequency event bursts with non-blocking backpressure.',
       },
       {
         title: 'Partitioned Event Broker',
-        description: 'Distributed event log (Kafka/Pulsar) decoupling producers and downstream consumer groups.',
+        description: 'Collects incoming messages so background services can process them in order.',
         color: '#C99A52',
         presenter_notes: 'Durable replicated partitions with automated consumer offset tracking.',
       },
       {
         title: 'Stream Processing Swarm',
-        description: 'Auto-scaling stateless consumer workers executing transformations and business logic.',
+        description: 'Runs background tasks and updates across workers as traffic grows.',
         color: '#4CB8C4',
         presenter_notes: 'Horizontal container scaling maintaining < 50ms end-to-end processing SLA.',
       },
       {
         title: 'Time-Series & Analytics Sink',
-        description: 'Persistent columnar storage and analytical database with multi-AZ failover.',
+        description: 'Stores historical activity safely with backup copies ready.',
         color: '#6E8B5C',
         presenter_notes: 'Multi-AZ replication with automated point-in-time recovery snapshots.',
       },
@@ -76,25 +76,25 @@ export function generateStarterStages(
     return [
       {
         title: 'WAF & Ingress Controller',
-        description: 'Global CDN edge layer handling DDoS mitigation and SSL/TLS termination.',
+        description: 'Front door that checks visitors and turns away suspicious traffic early.',
         color: '#4CB8C4',
         presenter_notes: 'Cloudflare/WAF traffic inspection and SSL/TLS boundary termination.',
       },
       {
         title: 'API Gateway & Auth Service',
-        description: 'Centralized RS256 JWT validation, OAuth2 token exchange, and dynamic route dispatch.',
+        description: 'Verifies user sign-in tokens and sends requests to the right service.',
         color: '#C99A52',
         presenter_notes: 'Stateless token verification with sub-millisecond public key caching.',
       },
       {
         title: `${name} Domain Services`,
-        description: 'Containerized microservices cluster running core domain workflows and business logic.',
+        description: 'Handles core product features and checks permissions on every request.',
         color: '#4CB8C4',
         presenter_notes: 'Zero-trust mTLS mesh communication between internal services.',
       },
       {
         title: 'Session Cache & Vault Store',
-        description: 'Encrypted Redis session store backed by multi-AZ relational database.',
+        description: 'Keeps active login sessions fast while storing account data safely.',
         color: '#6E8B5C',
         presenter_notes: 'Hardware security module (HSM) key rotation and encrypted storage volumes.',
       },
@@ -112,25 +112,25 @@ export function generateStarterStages(
     return [
       {
         title: 'Payment Gateway & Ingress',
-        description: 'PCI-DSS compliant ingress gateway terminating client transactions and tokenizing payloads.',
+        description: 'Receives payment requests securely before forwarding them for verification.',
         color: '#4CB8C4',
         presenter_notes: 'PCI-DSS level 1 certified edge with cryptographic card tokenization.',
       },
       {
         title: 'Transaction Validation Worker',
-        description: 'Fraud detection and double-spend verification engine validating transaction constraints.',
+        description: 'Checks each payment for duplicate charges or suspicious activity.',
         color: '#C99A52',
         presenter_notes: 'Real-time rule evaluation and heuristic fraud screening in under 15ms.',
       },
       {
         title: 'Distributed Ledger Engine',
-        description: 'High-throughput ACID transaction processing cluster with two-phase commit.',
+        description: 'Processes transfers reliably so every step succeeds or cancels cleanly.',
         color: '#4CB8C4',
         presenter_notes: 'Strict serializable isolation and idempotent mutation deduplication.',
       },
       {
         title: 'Audited Financial Ledger Store',
-        description: 'Immutable append-only state store and synchronous read-replica pool.',
+        description: 'Saves permanent transaction receipts with backup copies kept in sync.',
         color: '#6E8B5C',
         presenter_notes: 'Cryptographically signed audit log with synchronous multi-region replication.',
       },
@@ -140,20 +140,20 @@ export function generateStarterStages(
   // 4. Default Universal Production Architecture
   return [
     {
-      title: `${name} Ingestion Gateway`,
-      description: 'High-throughput reverse proxy handling TLS termination, rate-limiting, and routing.',
+      title: `${name} Entry Doorway`,
+      description: 'First stop that welcomes traffic, limits bursts, and routes requests cleanly.',
       color: '#4CB8C4',
       presenter_notes: 'P99 latency < 15ms with automatic rate limiting and DDoS protection.',
     },
     {
-      title: `${name} Compute Cluster`,
-      description: 'Stateless containerized service executing domain business logic and workflow pipelines.',
+      title: `${name} App Service`,
+      description: 'Runs your core features, business rules, and day-to-day workflows.',
       color: '#C99A52',
       presenter_notes: 'Horizontal Pod Autoscaler dynamically maintaining target CPU/memory utilization.',
     },
     {
-      title: 'High-Availability State Store',
-      description: 'Multi-AZ persistent database with automated failover and read-replica distribution.',
+      title: 'Primary Database',
+      description: 'Stores important records safely with backup copies ready if one stops.',
       color: '#6E8B5C',
       presenter_notes: 'ACID compliance with synchronous replication across 3 failure domains.',
     },

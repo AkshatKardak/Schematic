@@ -237,7 +237,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                         className={`h-1.5 w-1.5 rounded-full ${
                           hasDescription ? 'bg-olive-success' : 'bg-amber-400'
                         }`}
-                        title={hasDescription ? 'Specification complete' : 'Missing technical description'}
+                        title={hasDescription ? 'Step summary ready' : 'Add a short summary'}
                       />
                     </div>
 
@@ -291,7 +291,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                   {/* Stage Description Textarea */}
                   <textarea
                     {...register(`stages.${idx}.description` as const)}
-                    placeholder="Stage description & latency characteristics..."
+                    placeholder="Stage description..."
                     rows={2}
                     defaultValue={stg.description || ''}
                     className="w-full mt-1.5 font-body text-[11px] text-chalk-line/65 border-none focus:ring-0 bg-transparent resize-none p-0 focus:outline-none leading-relaxed"
