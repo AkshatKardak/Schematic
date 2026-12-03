@@ -5,9 +5,23 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.core.config import settings
+from app.main import create_app
 from app.core.security import create_access_token, decode_token
 from app.websocket_server import ConnectionManager, derive_user_color
+
+
+def _collab_client(override_db=None) -> TestClient:
+    prev = settings.ENABLE_COLLABORATION_API
+    settings.ENABLE_COLLABORATION_API = True
+    try:
+        collab_app = create_app()
+        if override_db is not None:
+            from app.core.deps import get_db
+            collab_app.dependency_overrides[get_db] = override_db
+        return TestClient(collab_app)
+    finally:
+        settings.ENABLE_COLLABORATION_API = prev
 
 
 def test_derive_user_color_is_deterministic():
@@ -22,7 +36,7 @@ def test_derive_user_color_is_deterministic():
 
 
 def test_websocket_rejects_unauthenticated_connection():
-    client = TestClient(app)
+    client = _collab_client()
     # Attempting to connect without token should close with 1008
     with pytest.raises(Exception):
         with client.websocket_connect("/api/v1/ws/scenes/test-scene-1") as websocket:
@@ -31,7 +45,7 @@ def test_websocket_rejects_unauthenticated_connection():
 
 
 def test_websocket_rejects_invalid_token():
-    client = TestClient(app)
+    client = _collab_client()
     with pytest.raises(Exception):
         with client.websocket_connect("/api/v1/ws/scenes/test-scene-1?token=invalid.jwt.token") as websocket:
             websocket.receive_json()
@@ -51,8 +65,7 @@ async def _test_get_db():
 
 
 def test_websocket_accepts_valid_jwt_and_derives_identity_server_side(db: AsyncSession):
-    app.dependency_overrides[get_db] = _test_get_db
-    client = TestClient(app)
+    client = _collab_client(_test_get_db)
     # Register user Alice
     resp = client.post("/api/auth/register", json={
         "email": f"alice_{time.time()}@schematic.io",
@@ -92,8 +105,7 @@ def test_websocket_accepts_valid_jwt_and_derives_identity_server_side(db: AsyncS
 
 
 def test_websocket_rejects_unauthorized_user_for_scene(db: AsyncSession):
-    app.dependency_overrides[get_db] = _test_get_db
-    client = TestClient(app)
+    client = _collab_client(_test_get_db)
     # 1. Register User 1 (Scene Owner)
     unique_ts = int(time.time() * 1000)
     resp1 = client.post("/api/auth/register", json={
@@ -237,7 +249,7 @@ async def test_heartbeat_pruner_cleans_stale_connections():
 
 
 def test_websocket_client_disconnect_before_auth_does_not_crash():
-    client = TestClient(app)
+    client = _collab_client()
     # Connecting without query token enters the 3.0s first_msg auth window.
     # When client disconnects immediately before auth, server handles close safely without 1006 traceback.
     try:

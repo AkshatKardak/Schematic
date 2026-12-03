@@ -99,66 +99,67 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(
-    title="Schematic — Product Explainer Engine API",
-    version="0.1.0",
-    docs_url="/docs",
-    redoc_url="/redoc",
-    lifespan=lifespan,
-)
+def create_app() -> FastAPI:
+    application = FastAPI(
+        title="Schematic — Product Explainer Engine API",
+        version="0.1.0",
+        docs_url="/docs",
+        redoc_url="/redoc",
+        lifespan=lifespan,
+    )
 
-# Authenticated asset downloads (do not serve uploads directory statically for unconfirmed/anonymous access)
-from app.api.assets import download_asset_by_key
-app.add_api_route("/uploads/{s3_key:path}", download_asset_by_key, methods=["GET"], tags=["assets"])
+    # Authenticated asset downloads (do not serve uploads directory statically for unconfirmed/anonymous access)
+    from app.api.assets import download_asset_by_key
+    application.add_api_route("/uploads/{s3_key:path}", download_asset_by_key, methods=["GET"], tags=["assets"])
 
-app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
-app.add_middleware(ApiV1RedirectMiddleware)
-app.add_middleware(StructuredLoggingMiddleware)
+    application.state.limiter = limiter
+    application.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    application.add_middleware(ApiV1RedirectMiddleware)
+    application.add_middleware(StructuredLoggingMiddleware)
 
-allowed_origins = ["http://localhost:5173"]
-if settings is not None:
-    cors_origins = getattr(settings, "BACKEND_CORS_ORIGINS", None)
-    if cors_origins:
-        allowed_origins = cors_origins
+    allowed_origins = ["http://localhost:5173"]
+    if settings is not None:
+        cors_origins = getattr(settings, "BACKEND_CORS_ORIGINS", None)
+        if cors_origins:
+            allowed_origins = cors_origins
 
-if getattr(settings, "ENVIRONMENT", "development") == "production":
-    if "*" in allowed_origins or any(o.strip() == "*" for o in allowed_origins):
-        raise RuntimeError("CRITICAL: Production startup aborted. Wildcard '*' CORS origin is not permitted in production.")
+    if getattr(settings, "ENVIRONMENT", "development") == "production":
+        if "*" in allowed_origins or any(o.strip() == "*" for o in allowed_origins):
+            raise RuntimeError("CRITICAL: Production startup aborted. Wildcard '*' CORS origin is not permitted in production.")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @application.get("/health", tags=["health"])
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @application.get("/metrics", tags=["observability"])
+    async def metrics():
+        from fastapi import Response
+        from app.core.metrics import get_metrics_payload
+        content, content_type = get_metrics_payload()
+        return Response(content=content, media_type=content_type)
+
+    # Mount unified API router (single /api mount)
+    from app.api.router import build_api_router
+    application.include_router(build_api_router(), prefix="/api")
+    if getattr(settings, "ENABLE_LEGACY_ML_MODEL", False):
+        from app.api.ml import router as ml_router
+        application.include_router(ml_router, prefix="/ml", tags=["ml"], include_in_schema=False)
+
+    if getattr(settings, "ENABLE_COLLABORATION_API", False):
+        from app.api.collaboration import websocket_scene_collaboration
+        application.add_api_websocket_route("/api/ws/scenes/{scene_id}", websocket_scene_collaboration)
+        application.add_api_websocket_route("/api/v1/ws/scenes/{scene_id}", websocket_scene_collaboration)
+
+    return application
 
 
-@app.get("/health", tags=["health"])
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.get("/metrics", tags=["observability"])
-async def metrics():
-    from fastapi import Response
-    from app.core.metrics import get_metrics_payload
-    content, content_type = get_metrics_payload()
-    return Response(content=content, media_type=content_type)
-
-
-# Mount unified API router (single /api mount)
-from app.api import api_router
-from app.api.collaboration import websocket_scene_collaboration
-
-app.include_router(api_router, prefix="/api")
-if getattr(settings, "ENABLE_LEGACY_ML_MODEL", False):
-    from app.api.ml import router as ml_router
-    app.include_router(ml_router, prefix="/ml", tags=["ml"], include_in_schema=False)
-
-# WebSocket routes
-app.add_api_websocket_route("/api/ws/scenes/{scene_id}", websocket_scene_collaboration)
-app.add_api_websocket_route("/api/v1/ws/scenes/{scene_id}", websocket_scene_collaboration)
-
+app = create_app()
 logger.info("Schematic API started")

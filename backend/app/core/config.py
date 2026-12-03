@@ -55,6 +55,8 @@ class Settings(BaseSettings):
 
     # Feature flags & deprecated endpoints
     ENABLE_LEGACY_ML_MODEL: bool = False
+    ENABLE_ANALYTICS_API: bool = False
+    ENABLE_COLLABORATION_API: bool = False
     ENABLE_INLINE_AI_FALLBACK: bool = True
 
     # Clerk Authentication

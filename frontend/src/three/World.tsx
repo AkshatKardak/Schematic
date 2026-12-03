@@ -38,12 +38,14 @@ export interface WorldDebugState {
   activeScene: number
   scrollProgress: number
   nodePositions: [number, number, number][]
+  fps?: number
 }
 
 declare global {
   interface Window {
     __SCHEMATIC_PROJECTED_NODES__?: ProjectedNodeScreenInfo[]
     __SCHEMATIC_WORLD_STATE__?: WorldDebugState
+    __SCHEMATIC_ENABLE_FPS_DEBUG__?: boolean
   }
 }
 
@@ -518,6 +520,7 @@ function ContinuousWorldScene({
     scrollProgress: 0,
     nodePositions: Array.from({ length: WORLD_NODE_COUNT }, () => [0, 0, 0]),
   })
+  const fpsAccum = useRef<{ frames: number; lastStamp: number }>({ frames: 0, lastStamp: 0 })
 
   useEffect(() => {
     worldDebugState.current.tier = tierConfig.tier
@@ -528,6 +531,19 @@ function ContinuousWorldScene({
   }, [tierConfig.tier])
 
   useFrame((state, rawDelta) => {
+    if (typeof window !== 'undefined' && window.__SCHEMATIC_ENABLE_FPS_DEBUG__) {
+      const now = performance.now()
+      if (fpsAccum.current.lastStamp === 0) {
+        fpsAccum.current.lastStamp = now
+      }
+      fpsAccum.current.frames += 1
+      const elapsed = now - fpsAccum.current.lastStamp
+      if (elapsed >= 350) {
+        worldDebugState.current.fps = Math.round((fpsAccum.current.frames * 1000) / elapsed * 10) / 10
+        fpsAccum.current.frames = 0
+        fpsAccum.current.lastStamp = now
+      }
+    }
     const delta = clampFrameDelta(rawDelta)
     const time = reducedMotion ? 0 : state.clock.elapsedTime
     const p = reducedMotion ? 1.0 : progressRef.current

@@ -1,9 +1,29 @@
 import pytest
-from httpx import AsyncClient
+import pytest_asyncio
+from httpx import AsyncClient, ASGITransport
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
+from app.core.deps import get_db
+from app.core.limiter import limiter
+from app.main import create_app
+
+
+@pytest_asyncio.fixture
+async def analytics_enabled_client(db: AsyncSession, monkeypatch):
+    monkeypatch.setattr(settings, "ENABLE_ANALYTICS_API", True)
+    test_app = create_app()
+    limiter.enabled = False
+    test_app.dependency_overrides[get_db] = lambda: db
+    async with AsyncClient(
+        transport=ASGITransport(app=test_app), base_url="http://test", follow_redirects=True
+    ) as ac:
+        yield ac
+    test_app.dependency_overrides.clear()
+
 
 @pytest.mark.asyncio
-async def test_full_priority1_vertical_slice(client: AsyncClient):
+async def test_full_priority1_vertical_slice(analytics_enabled_client: AsyncClient):
+    client = analytics_enabled_client
     # 1. Register
     reg_res = await client.post(
         "/api/v1/auth/register",

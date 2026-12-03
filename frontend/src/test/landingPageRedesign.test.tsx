@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, act } from '@testing-library/react'
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Landing from '../pages/Landing'
 import fs from 'fs'
@@ -148,5 +148,39 @@ describe('Landing Page 6-Scene Continuous Narrative', () => {
 
     const footer = container.querySelector('#footer')
     expect(footer?.querySelector('img[src="/Navbar.png"]')).not.toBeNull()
+  })
+
+  it('asserts no projected 3D node centre falls inside the hero headline at 1280x720 or 1440x900', (ctx) => {
+    const viewports = [
+      { width: 1280, height: 720 },
+      { width: 1440, height: 900 },
+    ]
+    const projected = window.__SCHEMATIC_PROJECTED_NODES__
+    if (!projected || projected.length === 0) {
+      // jsdom does not run WebGL rAF loops; full WebGL assertion runs in e2e/hero-corridor.spec.ts
+      ctx.skip()
+      return
+    }
+
+    for (const vp of viewports) {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: vp.width })
+      Object.defineProperty(window, 'innerHeight', { configurable: true, value: vp.height })
+      render(
+        <MemoryRouter>
+          <Landing />
+        </MemoryRouter>
+      )
+      act(() => {
+        fireEvent.click(screen.getByTestId('finish-loader-btn'))
+      })
+      const headline = screen.getByTestId('hero-headline')
+      const rect = headline.getBoundingClientRect()
+      for (const node of projected) {
+        const insideX = node.screenX >= rect.left && node.screenX <= rect.right
+        const insideY = node.screenY >= rect.top && node.screenY <= rect.bottom
+        expect(insideX && insideY).toBe(false)
+      }
+      cleanup()
+    }
   })
 })

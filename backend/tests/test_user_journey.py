@@ -21,11 +21,31 @@ Simulates every action a user takes after logging in:
 19. Version Rollback / Restore
 """
 import pytest
-from httpx import AsyncClient
+import pytest_asyncio
+from httpx import AsyncClient, ASGITransport
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.core.config import settings
+from app.core.deps import get_db
+from app.core.limiter import limiter
+from app.main import create_app
+
+
+@pytest_asyncio.fixture
+async def journey_client(db: AsyncSession, monkeypatch):
+    monkeypatch.setattr(settings, "ENABLE_ANALYTICS_API", True)
+    test_app = create_app()
+    limiter.enabled = False
+    test_app.dependency_overrides[get_db] = lambda: db
+    async with AsyncClient(
+        transport=ASGITransport(app=test_app), base_url="http://test", follow_redirects=True
+    ) as ac:
+        yield ac
+    test_app.dependency_overrides.clear()
 
 
 @pytest.mark.asyncio
-async def test_complete_post_login_user_journey(client: AsyncClient):
+async def test_complete_post_login_user_journey(journey_client: AsyncClient):
+    client = journey_client
     # 1. Register & Login
     user_email = "realuser_journey@schematic.io"
     user_pass = "SecurePass123!#"
