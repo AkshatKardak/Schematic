@@ -9,7 +9,6 @@ import type { Project } from '../lib/types'
 import InlinePulse from '../components/Spinner'
 import SpatialCard from '../components/SpatialCard'
 import AISceneGeneratorModal from '../components/AISceneGeneratorModal'
-import LoginAnimationOverlay from '../components/LoginAnimationOverlay'
 
 const PAGE_SIZE = 20
 
@@ -27,7 +26,79 @@ export default function Dashboard() {
   const [isCreating, setIsCreating] = useState(false)
   const [newProjectName, setNewProjectName] = useState('')
   const [isAIModalOpen, setIsAIModalOpen] = useState(false)
-  const [showAuthAnimation, setShowAuthAnimation] = useState(false)
+  const [ideaPrompt, setIdeaPrompt] = useState('')
+  const [isGeneratingIdea, setIsGeneratingIdea] = useState(false)
+  const [ideaFallbackNotice, setIdeaFallbackNotice] = useState<string | null>(null)
+  const expertView = useUIStore((state) => state.expertView)
+
+  const STORY_IDEA_EXAMPLES = [
+    {
+      label: 'Food delivery',
+      prompt: 'How a dinner delivery goes from hungry diner to kitchen to front door',
+    },
+    {
+      label: 'Clinic booking',
+      prompt: 'How a neighborhood clinic visit gets booked, reminded, and checked in',
+    },
+    {
+      label: 'Online store',
+      prompt: 'How an online store holds stock, charges a card, and ships a box',
+    },
+    {
+      label: 'Online course',
+      prompt: 'How a student watches lessons, turns in homework, and earns a certificate',
+    },
+    {
+      label: 'Event tickets',
+      prompt: 'How concert tickets sell out fairly without double-booking seats',
+    },
+  ]
+
+  const handleGenerateFromIdea = async (customPrompt?: string) => {
+    const promptText = (customPrompt ?? ideaPrompt).trim()
+    if (!promptText || isGeneratingIdea) return
+    setIsGeneratingIdea(true)
+    setIdeaFallbackNotice(null)
+    try {
+      const genRes = await api.post('/ai/generate-story', {
+        prompt: promptText,
+        expert_mode: expertView,
+      })
+      const payload = genRes.data || {}
+      const sceneConfig = payload.scene_config || {}
+      if (payload.used_fallback && payload.notice) {
+        setIdeaFallbackNotice(payload.notice)
+        showToast(payload.notice, 'info')
+      }
+
+      const projRes = await api.post<Project>('/projects', {
+        name: sceneConfig.title || promptText.slice(0, 60),
+        description: sceneConfig.description || 'Interactive 3D visual story',
+      })
+      const newProject = projRes.data
+
+      await api.post(`/projects/${newProject.id}/scenes`, {
+        title: sceneConfig.title,
+        template_type: sceneConfig.narrative_shape === 'hub' ? 'hub_spoke' : 'linear_pipeline',
+        config_json: {
+          template: sceneConfig.narrative_shape === 'hub' ? 'hub_spoke' : 'linear_pipeline',
+          narrative_shape: sceneConfig.narrative_shape || 'journey',
+          story: payload.story,
+          nodes: sceneConfig.nodes || [],
+          edges: sceneConfig.edges || [],
+          stages: sceneConfig.stages || [],
+          theme: { primary: '#A67C3D', background: '#0E2238' },
+        },
+      })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      navigate(`/projects/${newProject.id}/edit`)
+    } catch (err: any) {
+      const msg = err?.response?.data?.detail || err?.message || 'Could not create that story yet'
+      showToast(typeof msg === 'string' ? msg : 'Could not create that story yet', 'error')
+    } finally {
+      setIsGeneratingIdea(false)
+    }
+  }
 
   // 300ms Search Debounce
   useEffect(() => {
@@ -57,8 +128,8 @@ export default function Dashboard() {
   const createProjectMutation = useMutation({
     mutationFn: async (name: string) => {
       const response = await api.post<Project>('/projects', {
-        name: name || 'Untitled Project',
-        description: '3D Schematic Flow Explainer',
+        name: name || 'Untitled Story',
+        description: 'Interactive 3D story',
       })
       return response.data
     },
@@ -121,14 +192,6 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink animate-fade-in">
-      {/* Post-Login GSAP Cinematic Transition Replay */}
-      {showAuthAnimation && (
-        <LoginAnimationOverlay
-          userName={user?.name ?? user?.email ?? 'Architect'}
-          onComplete={() => setShowAuthAnimation(false)}
-        />
-      )}
-
       {/* Top Header */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-chalk-line/10 bg-blueprint-ink/90 px-8 py-4">
         <button
@@ -138,25 +201,13 @@ export default function Dashboard() {
         >
           <span className="text-brass">SCH</span>
           <span className="text-chalk-line">EMATIC</span>
-          <span className="ml-3 rounded border border-brass/30 px-2 py-0.5 font-mono text-[9px] text-brass uppercase tracking-widest">
-            ENGINE
-          </span>
         </button>
 
         <div className="flex items-center gap-4 sm:gap-6">
-          <button
-            type="button"
-            onClick={() => setShowAuthAnimation(true)}
-            className="flex items-center gap-1.5 rounded border border-brass/30 bg-brass/10 px-3 py-1 font-mono text-xs uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-colors"
-            title="Replay post-login GSAP animation"
-          >
-            <span>▶</span> Replay Auth Sequence
-          </button>
-
           <div className="flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-olive-success animate-pulse" />
             <span className="font-mono text-xs uppercase tracking-widest text-chalk-line/60">
-              {user?.name ?? user?.email ?? 'Architect'}
+              {user?.name ?? user?.email ?? 'Storyteller'}
             </span>
           </div>
 
@@ -173,27 +224,88 @@ export default function Dashboard() {
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-8 py-12">
 
+        {/* Prominent Idea-to-Story Prompt Box + Example Story Cards */}
+        <section
+          aria-label="Describe your idea"
+          className="mb-10 rounded border border-brass/30 bg-blueprint-ink/70 p-6 shadow-lg"
+        >
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between mb-4">
+            <div>
+              <h2 className="font-heading text-lg font-bold text-chalk-line">
+                Describe your idea
+              </h2>
+              <p className="font-body text-xs text-chalk-line/60 mt-0.5">
+                Type how your app, shop, clinic, or team works in plain words and watch it become an interactive 3D story.
+              </p>
+            </div>
+            {ideaFallbackNotice && (
+              <span
+                data-testid="fallback-helper-notice"
+                className="inline-flex items-center rounded border border-signal-cyan/35 bg-signal-cyan/10 px-2.5 py-1 font-mono text-[11px] text-signal-cyan"
+              >
+                {ideaFallbackNotice}
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              data-testid="describe-idea-input"
+              placeholder="Describe your idea (e.g. How a local bakery takes orders and delivers warm pastries)"
+              value={ideaPrompt}
+              onChange={(e) => setIdeaPrompt(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleGenerateFromIdea()}
+              className="flex-1 rounded border border-chalk-line/20 bg-blueprint-ink px-4 py-2.5 font-body text-sm text-chalk-line placeholder-chalk-line/35 focus:border-brass focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => handleGenerateFromIdea()}
+              disabled={!ideaPrompt.trim() || isGeneratingIdea}
+              className="rounded bg-signal-cyan px-5 py-2.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-signal-cyan/90 disabled:opacity-45"
+            >
+              {isGeneratingIdea ? 'Building story…' : 'Create 3D Story'}
+            </button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/45 mr-1">
+              Try an example:
+            </span>
+            {STORY_IDEA_EXAMPLES.map((ex) => (
+              <button
+                key={ex.label}
+                type="button"
+                disabled={isGeneratingIdea}
+                onClick={() => {
+                  setIdeaPrompt(ex.prompt)
+                  handleGenerateFromIdea(ex.prompt)
+                }}
+                className="rounded border border-chalk-line/20 bg-blueprint-ink/60 px-3 py-1 font-body text-xs text-chalk-line/80 hover:border-brass/50 hover:text-brass transition-colors disabled:opacity-45"
+              >
+                {ex.label}
+              </button>
+            ))}
+          </div>
+        </section>
+
         {/* Metric Bar */}
-        <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Total Projects</p>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Total Stories</p>
             <p className="mt-1 font-heading text-3xl font-bold text-brass">{projects.length}</p>
           </div>
           <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Active Drafts</p>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Drafts</p>
             <p className="mt-1 font-heading text-3xl font-bold text-chalk-line">
               {projects.filter((p) => p.visibility === 'private').length}
             </p>
           </div>
           <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Published Links</p>
+            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Shared links</p>
             <p className="mt-1 font-heading text-3xl font-bold text-signal-cyan">
               {projects.filter((p) => p.visibility === 'link_shared').length}
             </p>
-          </div>
-          <div className="rounded border border-chalk-line/10 bg-blueprint-ink/40 p-5">
-            <p className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/40">Engine State</p>
-            <p className="mt-1 font-mono text-sm font-semibold text-brass">SPATIAL · 60 FPS</p>
           </div>
         </div>
 
@@ -201,10 +313,10 @@ export default function Dashboard() {
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="font-heading text-3xl font-bold uppercase tracking-tight text-chalk-line">
-              Product Schematics
+              My stories
             </h1>
             <p className="font-body text-xs text-chalk-line/50 mt-1">
-              Select a project to open the 3D canvas workstation.
+              Open a story to edit its steps or share a live interactive link.
             </p>
           </div>
 
@@ -213,7 +325,7 @@ export default function Dashboard() {
             <div className="relative">
               <input
                 type="text"
-                placeholder="Search schematics..."
+                placeholder="Search stories..."
                 value={rawSearch}
                 onChange={(e) => setRawSearch(e.target.value)}
                 className="w-48 sm:w-64 rounded border border-chalk-line/20 bg-blueprint-ink/80 px-3 py-1.5 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:outline-none"
@@ -239,36 +351,36 @@ export default function Dashboard() {
               ))}
             </div>
 
-            {/* AI Generator CTA */}
+            {/* Tell a Story Modal CTA */}
             <button
               type="button"
               onClick={() => setIsAIModalOpen(true)}
               className="flex items-center gap-1.5 rounded border border-brass/40 bg-brass/10 px-4 py-2 font-mono text-xs uppercase tracking-widest text-brass transition-all hover:bg-brass hover:text-blueprint-ink font-bold"
             >
-              <span>✦</span> AI Generator
+              <span>✦</span> Tell a story
             </button>
 
-            {/* New Project CTA */}
+            {/* New Story CTA */}
             <button
               type="button"
               onClick={() => setIsCreating(true)}
               className="rounded bg-brass px-5 py-2 font-mono text-xs uppercase tracking-widest text-blueprint-ink transition-colors hover:bg-polished-brass font-bold"
             >
-              + Create Schematic
+              + New story
             </button>
           </div>
         </div>
 
-        {/* Quick New Project Inline Dialog */}
+        {/* Quick New Story Inline Dialog */}
         {isCreating && (
           <div className="mb-8 rounded border border-brass/40 bg-blueprint-ink/80 p-6 animate-fade-in">
             <h3 className="font-heading text-sm font-bold uppercase tracking-widest text-brass mb-3">
-              Initialize New 3D Flow
+              Create a new story
             </h3>
             <div className="flex gap-4">
               <input
                 type="text"
-                placeholder="Enter schematic title (e.g. Microservice Order Gateway)"
+                placeholder="Story title (e.g. Food delivery from kitchen to door)"
                 value={newProjectName}
                 onChange={(e) => setNewProjectName(e.target.value)}
                 autoFocus
@@ -280,7 +392,7 @@ export default function Dashboard() {
                 disabled={createProjectMutation.isPending}
                 className="rounded bg-brass px-6 py-2 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass disabled:opacity-50"
               >
-                {createProjectMutation.isPending ? 'Initializing...' : 'Confirm'}
+                {createProjectMutation.isPending ? 'Creating...' : 'Confirm'}
               </button>
               <button
                 type="button"
@@ -314,10 +426,10 @@ export default function Dashboard() {
           <div data-testid="projects-error-state" className="flex flex-col items-center justify-center rounded border border-oxide-red/30 bg-blueprint-ink/60 p-12 text-center my-8">
             <div className="h-2.5 w-2.5 rounded-full bg-oxide-red mb-3" />
             <h3 className="font-heading text-base font-bold uppercase tracking-tight text-chalk-line mb-1">
-              Failed to load schematics
+              Could not load your stories
             </h3>
             <p className="font-body text-xs text-chalk-line/60 max-w-sm mb-5">
-              {(error as any)?.response?.data?.detail || (error as any)?.message || 'An error occurred while fetching your projects.'}
+              {(error as any)?.response?.data?.detail || (error as any)?.message || 'An error occurred while fetching your stories.'}
             </p>
             <button
               type="button"
@@ -336,17 +448,17 @@ export default function Dashboard() {
               <span className="text-xl">✦</span>
             </div>
             <h3 className="font-heading text-lg font-bold uppercase tracking-tight text-chalk-line mb-2">
-              No projects yet
+              No stories yet
             </h3>
             <p className="font-body text-xs text-chalk-line/60 max-w-sm mb-6">
-              Get started by creating your first 3D spatial schematic or generate one from documentation using AI.
+              Describe an idea above or create your first interactive 3D story.
             </p>
             <button
               type="button"
               onClick={() => setIsCreating(true)}
               className="rounded bg-brass px-6 py-2.5 font-mono text-xs uppercase tracking-widest text-blueprint-ink font-bold hover:bg-polished-brass transition-colors"
             >
-              + Create Schematic
+              + New story
             </button>
           </div>
         )}
@@ -355,7 +467,7 @@ export default function Dashboard() {
         {!isLoading && !isError && projects.length > 0 && paginatedProjects.length === 0 && (
           <div className="rounded border border-chalk-line/15 bg-blueprint-ink/30 p-10 text-center my-8">
             <p className="font-mono text-xs uppercase tracking-widest text-chalk-line/60">
-              No schematics match the filter criteria
+              No stories match that filter
             </p>
             <button
               type="button"
@@ -384,7 +496,7 @@ export default function Dashboard() {
                     <div className="flex items-center gap-2 mb-2">
                       <span className="h-2 w-2 rounded-full bg-signal-cyan" />
                       <span className="font-mono text-[10px] uppercase tracking-widest text-chalk-line/50">
-                        {project.visibility === 'link_shared' ? 'Public View' : 'Private Draft'}
+                        {project.visibility === 'link_shared' ? 'Shared Link' : 'Draft'}
                       </span>
                     </div>
                     <h3 className="font-heading text-lg font-bold uppercase tracking-tight text-chalk-line">
@@ -409,7 +521,7 @@ export default function Dashboard() {
                 <div className="mt-6 flex items-center justify-between border-t border-chalk-line/10 pt-4 font-mono text-[10px] text-chalk-line/40">
                   <span>Updated {safeFormatDate(project.updated_at)}</span>
                   <span className="text-brass group-hover:translate-x-1 transition-transform">
-                    Launch Studio →
+                    Open Story →
                   </span>
                 </div>
               </SpatialCard>

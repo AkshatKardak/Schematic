@@ -15,6 +15,7 @@ import type { UseFormRegister, UseFormSetValue, UseFormWatch } from 'react-hook-
 import type { StudioStage } from './studioTypes'
 import type { TemplateType, HealthScore, GraphNode } from '../../lib/types'
 import type { InferredConnection } from '../../lib/builderAutomation'
+import { useUIStore } from '../../stores/uiStore'
 
 interface InspectorProps {
   selectedStageIdx: number | null
@@ -72,6 +73,7 @@ export const Inspector: React.FC<InspectorProps> = ({
   onCloseMobile,
   className = '',
 }) => {
+  const expertView = useUIStore((s) => s.expertView)
   const isSelected = selectedStageIdx !== null && selectedStageIdx >= 0 && selectedStageIdx < stages.length
   const currentStage = isSelected ? stages[selectedStageIdx] : null
 
@@ -240,7 +242,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           <div className="space-y-3">
             <div>
               <label className="text-[10px] uppercase tracking-wider text-chalk-line/50 block mb-1">
-                Component Name
+                {expertView ? 'Component Name' : 'Step Title'}
               </label>
               <input
                 key={`title-${selectedStageIdx}`}
@@ -251,7 +253,7 @@ export const Inspector: React.FC<InspectorProps> = ({
                     shouldTouch: true,
                   })
                 }
-                placeholder="Component title"
+                placeholder={expertView ? 'Component title' : 'Step title'}
                 data-testid="inspector-stage-title"
                 className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line font-display text-sm font-semibold focus:border-signal-cyan focus:outline-none"
               />
@@ -259,7 +261,7 @@ export const Inspector: React.FC<InspectorProps> = ({
 
             <div>
               <label className="text-[10px] uppercase tracking-wider text-chalk-line/50 block mb-1">
-                Technical Specification
+                {expertView ? 'Technical Specification' : 'What Happens Here'}
               </label>
               <textarea
                 key={`desc-${selectedStageIdx}`}
@@ -270,7 +272,11 @@ export const Inspector: React.FC<InspectorProps> = ({
                     shouldTouch: true,
                   })
                 }
-                placeholder="Describe role, SLAs, and data contracts..."
+                placeholder={
+                  expertView
+                    ? 'Describe role, SLAs, and data contracts...'
+                    : 'One clear sentence about what happens in this step...'
+                }
                 rows={3}
                 data-testid="inspector-stage-description"
                 className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line font-body text-xs focus:border-signal-cyan focus:outline-none resize-none"
@@ -278,28 +284,30 @@ export const Inspector: React.FC<InspectorProps> = ({
             </div>
           </div>
 
-          {/* Architectural Type Selector */}
-          <div>
-            <label className="text-[10px] uppercase tracking-wider text-chalk-line/50 block mb-1">
-              Component Type
-            </label>
-            <select
-              defaultValue={currentStage.architectural_type || 'Service'}
-              onChange={(e) => setValue(`stages.${selectedStageIdx}.architectural_type`, e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-xs font-mono focus:border-signal-cyan focus:outline-none uppercase"
-            >
-              {TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Architectural Type Selector (Expert View only) */}
+          {expertView && (
+            <div>
+              <label className="text-[10px] uppercase tracking-wider text-chalk-line/50 block mb-1">
+                Component Type
+              </label>
+              <select
+                defaultValue={currentStage.architectural_type || 'Service'}
+                onChange={(e) => setValue(`stages.${selectedStageIdx}.architectural_type`, e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-xs font-mono focus:border-signal-cyan focus:outline-none uppercase"
+              >
+                {TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Color Palette Swatches */}
           <div>
             <label className="text-[10px] uppercase tracking-wider text-chalk-line/50 block mb-1.5">
-              Protocol
+              {expertView ? 'Protocol' : 'Highlight Color'}
             </label>
             <div className="flex items-center gap-2">
               {SWATCHES.map((hex) => {
@@ -420,14 +428,16 @@ export const Inspector: React.FC<InspectorProps> = ({
                         → {targetTitle || 'Node'}
                       </span>
                       <div className="flex items-center gap-2">
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-signal-cyan/15 text-signal-cyan border border-signal-cyan/30">
-                          {e.protocol || 'HTTPS'}
-                        </span>
+                        {expertView && (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded bg-signal-cyan/15 text-signal-cyan border border-signal-cyan/30">
+                            {e.protocol || 'HTTPS'}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => onRemoveConnection(e.originalIndex)}
                           className="text-chalk-line/40 hover:text-oxide-red px-1"
-                          title="Remove conduit"
+                          title="Remove link"
                         >
                           ✕
                         </button>
@@ -455,18 +465,20 @@ export const Inspector: React.FC<InspectorProps> = ({
                     </option>
                   ))}
                 </select>
-                <select
-                  aria-label="Protocol"
-                  value={edgeProtocol}
-                  onChange={(e) => setEdgeProtocol(e.target.value)}
-                  className="w-[74px] shrink-0 px-1.5 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px]"
-                >
-                  {PROTOCOLS.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
+                {expertView && (
+                  <select
+                    aria-label="Protocol"
+                    value={edgeProtocol}
+                    onChange={(e) => setEdgeProtocol(e.target.value)}
+                    className="w-[74px] shrink-0 px-1.5 py-1 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line text-[10px]"
+                  >
+                    {PROTOCOLS.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
               <button
                 type="submit"
@@ -483,32 +495,42 @@ export const Inspector: React.FC<InspectorProps> = ({
           {/* Scene Topology Stats */}
           <div className="space-y-2.5">
             <span className="text-[10px] uppercase tracking-widest text-chalk-line/40 font-bold block">
-              CANONICAL METRICS
+              {expertView ? 'CANONICAL METRICS' : 'STORY OVERVIEW'}
             </span>
             <div className="grid grid-cols-2 gap-2">
               <div className="p-2.5 rounded bg-[#0A1828] border border-chalk-line/15">
-                <span className="text-[9px] text-chalk-line/50 uppercase block">Components</span>
-                <span className="text-base font-bold text-signal-cyan">{stages.length} Nodes</span>
+                <span className="text-[9px] text-chalk-line/50 uppercase block">
+                  {expertView ? 'Components' : 'Chapters'}
+                </span>
+                <span className="text-base font-bold text-signal-cyan">
+                  {stages.length} {expertView ? 'Nodes' : 'Steps'}
+                </span>
               </div>
               <div className="p-2.5 rounded bg-[#0A1828] border border-chalk-line/15">
-                <span className="text-[9px] text-chalk-line/50 uppercase block">Conduits</span>
-                <span className="text-base font-bold text-brass">{connections.length} Edges</span>
+                <span className="text-[9px] text-chalk-line/50 uppercase block">
+                  {expertView ? 'Conduits' : 'Connections'}
+                </span>
+                <span className="text-base font-bold text-brass">
+                  {connections.length} {expertView ? 'Edges' : 'Links'}
+                </span>
               </div>
             </div>
 
-            <div className="p-2.5 rounded bg-[#0A1828] border border-chalk-line/15">
-              <span className="text-[9px] text-chalk-line/50 uppercase block">Topology Pattern</span>
-              <span className="text-xs font-bold text-chalk-line uppercase">
-                {selectedTemplate.replace('_', ' ')}
-              </span>
-            </div>
+            {expertView && (
+              <div className="p-2.5 rounded bg-[#0A1828] border border-chalk-line/15">
+                <span className="text-[9px] text-chalk-line/50 uppercase block">Topology Pattern</span>
+                <span className="text-xs font-bold text-chalk-line uppercase">
+                  {selectedTemplate.replace('_', ' ')}
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Actionable Health Score & Findings (Requirement C.3: Fixes "Score: —") */}
+          {/* Health Score & Findings */}
           <div className="border-t border-chalk-line/15 pt-3 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[10px] uppercase tracking-widest text-brass font-bold">
-                ARCHITECTURE HEALTH
+                {expertView ? 'ARCHITECTURE HEALTH' : 'STORY CHECK'}
               </span>
               <span className="font-bold text-signal-cyan px-2 py-0.5 rounded bg-signal-cyan/15 border border-signal-cyan/30 text-[11px]">
                 {healthData?.score !== undefined ? `${healthData.score}/100` : `${Math.min(95, Math.max(60, stages.length * 15 + 30))}/100`}
@@ -520,10 +542,13 @@ export const Inspector: React.FC<InspectorProps> = ({
               <div className="p-3 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 space-y-2">
                 <div className="flex items-center gap-1.5 font-bold text-[11px]">
                   <span>⚠️</span>
-                  <span>Missing Technical Specs</span>
+                  <span>{expertView ? 'Missing Technical Specs' : 'Missing Step Captions'}</span>
                 </div>
                 <p className="text-[10px] text-amber-200/80 leading-relaxed font-body">
-                  {stages.filter((s) => !s.description || s.description.trim().length === 0).length} stages are missing technical latency and data contract specs.
+                  {stages.filter((s) => !s.description || s.description.trim().length === 0).length}{' '}
+                  {expertView
+                    ? 'stages are missing technical latency and data contract specs.'
+                    : 'steps still need a plain caption explaining what happens.'}
                 </p>
                 <button
                   type="button"

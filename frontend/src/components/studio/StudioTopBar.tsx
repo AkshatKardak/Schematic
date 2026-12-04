@@ -13,6 +13,7 @@
 
 import React, { useState } from 'react'
 import type { TemplateType, HealthScore } from '../../lib/types'
+import { useUIStore } from '../../stores/uiStore'
 import HealthScoreBadge from '../HealthScoreBadge'
 import StatusBadge from '../StatusBadge'
 
@@ -73,6 +74,8 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
   onToggleMobileInspector,
   className = '',
 }) => {
+  const expertView = useUIStore((s) => s.expertView)
+  const toggleExpertView = useUIStore((s) => s.toggleExpertView)
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [localTitle, setLocalTitle] = useState(sceneTitle)
   const [showOverflow, setShowOverflow] = useState(false)
@@ -101,7 +104,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
             SCHEMATIC
           </span>
           <span className="font-mono text-[9px] text-signal-cyan/80 bg-signal-cyan/10 border border-signal-cyan/25 px-1.5 py-0.5 rounded uppercase tracking-widest font-semibold">
-            STUDIO
+            {expertView ? 'STUDIO' : 'EDITOR'}
           </span>
         </button>
 
@@ -149,24 +152,44 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
         )}
       </div>
 
-      {/* Right: Actions, Template Select, Health & Publish */}
+      {/* Right: Expert Toggle, Actions, Health & Publish */}
       <div className="flex items-center gap-2 sm:gap-2.5">
-        {/* Template Selector Dropdown */}
-        <select
-          value={selectedTemplate}
-          onChange={(e) => onSelectTemplate(e.target.value as TemplateType)}
-          className="font-mono text-[11px] uppercase tracking-wider bg-[#0E2238] border border-chalk-line/20 rounded px-2 py-1 text-chalk-line focus:border-signal-cyan focus:outline-none hidden sm:inline-block"
-          aria-label="Select topology pattern"
+        {/* Single Expert View Toggle (off by default) */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={expertView}
+          data-testid="expert-view-toggle"
+          onClick={toggleExpertView}
+          className={`hidden sm:inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider px-2 py-1 rounded border transition-colors ${
+            expertView
+              ? 'border-brass bg-brass/20 text-brass font-bold'
+              : 'border-chalk-line/20 bg-[#0E2238] text-chalk-line/65 hover:text-white'
+          }`}
+          title="Show technical layout and protocol controls"
         >
-          {templates.map((t) => (
-            <option key={t} value={t}>
-              {t.replace(/_/g, ' ')}
-            </option>
-          ))}
-        </select>
+          <span>{expertView ? '✓' : '○'}</span>
+          <span>Expert view</span>
+        </button>
+
+        {/* Template Selector Dropdown (Expert View only) */}
+        {expertView && (
+          <select
+            value={selectedTemplate}
+            onChange={(e) => onSelectTemplate(e.target.value as TemplateType)}
+            className="font-mono text-[11px] uppercase tracking-wider bg-[#0E2238] border border-chalk-line/20 rounded px-2 py-1 text-chalk-line focus:border-signal-cyan focus:outline-none hidden sm:inline-block"
+            aria-label="Select topology pattern"
+          >
+            {templates.map((t) => (
+              <option key={t} value={t}>
+                {t.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </select>
+        )}
 
         {/* Health Score Badge with finding summary */}
-        <div title={healthData?.score !== undefined ? `Health Score: ${healthData.score}/100` : 'Health Score calculated from stages'}>
+        <div title={healthData?.score !== undefined ? `Health Score: ${healthData.score}/100` : 'Story completeness score'}>
           <HealthScoreBadge health={healthData} isLoading={isHealthLoading} />
         </div>
 
@@ -177,7 +200,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
           className="font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 bg-signal-cyan/15 border border-signal-cyan/40 text-signal-cyan rounded hover:bg-signal-cyan hover:text-blueprint-ink transition-all font-bold shadow-sm hidden md:flex items-center gap-1.5"
         >
           <span className="w-1.5 h-1.5 rounded-full bg-signal-cyan animate-pulse" />
-          ✦ Copilot
+          ✦ {expertView ? 'Copilot' : 'Ask Helper'}
         </button>
 
         {/* AI Generator Button */}
@@ -186,7 +209,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
           onClick={onOpenGeneratorModal}
           className="font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 bg-brass/15 border border-brass/40 text-brass rounded hover:bg-brass hover:text-blueprint-ink transition-all font-bold shadow-sm hidden md:inline-block"
         >
-          ✦ AI Gen
+          ✦ {expertView ? 'AI Gen' : 'New Idea'}
         </button>
 
         {/* Primary Desktop Action Buttons */}
@@ -196,7 +219,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
             onClick={onOpenDocsModal}
             className="font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 bg-[#0E2238] border border-chalk-line/20 text-chalk-line/80 rounded hover:border-chalk-line/40 hover:text-white transition-colors"
           >
-            Draft Docs
+            {expertView ? 'Draft Docs' : 'Summary'}
           </button>
           <button
             type="button"

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
+import { useUIStore } from '../stores/uiStore'
 import type { Project } from '../lib/types'
 import {
   convertGeneratedConfigToSceneConfig,
@@ -48,7 +49,26 @@ export interface GeneratedSceneConfig {
   template?: string
 }
 
-const EXAMPLE_PROMPTS = [
+const STORY_EXAMPLE_PROMPTS = [
+  {
+    title: 'Dinner Delivery to Your Door',
+    prompt: 'How a dinner delivery goes from hungry diner to restaurant kitchen to driver at the door.',
+  },
+  {
+    title: 'Family Clinic Booking',
+    prompt: 'How a patient books a morning clinic appointment, gets reminded, and checks in.',
+  },
+  {
+    title: 'Online Boutique Orders',
+    prompt: 'How an online store holds stock, charges a card safely, and ships a box.',
+  },
+  {
+    title: 'Team Purchase Approvals',
+    prompt: 'How a team request gets reviewed, signed off by a manager, and paid.',
+  },
+]
+
+const EXPERT_EXAMPLE_PROMPTS = [
   {
     title: 'IoT Sensor Mesh to Cloud Lake',
     prompt: 'Show a real-time data flow from 100 edge sensors to an MQTT broker, through a Flink stream transformer, landing in InfluxDB with Grafana visualization.',
@@ -56,14 +76,6 @@ const EXAMPLE_PROMPTS = [
   {
     title: 'Zero-Trust OAuth & JWT Auth Pipeline',
     prompt: 'Create an enterprise authentication flow with client browser challenge, WAF inspection, RS256 token signing gateway, and Redis session store.',
-  },
-  {
-    title: 'E-Commerce Autonomous Order Logistics',
-    prompt: 'Model an automated fulfillment pipeline from checkout click, warehouse robotic picking, packing quality verification, and carrier dispatch.',
-  },
-  {
-    title: 'LLM Inference & Moderation Guardrail',
-    prompt: 'Demonstrate user query routing through input safety filters, GPU token streaming cluster, and output sanitation stage.',
   },
 ]
 
@@ -76,10 +88,12 @@ export default function AISceneGeneratorModal({
   onApplied,
 }: AISceneGeneratorModalProps) {
   const navigate = useNavigate()
+  const expertView = useUIStore((s) => s.expertView)
   const [prompt, setPrompt] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const [isApplying, setIsApplying] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null)
   const [preview, setPreview] = useState<GeneratedSceneConfig | null>(null)
   const [applyMode, setApplyMode] = useState<'replace_scene' | 'append_stages' | 'create_new_scene'>('replace_scene')
   const [activeSceneId, setActiveSceneId] = useState<string | null>(sceneId || null)
@@ -119,31 +133,41 @@ export default function AISceneGeneratorModal({
     if (!prompt.trim()) return
     setIsGenerating(true)
     setError(null)
+    setFallbackNotice(null)
     try {
-      const res = await api.post<{ scene_config: GeneratedSceneConfig }>('/ai/generate-scene', {
+      const res = await api.post<{
+        scene_config: GeneratedSceneConfig
+        used_fallback?: boolean
+        notice?: string | null
+      }>('/ai/generate-scene', {
         prompt: prompt.trim(),
         project_id: projectId,
+        expert_mode: expertView,
       })
       setPreview(res.data.scene_config)
+      if (res.data.used_fallback && res.data.notice) {
+        setFallbackNotice(res.data.notice)
+      }
     } catch (err: any) {
-      setError(err?.response?.data?.detail || 'Failed to generate scene with Gemini AI. Falling back to local synthesizer.')
-      // Synthetic fallback preview
+      setError(err?.response?.data?.detail || null)
+      setFallbackNotice('Made with the backup helper')
+      // Local fallback preview
       setPreview({
-        title: 'Architectural Data Pipeline',
-        description: 'Auto-synthesized 3D spatial node workflow based on prompt input.',
+        title: 'Your Visual Story',
+        description: 'Step-by-step story built cleanly from your description.',
         nodes: [
-          { id: 'n1', label: 'Ingress Source', type: 'client', position: [-8, 0, 0], color: '#4CB8C4' },
-          { id: 'n2', label: 'Core Processor', type: 'service', position: [0, 2, -8], color: '#A67C3D' },
-          { id: 'n3', label: 'Output Lake', type: 'database', position: [8, -1, -16], color: '#6E8B5C' },
+          { id: 'n1', label: 'Person Starts', type: 'person', position: [-8, 0, 0], color: '#4CB8C4' },
+          { id: 'n2', label: 'Helper Checks', type: 'brain', position: [0, 2, -8], color: '#A67C3D' },
+          { id: 'n3', label: 'Record Vault', type: 'vault', position: [8, -1, -16], color: '#6E8B5C' },
         ],
         edges: [
-          { from_node: 'n1', to_node: 'n2', label: 'Payload', animated: true },
-          { from_node: 'n2', to_node: 'n3', label: 'Commit', animated: true },
+          { from_node: 'n1', to_node: 'n2', label: 'Request', animated: true },
+          { from_node: 'n2', to_node: 'n3', label: 'Saved entry', animated: true },
         ],
         stages: [
-          { id: 's1', title: 'Ingestion', description: 'Stream packet reception from client edge.', order: 1, focus_node_ids: ['n1'] },
-          { id: 's2', title: 'Transformation', description: 'Real-time schema mapping and enrichment.', order: 2, focus_node_ids: ['n2'] },
-          { id: 's3', title: 'Finality', description: 'Persistent state commit to storage cluster.', order: 3, focus_node_ids: ['n3'] },
+          { id: 's1', title: 'Starting Step', description: 'A visitor opens the app and submits their request.', order: 1, focus_node_ids: ['n1'] },
+          { id: 's2', title: 'Checking Details', description: 'The helper verifies every detail before continuing.', order: 2, focus_node_ids: ['n2'] },
+          { id: 's3', title: 'Saving Safely', description: 'Confirmed details are stored neatly in the record book.', order: 3, focus_node_ids: ['n3'] },
         ],
       })
     } finally {
@@ -251,10 +275,10 @@ export default function AISceneGeneratorModal({
             </div>
             <div>
               <h2 id="ai-modal-title" className="font-heading text-lg font-bold uppercase tracking-tight text-chalk-line">
-                AI-Assisted Scene Generator
+                {expertView ? 'Architecture Generator' : 'Tell a 3D Story'}
               </h2>
               <p className="font-mono text-[10px] uppercase tracking-widest text-brass">
-                POWERED BY GOOGLE GEMINI
+                {expertView ? 'EXPERT TOPOLOGY BUILDER' : 'PLAIN ENGLISH STORY BUILDER'}
               </p>
             </div>
           </div>
@@ -271,10 +295,10 @@ export default function AISceneGeneratorModal({
         {/* Examples dropdown */}
         <div className="mt-4">
           <label className="block font-mono text-[10px] uppercase tracking-widest text-chalk-line/60 mb-1.5">
-            Quick Architecture Templates
+            {expertView ? 'Quick Architecture Templates' : 'Quick Story Ideas'}
           </label>
           <div className="flex flex-wrap gap-2">
-            {EXAMPLE_PROMPTS.map((ex, idx) => (
+            {(expertView ? EXPERT_EXAMPLE_PROMPTS : STORY_EXAMPLE_PROMPTS).map((ex, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -290,7 +314,7 @@ export default function AISceneGeneratorModal({
         {/* Textarea */}
         <div className="mt-4">
           <label htmlFor="ai-prompt-input" className="block font-mono text-[10px] uppercase tracking-widest text-chalk-line/60 mb-1.5">
-            Natural Language Architecture Description
+            {expertView ? 'Technical Specification Prompt' : 'Describe your idea'}
           </label>
           <textarea
             id="ai-prompt-input"
@@ -298,12 +322,21 @@ export default function AISceneGeneratorModal({
             rows={3}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="e.g. Show a high-frequency trading matching engine with order book gateway, memory ring-buffer, and ledger finality..."
+            placeholder={
+              expertView
+                ? 'e.g. Multi-region payment service with queue worker and relational ledger...'
+                : 'e.g. How a local clinic books morning appointments, reminds patients, and checks them in...'
+            }
             className="w-full rounded border border-chalk-line/20 bg-blueprint-ink/80 p-3 font-mono text-xs text-chalk-line placeholder-chalk-line/30 focus:border-brass focus:outline-none"
           />
         </div>
 
-        {/* Error message */}
+        {/* Notice & Error message */}
+        {fallbackNotice && (
+          <p className="mt-2 font-mono text-[11px] text-signal-cyan" data-testid="modal-fallback-notice">
+            {fallbackNotice}
+          </p>
+        )}
         {error && (
           <p role="alert" className="mt-2 font-mono text-[11px] text-oxide-red">
             {error}
@@ -314,7 +347,7 @@ export default function AISceneGeneratorModal({
         {isGenerating && (
           <div className="mt-4 rounded border border-brass/20 bg-brass/5 p-4 text-center animate-pulse" aria-live="polite">
             <p className="font-mono text-xs text-brass uppercase tracking-widest">
-              Synthesizing 3D Spatial Topology & Nodes...
+              {expertView ? 'Building 3D Topology...' : 'Building Your 3D Story...'}
             </p>
           </div>
         )}
@@ -338,15 +371,21 @@ export default function AISceneGeneratorModal({
             <div className="mt-3 grid grid-cols-3 gap-2 border-t border-chalk-line/10 pt-3 text-center">
               <div className="rounded bg-blueprint-ink/40 p-2">
                 <span className="block font-heading text-lg font-bold text-brass">{preview.nodes.length}</span>
-                <span className="font-mono text-[9px] uppercase text-chalk-line/50">Nodes</span>
+                <span className="font-mono text-[9px] uppercase text-chalk-line/50">
+                  {expertView ? 'Nodes' : 'Characters'}
+                </span>
               </div>
               <div className="rounded bg-blueprint-ink/40 p-2">
                 <span className="block font-heading text-lg font-bold text-signal-cyan">{preview.edges.length}</span>
-                <span className="font-mono text-[9px] uppercase text-chalk-line/50">Vector Edges</span>
+                <span className="font-mono text-[9px] uppercase text-chalk-line/50">
+                  {expertView ? 'Edges' : 'Connections'}
+                </span>
               </div>
               <div className="rounded bg-blueprint-ink/40 p-2">
                 <span className="block font-heading text-lg font-bold text-chalk-line">{preview.stages.length}</span>
-                <span className="font-mono text-[9px] uppercase text-chalk-line/50">Story Stages</span>
+                <span className="font-mono text-[9px] uppercase text-chalk-line/50">
+                  {expertView ? 'Stages' : 'Chapters'}
+                </span>
               </div>
             </div>
 

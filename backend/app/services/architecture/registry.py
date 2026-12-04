@@ -118,10 +118,10 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
             },
             {
                 "id": "session_cache",
-                "label": "Session Cache",
+                "label": "Remembers who signed in",
                 "node_type": "cache",
                 "redundancy": 1,
-                "description": "Keeps active logins fast without hitting the main database",
+                "description": "Keeps active logins fast without re-asking every click",
             },
         ],
         "edges": [
@@ -174,7 +174,7 @@ CAPABILITY_OPTIONS: dict[str, dict[str, Any]] = {
         "nodes": [
             {
                 "id": "alert_queue",
-                "label": "Alert Queue",
+                "label": "Alerts Waiting to Send",
                 "node_type": "queue",
                 "redundancy": 2,
                 "description": "Holds outgoing alerts so slow email delivery never delays users",

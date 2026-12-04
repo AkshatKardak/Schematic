@@ -405,17 +405,22 @@ export default function SceneBuilder() {
       setSelectedTemplate(template)
 
       try {
-        const res = await api.post<{ scene_config: any }>('/ai/generate-scene', {
+        const expertMode = useUIStore.getState().expertView
+        const res = await api.post<{ scene_config: any; used_fallback?: boolean; notice?: string | null }>('/ai/generate-scene', {
           prompt: input,
           project_id: id,
+          expert_mode: expertMode,
         })
         const config = res.data?.scene_config
         if (config?.stages && config.stages.length > 0) {
           const newStages = config.stages.map((s: any, idx: number) => ({
-            title: s.title || `Stage ${idx + 1}`,
+            id: s.id,
+            title: s.title || `Step ${idx + 1}`,
             description: s.description || inferTechnicalDescription(s.title || '', idx, config.stages.length),
             color: idx === 0 ? '#4CB8C4' : idx % 2 === 1 ? '#A67C3D' : '#6E8B5C',
             presenter_notes: inferPresenterNotes(s.title || ''),
+            focus_node_ids: Array.isArray(s.focus_node_ids) ? s.focus_node_ids : undefined,
+            camera_keyframe: s.camera_keyframe,
           }))
           replace(newStages)
           reset({ stages: newStages })
@@ -423,7 +428,11 @@ export default function SceneBuilder() {
             setCustomConnections(config.edges.map((e: any) => ({ from: e.from_node, to: e.to_node })))
           }
           setActiveIdx(0)
-          showToast(`✦ Generated ${newStages.length} stages and layout in one shot!`, 'success')
+          if (res.data?.used_fallback && res.data?.notice) {
+            showToast(res.data.notice, 'info')
+          } else {
+            showToast(`✦ Generated ${newStages.length} stages and layout in one shot!`, 'success')
+          }
           setIsOneBoxGenerating(false)
           return
         }

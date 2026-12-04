@@ -11,6 +11,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import type { UseFieldArrayReturn, UseFormRegister, UseFormWatch } from 'react-hook-form'
 import type { LeftRailTab, StudioStage } from './studioTypes'
+import { useUIStore } from '../../stores/uiStore'
 
 interface LeftRailProps {
   fields: { id: string }[]
@@ -59,6 +60,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<LeftRailTab>('stages')
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
+  const expertView = useUIStore((s) => s.expertView)
   const prevStagesLenRef = useRef(stages.length)
 
   // Return to Stages tab cleanly once async stages populate
@@ -149,7 +151,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                 : 'hover:text-chalk-line'
             }`}
           >
-            STAGES ({stages.length})
+            {expertView ? `STAGES (${stages.length})` : `CHAPTERS (${stages.length})`}
           </button>
           <button
             type="button"
@@ -184,7 +186,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
           {/* Action Toolbar above Stages List */}
           <div className="p-3 border-b border-chalk-line/15 flex items-center justify-between bg-[#07121E]">
             <span className="font-mono text-xs uppercase tracking-widest text-chalk-line/60 font-semibold">
-              Stages ({stages.length})
+              {expertView ? `Stages (${stages.length})` : `Chapters (${stages.length})`}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -192,7 +194,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                 data-testid="auto-describe-btn"
                 onClick={onAutoDescribe}
                 className="font-mono text-[10px] text-signal-cyan hover:text-cyan-300 font-bold uppercase transition-colors flex items-center gap-1"
-                title="Fill missing titles and descriptions with technical specifications"
+                title={expertView ? 'Fill missing titles and technical descriptions' : 'Fill missing step captions automatically'}
               >
                 <span>✦</span> Auto-Describe
               </button>
@@ -202,7 +204,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                 onClick={onAddStage}
                 className="font-mono text-xs text-brass hover:text-polished-brass font-bold uppercase transition-colors"
               >
-                + Add Stage
+                {expertView ? '+ Add Stage' : '+ Add Step'}
               </button>
             </div>
           </div>
@@ -323,41 +325,52 @@ export const LeftRail: React.FC<LeftRailProps> = ({
             {isAdvancedOpen && (
               <div className="p-3 border-t border-chalk-line/10 bg-[#06111C] space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[9px] text-chalk-line/60 uppercase">System Prompt / Spec</span>
-                  <div className="flex rounded bg-[#0A1624] border border-chalk-line/15 p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setOneBoxMode('prompt')}
-                      className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
-                        oneBoxMode === 'prompt' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
-                      }`}
-                    >
-                      Prompt
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setOneBoxMode('url_spec')}
-                      className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
-                        oneBoxMode === 'url_spec' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
-                      }`}
-                    >
-                      Spec / URL
-                    </button>
-                  </div>
+                  <span className="font-mono text-[9px] text-chalk-line/60 uppercase">
+                    {expertView ? 'System Prompt / Spec' : 'Describe Your Idea'}
+                  </span>
+                  {expertView && (
+                    <div className="flex rounded bg-[#0A1624] border border-chalk-line/15 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setOneBoxMode('prompt')}
+                        className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                          oneBoxMode === 'prompt' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
+                        }`}
+                      >
+                        Prompt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOneBoxMode('url_spec')}
+                        className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                          oneBoxMode === 'url_spec' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60'
+                        }`}
+                      >
+                        Spec / URL
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {oneBoxMode === 'prompt' ? (
+                {oneBoxMode === 'prompt' || !expertView ? (
                   <>
                     <textarea
                       data-testid="one-box-prompt-input"
                       value={oneBoxPrompt}
                       onChange={(e) => setOneBoxPrompt(e.target.value)}
-                      placeholder="Describe architecture in one box..."
+                      placeholder={
+                        expertView
+                          ? 'Describe architecture in one box...'
+                          : 'Describe your idea in everyday words...'
+                      }
                       rows={2}
                       className="w-full px-2.5 py-1.5 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-body text-xs focus:border-signal-cyan focus:outline-none resize-none"
                     />
                     <div className="flex flex-wrap gap-1">
-                      {['Event-Driven Streaming', 'Zero-Trust Microservices', 'CQRS'].map((chip) => (
+                      {(expertView
+                        ? ['Event-Driven Streaming', 'Zero-Trust Microservices', 'CQRS']
+                        : ['Dinner delivery', 'Clinic booking', 'Online store']
+                      ).map((chip) => (
                         <button
                           key={chip}
                           type="button"
@@ -387,7 +400,7 @@ export const LeftRail: React.FC<LeftRailProps> = ({
                   onClick={onOneBoxGenerate}
                   className="w-full py-1.5 px-3 rounded font-mono text-[11px] uppercase tracking-widest font-bold bg-signal-cyan text-blueprint-ink hover:bg-signal-cyan/90 disabled:opacity-40 transition-all flex items-center justify-center gap-1.5 shadow-[0_0_12px_rgba(76,184,196,0.2)]"
                 >
-                  {isOneBoxGenerating ? '⚙ Synthesizing…' : '✦ Generate Scene'}
+                  {isOneBoxGenerating ? 'Building story…' : expertView ? '✦ Generate Scene' : '✦ Build Story'}
                 </button>
               </div>
             )}
@@ -400,52 +413,63 @@ export const LeftRail: React.FC<LeftRailProps> = ({
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           <div className="flex items-center justify-between border-b border-chalk-line/15 pb-2">
             <span className="font-mono text-xs uppercase tracking-wider font-bold text-brass">
-              ✦ ONE-BOX GENERATOR
+              ✦ {expertView ? 'ONE-BOX GENERATOR' : 'DESCRIBE YOUR STORY'}
             </span>
-            <div className="flex rounded bg-[#0A1624] border border-chalk-line/15 p-0.5">
-              <button
-                type="button"
-                onClick={() => setOneBoxMode('prompt')}
-                className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
-                  oneBoxMode === 'prompt' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
-                }`}
-              >
-                Prompt
-              </button>
-              <button
-                type="button"
-                onClick={() => setOneBoxMode('url_spec')}
-                className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
-                  oneBoxMode === 'url_spec' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
-                }`}
-              >
-                Spec / URL
-              </button>
-            </div>
+            {expertView && (
+              <div className="flex rounded bg-[#0A1624] border border-chalk-line/15 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setOneBoxMode('prompt')}
+                  className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                    oneBoxMode === 'prompt' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
+                  }`}
+                >
+                  Prompt
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOneBoxMode('url_spec')}
+                  className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider rounded font-bold transition-colors ${
+                    oneBoxMode === 'url_spec' ? 'bg-brass text-blueprint-ink' : 'text-chalk-line/60 hover:text-chalk-line'
+                  }`}
+                >
+                  Spec / URL
+                </button>
+              </div>
+            )}
           </div>
 
-          {oneBoxMode === 'prompt' ? (
+          {oneBoxMode === 'prompt' || !expertView ? (
             <div className="space-y-3">
               <label className="block font-mono text-[10px] text-chalk-line/60 uppercase">
-                Describe Distributed Architecture
+                {expertView ? 'Describe Distributed Architecture' : 'Describe Your Idea'}
               </label>
               <textarea
                 data-testid="one-box-prompt-input"
                 value={oneBoxPrompt}
                 onChange={(e) => setOneBoxPrompt(e.target.value)}
-                placeholder="Describe architecture in one box (e.g. Real-time payment processing with Redis cache & Kafka queue)..."
+                placeholder={
+                  expertView
+                    ? 'Describe architecture in one box (e.g. Real-time payment processing with Redis cache & Kafka queue)...'
+                    : 'Tell us what happens (e.g. How a local clinic books visits, sends reminders, and checks patients in)...'
+                }
                 rows={5}
                 className="w-full px-3 py-2 rounded bg-[#0A1624] border border-chalk-line/20 text-chalk-line placeholder:text-chalk-line/30 font-body text-xs focus:border-signal-cyan focus:outline-none resize-none"
               />
               <div className="space-y-1.5">
-                <span className="font-mono text-[9px] text-chalk-line/40 uppercase block">Preset Topologies:</span>
+                <span className="font-mono text-[9px] text-chalk-line/40 uppercase block">
+                  {expertView ? 'Preset Topologies:' : 'Example Stories:'}
+                </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {[
-                    'Event-Driven Streaming',
-                    'Zero-Trust Microservices',
-                    'CQRS Event Sourcing',
-                    'Serverless Edge',
-                  ].map((chip) => (
+                  {(expertView
+                    ? [
+                        'Event-Driven Streaming',
+                        'Zero-Trust Microservices',
+                        'CQRS Event Sourcing',
+                        'Serverless Edge',
+                      ]
+                    : ['Food delivery', 'Clinic booking', 'Online store', 'Event tickets']
+                  ).map((chip) => (
                     <button
                       key={chip}
                       type="button"

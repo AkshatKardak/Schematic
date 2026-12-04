@@ -33,6 +33,9 @@ interface UIState {
   // Manual GPU tier override for 3D World ('high' | 'mid' | 'low' | null)
   tierOverride: PerformanceTier | null
 
+  // Single Expert View toggle across editor & generator (off by default for everyday users)
+  expertView: boolean
+
   // Interactive landing controls synced with the continuous 3D world
   breakItNodeIdx: number
   activeTemplatePreset: number
@@ -43,6 +46,8 @@ interface UIState {
   toggleSidebar: () => void
   setSidebarOpen: (v: boolean) => void
   setTierOverride: (tier: PerformanceTier | null) => void
+  setExpertView: (v: boolean) => void
+  toggleExpertView: () => void
   setBreakItNodeIdx: (idx: number) => void
   setActiveTemplatePreset: (idx: number) => void
 
@@ -61,12 +66,15 @@ export const useUIStore = create<UIState>((set) => ({
   isIntroActive: true,
   toasts: [],
   tierOverride: null,
+  expertView: false,
   breakItNodeIdx: 2,
   activeTemplatePreset: 0,
 
   setLoading: (v) => set({ isLoading: v }),
   setIntroActive: (v) => set({ isIntroActive: v }),
   setTierOverride: (tier) => set({ tierOverride: tier }),
+  setExpertView: (v) => set({ expertView: v }),
+  toggleExpertView: () => set((s) => ({ expertView: !s.expertView })),
   setBreakItNodeIdx: (idx) => set({ breakItNodeIdx: idx }),
   setActiveTemplatePreset: (idx) => set({ activeTemplatePreset: idx }),
 

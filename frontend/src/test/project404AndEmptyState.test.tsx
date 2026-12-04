@@ -112,8 +112,8 @@ describe('Fix 17: Project Empty State, Failed Create, and 404 Navigation', () =>
       expect(screen.getByTestId('empty-projects-state')).toBeDefined()
     })
 
-    expect(screen.getByText(/no projects yet/i)).toBeDefined()
-    const createButtons = screen.getAllByRole('button', { name: /\+ create schematic/i })
+    expect(screen.getByText(/no stories yet/i)).toBeDefined()
+    const createButtons = screen.getAllByRole('button', { name: /\+ new story/i })
     expect(createButtons.length).toBeGreaterThanOrEqual(1)
 
     // Assert that NONE of the hardcoded mock projects (101, 102, 103) exist
@@ -149,11 +149,11 @@ describe('Fix 17: Project Empty State, Failed Create, and 404 Navigation', () =>
       expect(screen.getByTestId('empty-projects-state')).toBeDefined()
     })
 
-    const createButtons = screen.getAllByRole('button', { name: /\+ create schematic/i })
+    const createButtons = screen.getAllByRole('button', { name: /\+ new story/i })
     fireEvent.click(createButtons[0])
 
-    // Fill in project name and submit
-    const input = screen.getByPlaceholderText(/enter schematic title/i)
+    // Fill in story name and submit
+    const input = screen.getByPlaceholderText(/story title/i)
     fireEvent.change(input, { target: { value: 'Fault Tolerant Mesh' } })
 
     const confirmBtn = screen.getByRole('button', { name: /confirm/i })
@@ -163,7 +163,7 @@ describe('Fix 17: Project Empty State, Failed Create, and 404 Navigation', () =>
     await waitFor(() => {
       expect(mockedApiPost).toHaveBeenCalledWith('/projects', {
         name: 'Fault Tolerant Mesh',
-        description: '3D Schematic Flow Explainer',
+        description: 'Interactive 3D story',
       })
     })
 

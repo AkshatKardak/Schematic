@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import Inspector from '../components/studio/Inspector'
 import LeftRail from '../components/studio/LeftRail'
 import type { StudioStage } from '../components/studio/studioTypes'
+import { useUIStore } from '../stores/uiStore'
 
 const noopRegister = ((name: string) => ({
   name,
@@ -160,10 +161,20 @@ describe('Inspector Conduits Node-ID Resolution', () => {
       />
     )
 
-    expect(screen.getByText('Component Type')).toBeTruthy()
-    expect(screen.getByText('Protocol')).toBeTruthy()
+    expect(screen.getByText('Highlight Color')).toBeTruthy()
+    expect(screen.queryByText('Component Type')).toBeNull()
     expect(screen.queryByText('Architectural Archetype')).toBeNull()
     expect(screen.queryByText('Protocol / Status Tone')).toBeNull()
+
+    // Toggle Expert view ON -> Component Type and Protocol controls become available
+    act(() => {
+      useUIStore.setState({ expertView: true })
+    })
+    expect(screen.getByText('Component Type')).toBeTruthy()
+    expect(screen.getByText('Protocol')).toBeTruthy()
+    act(() => {
+      useUIStore.setState({ expertView: false })
+    })
 
     const { container } = render(
       <LeftRail
