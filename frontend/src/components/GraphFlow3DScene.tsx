@@ -11,12 +11,23 @@
  * 7. Instant static render for prefers-reduced-motion.
  */
 
-import { useMemo, useRef, useEffect } from 'react'
+import { useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Line, Html } from '@react-three/drei'
+import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import useReducedMotion from '../hooks/useReducedMotion'
 import { clampFrameDelta } from '../lib/motion'
+import { detectPerformanceTier, TIER_CONFIGS } from '../three/performanceTier'
+import {
+  resolveActorKind,
+  resolveChapterAction,
+  computeActionTransform,
+  type ActorKind,
+  type ChapterAction,
+  type ActionTransformState,
+} from '../lib/storyMotion'
+import { ActorSculpture } from './three/ActorMesh'
 import {
   computeSugiyamaLayout3D,
   deriveDynamicCameraKeyframes,
@@ -39,11 +50,17 @@ interface GraphFlow3DSceneProps {
   edges?: GraphEdge[]
 }
 
+const tempViewerVecA = new THREE.Vector3()
+
 function StageCameraController({
+  keyframes,
+  activeIdx,
   targetPos,
   targetLookAt,
   reducedMotion,
 }: {
+  keyframes: { pos: THREE.Vector3; tgt: THREE.Vector3 }[]
+  activeIdx: number
   targetPos: THREE.Vector3
   targetLookAt: THREE.Vector3
   reducedMotion: boolean
@@ -52,6 +69,13 @@ function StageCameraController({
   const curPos = useRef(targetPos.clone())
   const curTgt = useRef(targetLookAt.clone())
   const initialized = useRef(false)
+
+  const pathSpline = useMemo(() => {
+    if (!keyframes || keyframes.length < 2) return null
+    return new THREE.CatmullRomCurve3(keyframes.map((k) => k.pos.clone()))
+  }, [keyframes])
+
+  const progressRef = useRef(keyframes.length > 1 ? Math.min(1, Math.max(0, activeIdx / (keyframes.length - 1))) : 0)
 
   useFrame((_, rawDelta) => {
     if (reducedMotion) {
@@ -67,13 +91,150 @@ function StageCameraController({
       initialized.current = true
     }
 
-    curPos.current.lerp(targetPos, Math.min(1, delta * 5))
+    if (pathSpline && keyframes.length > 1) {
+      const targetU = Math.min(1, Math.max(0, activeIdx / (keyframes.length - 1)))
+      progressRef.current += (targetU - progressRef.current) * Math.min(1, delta * 3.5)
+      pathSpline.getPointAt(progressRef.current, tempViewerVecA)
+      curPos.current.lerp(tempViewerVecA, Math.min(1, delta * 5))
+    } else {
+      curPos.current.lerp(targetPos, Math.min(1, delta * 5))
+    }
+
     curTgt.current.lerp(targetLookAt, Math.min(1, delta * 5))
     camera.position.copy(curPos.current)
     camera.lookAt(curTgt.current)
   })
 
   return null
+}
+
+function ViewerActorNode({
+  id,
+  index,
+  basePos,
+  label,
+  color,
+  kind,
+  action,
+  isFocused,
+  isNearFocused,
+  totalNodes,
+  reducedMotion,
+  onSelect,
+}: {
+  id: string
+  index: number
+  basePos: [number, number, number]
+  label: string
+  color: string
+  kind: ActorKind
+  action: ChapterAction
+  isFocused: boolean
+  isNearFocused: boolean
+  totalNodes: number
+  reducedMotion: boolean
+  onSelect: () => void
+}) {
+  const groupRef = useRef<THREE.Group>(null)
+  const cageRef = useRef<THREE.Group>(null)
+  const coreMatRef = useRef<THREE.MeshStandardMaterial>(null)
+  const actionRef = useRef<ActionTransformState>({
+    offsetX: 0,
+    offsetY: 0,
+    offsetZ: 0,
+    rotX: 0,
+    rotY: 0,
+    rotZ: 0,
+    scaleMul: 1,
+    emissiveMul: 0.7,
+  })
+  const startTimeRef = useRef(typeof performance !== 'undefined' ? performance.now() : 0)
+
+  useFrame((state, rawDelta) => {
+    if (!groupRef.current) return
+    const delta = clampFrameDelta(rawDelta)
+
+    if (reducedMotion) {
+      computeActionTransform(action, 0, isFocused, true, actionRef.current)
+      groupRef.current.position.set(
+        basePos[0] + actionRef.current.offsetX,
+        basePos[1] + actionRef.current.offsetY,
+        basePos[2] + actionRef.current.offsetZ
+      )
+      groupRef.current.rotation.set(
+        actionRef.current.rotX,
+        actionRef.current.rotY,
+        actionRef.current.rotZ
+      )
+      groupRef.current.scale.setScalar(actionRef.current.scaleMul)
+      if (coreMatRef.current) {
+        coreMatRef.current.emissiveIntensity = isFocused ? 1.45 : 0.2
+      }
+      return
+    }
+
+    const elapsed = state.clock.getElapsedTime()
+    const revealElapsed = Math.max(0, (typeof performance !== 'undefined' ? performance.now() : 0) - startTimeRef.current - index * 55)
+    const revealT = Math.min(1, revealElapsed / 420)
+    const easeOut = 1 - Math.pow(1 - revealT, 3)
+
+    computeActionTransform(action, elapsed + index * 0.45, isFocused, false, actionRef.current)
+    const a = actionRef.current
+
+    groupRef.current.position.set(
+      basePos[0] + a.offsetX,
+      basePos[1] - 0.5 * (1 - easeOut) + a.offsetY,
+      basePos[2] + a.offsetZ
+    )
+    groupRef.current.rotation.set(a.rotX, a.rotY, a.rotZ)
+    groupRef.current.scale.setScalar((0.01 + 0.99 * easeOut) * a.scaleMul)
+
+    if (cageRef.current) {
+      cageRef.current.rotation.y += delta * (isFocused ? 0.5 : 0.15)
+    }
+    if (coreMatRef.current) {
+      coreMatRef.current.emissiveIntensity = isFocused ? a.emissiveMul : 0.2 * a.emissiveMul
+    }
+  })
+
+  return (
+    <group ref={groupRef} key={id} position={basePos} onClick={onSelect}>
+      <ActorSculpture
+        kind={kind}
+        color={color}
+        emissiveIntensity={isFocused ? 1.4 : 0.2}
+        wireframeOpacity={isFocused ? 0.92 : 0.25}
+        coreMatRef={coreMatRef}
+        cageRef={cageRef}
+      />
+
+      {isFocused && (
+        <mesh rotation={[Math.PI / 3, 0, 0]}>
+          <torusGeometry args={[0.7, 0.03, 8, 24]} />
+          <meshBasicMaterial color="#C9D6E3" transparent opacity={0.6} />
+        </mesh>
+      )}
+
+      <Html position={[0, 0.92, 0]} center distanceFactor={12}>
+        <div
+          className={`pointer-events-none px-2 py-0.5 rounded border whitespace-nowrap transition-all duration-300 ${
+            isFocused
+              ? 'bg-blueprint-ink/90 border-signal-cyan text-signal-cyan shadow-[0_0_15px_rgba(76,184,196,0.5)] opacity-100'
+              : isNearFocused || totalNodes <= 7
+              ? 'bg-blueprint-ink/60 border-chalk-line/15 text-chalk-line/60 opacity-75'
+              : 'opacity-0 scale-95 border-transparent'
+          }`}
+        >
+          <div className="font-mono text-[8px] uppercase tracking-widest text-brass font-bold">
+            {String(index + 1).padStart(2, '0')}
+          </div>
+          <div className="font-display text-[10px] font-semibold text-chalk-line truncate max-w-[125px]">
+            {label}
+          </div>
+        </div>
+      </Html>
+    </group>
+  )
 }
 
 function TravelingPacket({
@@ -110,15 +271,32 @@ function TravelingPacket({
 
 export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nodes, edges }: GraphFlow3DSceneProps) {
   const reducedMotion = useReducedMotion()
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768
+  const tierConfig = useMemo(
+    () => TIER_CONFIGS[detectPerformanceTier({ isMobile, reducedMotion })],
+    [isMobile, reducedMotion]
+  )
+  const hasWebGL =
+    typeof window !== 'undefined' &&
+    typeof WebGLRenderingContext !== 'undefined' &&
+    Boolean(window.navigator) &&
+    !/jsdom/i.test(window.navigator.userAgent || '')
 
   // 1. Prioritize first-class graph nodes & edges; fall back to stages only for legacy scenes
-  const { gNodes, gEdges, gStages } = useMemo(() => {
+  const { gNodes, gEdges, gStages, nodeActionById } = useMemo(() => {
+    const actionMap = new Map<string, ChapterAction>()
     if (nodes && nodes.length > 0) {
-      const firstClassNodes: GraphNodeInput[] = nodes.map((n) => ({
-        id: n.id,
-        label: n.label,
-        type: n.node_type,
-      }))
+      const firstClassNodes: GraphNodeInput[] = nodes.map((n) => {
+        const kind = (n.meta?.kind as string | undefined) || n.node_type
+        if (n.meta?.action) {
+          actionMap.set(n.id, resolveChapterAction(String(n.meta.action)))
+        }
+        return {
+          id: n.id,
+          label: n.label,
+          type: kind,
+        }
+      })
       const firstClassEdges: GraphEdgeInput[] = (edges ?? []).map((e) => ({
         id: e.id,
         from: e.from_node_id,
@@ -133,7 +311,7 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
         description: st.description ?? undefined,
         focusNodeIds: ('focus_node_ids' in st && Array.isArray(st.focus_node_ids)) ? st.focus_node_ids : undefined,
       }))
-      return { gNodes: firstClassNodes, gEdges: firstClassEdges, gStages: firstClassStages }
+      return { gNodes: firstClassNodes, gEdges: firstClassEdges, gStages: firstClassStages, nodeActionById: actionMap }
     }
 
     const rawNodes: GraphNodeInput[] = []
@@ -195,7 +373,7 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
       })
     }
 
-    return { gNodes: rawNodes, gEdges: rawEdges, gStages: rawStages }
+    return { gNodes: rawNodes, gEdges: rawEdges, gStages: rawStages, nodeActionById: actionMap }
   }, [stages, nodes, edges])
 
   // 2. Compute Sugiyama 3D Layout & Dynamic Camera Keyframes
@@ -211,17 +389,25 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
     return { layout: res, keyframes: kfs }
   }, [gNodes, gEdges, gStages])
 
-  // Active keyframe camera coordinates
+  // Active keyframe camera coordinates & active stage action
   const activeKeyframe = keyframes[Math.min(activeIdx, keyframes.length - 1)] || keyframes[0]
+  const activeStageObj = stages[Math.min(activeIdx, stages.length - 1)]
+  const activeStageAction = resolveChapterAction(
+    activeStageObj && 'camera_keyframe' in activeStageObj && activeStageObj.camera_keyframe && typeof activeStageObj.camera_keyframe === 'object'
+      ? (activeStageObj.camera_keyframe as Record<string, unknown>).action as string | undefined
+      : undefined,
+    activeIdx,
+    activeStageObj?.title
+  )
   const targetCamPos = activeKeyframe?.pos || new THREE.Vector3(0, 4, 12)
   const targetCamLook = activeKeyframe?.tgt || new THREE.Vector3(0, 0, 0)
 
   return (
     <Canvas
       frameloop={reducedMotion ? 'demand' : 'always'}
-      dpr={[1, 1.5]}
+      dpr={tierConfig.dpr}
       camera={{ position: [0, 4, 12], fov: 48 }}
-      gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+      gl={{ alpha: true, antialias: tierConfig.antialias, powerPreference: 'high-performance' }}
     >
       <ambientLight intensity={0.65} />
       <directionalLight position={[10, 15, 10]} intensity={1.1} />
@@ -230,79 +416,45 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
       {/* Grid Floor */}
       <gridHelper args={[40, 40, '#4CB8C4', '#1A334E']} position={[0, -2, 0]} />
 
-      {/* Smooth Dynamic Camera Orbiting Active Stage */}
+      {/* Smooth Dynamic Catmull-Rom Camera Orbiting Active Stage */}
       <StageCameraController
+        keyframes={keyframes}
+        activeIdx={activeIdx}
         targetPos={targetCamPos}
         targetLookAt={targetCamLook}
         reducedMotion={reducedMotion}
       />
 
-      {/* Sugiyama Positioned 3D Nodes */}
+      {/* Iconic Positioned 3D Story Sculptures */}
       {layout.nodes.map((node, i) => {
         const focusedSet = activeKeyframe?.focusNodeIds
         const isFocused = focusedSet && focusedSet.size > 0 ? focusedSet.has(node.id) : i === activeIdx
-        const isDimmed = !isFocused
+        const kind = resolveActorKind(node.type, node.label)
+        const action = isFocused
+          ? activeStageAction
+          : nodeActionById.get(node.id) || resolveChapterAction(undefined, i, node.label)
 
         return (
-          <group
+          <ViewerActorNode
             key={node.id}
-            position={node.pos}
-            onClick={() => onSelectStage?.(i)}
-          >
-            {/* Outer Wireframe Cage */}
-            <mesh>
-              <boxGeometry args={[0.75, 0.75, 0.75]} />
-              <meshBasicMaterial
-                color={node.color}
-                wireframe
-                transparent
-                opacity={isFocused ? 0.95 : 0.25}
-              />
-            </mesh>
-
-            {/* Inner Core */}
-            <mesh>
-              <boxGeometry args={[0.45, 0.45, 0.45]} />
-              <meshStandardMaterial
-                color={node.color}
-                emissive={node.color}
-                emissiveIntensity={isFocused ? 1.5 : 0.15}
-                roughness={0.2}
-                metalness={0.8}
-              />
-            </mesh>
-
-            {/* Focused Node Orbiting Ring */}
-            {isFocused && (
-              <mesh rotation={[Math.PI / 3, 0, 0]}>
-                <torusGeometry args={[0.7, 0.03, 8, 24]} />
-                <meshBasicMaterial color="#C9D6E3" transparent opacity={0.6} />
-              </mesh>
-            )}
-
-            {/* 3D Billboard Label */}
-            <Html position={[0, 0.85, 0]} center distanceFactor={12}>
-              <div
-                className={`pointer-events-none px-2 py-0.5 rounded border whitespace-nowrap transition-all duration-300 ${
-                  isFocused
-                    ? 'bg-blueprint-ink/90 border-signal-cyan text-signal-cyan shadow-[0_0_15px_rgba(76,184,196,0.5)]'
-                    : 'bg-blueprint-ink/60 border-chalk-line/15 text-chalk-line/50 opacity-60'
-                }`}
-              >
-                <div className="font-mono text-[8px] uppercase tracking-widest text-brass font-bold">
-                  STAGE 0{i + 1}
-                </div>
-                <div className="font-display text-[10px] font-semibold text-chalk-line truncate max-w-[120px]">
-                  {node.label}
-                </div>
-              </div>
-            </Html>
-          </group>
+            id={node.id}
+            index={i}
+            basePos={node.pos}
+            label={node.label}
+            color={node.color}
+            kind={kind}
+            action={action}
+            isFocused={isFocused}
+            isNearFocused={Math.abs(i - activeIdx) <= 1}
+            totalNodes={layout.nodes.length}
+            reducedMotion={reducedMotion}
+            onSelect={() => onSelectStage?.(i)}
+          />
         )
       })}
 
       {/* Positioned Protocol Conduits, Packets & Async Queue Rings */}
-      {layout.edges.map((edge, i) => {
+      {layout.edges.map((edge) => {
         const mid: [number, number, number] = [
           (edge.p1[0] + edge.p2[0]) / 2,
           (edge.p1[1] + edge.p2[1]) / 2 + 0.08,
@@ -338,6 +490,13 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
           </group>
         )
       })}
+
+      {/* Selective Bloom gated to high tier */}
+      {hasWebGL && tierConfig.bloom && (
+        <EffectComposer multisampling={0}>
+          <Bloom mipmapBlur luminanceThreshold={0.85} intensity={0.55} />
+        </EffectComposer>
+      )}
     </Canvas>
   )
 }

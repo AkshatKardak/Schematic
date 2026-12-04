@@ -9,6 +9,7 @@
 import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Line, OrbitControls, Html } from '@react-three/drei'
+import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import * as THREE from 'three'
 import type { TemplateType } from '../../lib/types'
@@ -21,6 +22,16 @@ import {
 } from '../../lib/graphLayout3D'
 import useReducedMotion from '../../hooks/useReducedMotion'
 import type { ChaosState } from '../ChaosControlDeck'
+import { detectPerformanceTier, TIER_CONFIGS } from '../../three/performanceTier'
+import {
+  resolveActorKind,
+  resolveChapterAction,
+  computeActionTransform,
+  type ActorKind,
+  type ChapterAction,
+  type ActionTransformState,
+} from '../../lib/storyMotion'
+import { ActorSculpture } from '../three/ActorMesh'
 import {
   computeCameraFit,
   computeEntranceDelay,
@@ -120,8 +131,28 @@ const tempVec3B = new THREE.Vector3()
 const tempColorA = new THREE.Color()
 const tempObject3D = new THREE.Object3D()
 
+interface CanvasStageInput {
+  id?: string
+  title: string
+  description?: string
+  color?: string
+  node_id?: string
+  focus_node_ids?: string[]
+  camera_keyframe?: Record<string, unknown> | null
+  action?: string
+  kind?: string
+}
+
+interface CanvasNodeInput {
+  id: string
+  label: string
+  node_type?: string
+  meta?: Record<string, unknown>
+}
+
 interface CanvasViewportProps {
-  stages: { id?: string; title: string; description?: string; color?: string }[]
+  stages: CanvasStageInput[]
+  nodes?: CanvasNodeInput[]
   activeIdx: number
   onSelectStage: (idx: number) => void
   selectedTemplate: TemplateType
@@ -133,10 +164,6 @@ interface CanvasViewportProps {
   className?: string
 }
 
-/**
- * 3D Stage Node Mesh with wireframe cage, luminous chassis core,
- * entrance stagger, idle float, emissive breathing, radar finding sweep, and LOD label.
- */
 function StageNodeMesh({
   pos,
   stageIndex,
@@ -144,7 +171,10 @@ function StageNodeMesh({
   stageCount,
   title,
   description,
+  kind,
+  action,
   isActive,
+  isNearActive,
   isFailed,
   isHighlighted,
   color,
@@ -157,7 +187,10 @@ function StageNodeMesh({
   stageCount: number
   title: string
   description?: string
+  kind: ActorKind
+  action: ChapterAction
   isActive: boolean
+  isNearActive: boolean
   isFailed: boolean
   isHighlighted?: boolean
   color: string
@@ -174,6 +207,16 @@ function StageNodeMesh({
 
   const [isHovered, setIsHovered] = useState(false)
   const hoverScaleRef = useRef(1.0)
+  const actionStateRef = useRef<ActionTransformState>({
+    offsetX: 0,
+    offsetY: 0,
+    offsetZ: 0,
+    rotX: 0,
+    rotY: 0,
+    rotZ: 0,
+    scaleMul: 1,
+    emissiveMul: 0.7,
+  })
 
   // Track per-node entrance animation time keyed on stageId
   const nodeAnimRef = useRef<{ id: string; startTime: number; failStartTime: number | null }>({
@@ -224,11 +267,23 @@ function StageNodeMesh({
   useFrame((state, delta) => {
     if (!groupRef.current) return
 
+    const effectiveAction: ChapterAction = isFailed ? 'fails' : action
+
     if (reducedMotion) {
-      groupRef.current.position.set(pos[0], pos[1], pos[2])
-      groupRef.current.scale.set(1, 1, 1)
+      computeActionTransform(effectiveAction, 0, isActive, true, actionStateRef.current)
+      groupRef.current.position.set(
+        pos[0] + actionStateRef.current.offsetX,
+        pos[1] + actionStateRef.current.offsetY,
+        pos[2] + actionStateRef.current.offsetZ
+      )
+      groupRef.current.rotation.set(
+        actionStateRef.current.rotX,
+        actionStateRef.current.rotY,
+        actionStateRef.current.rotZ
+      )
+      groupRef.current.scale.setScalar(actionStateRef.current.scaleMul)
       if (coreMatRef.current) {
-        coreMatRef.current.emissiveIntensity = isHighlighted ? 1.6 : isActive ? 0.9 : 0.25
+        coreMatRef.current.emissiveIntensity = isHighlighted ? 1.6 : isActive ? 0.95 : 0.28
       }
       return
     }
@@ -244,8 +299,10 @@ function StageNodeMesh({
     const entranceScale = MOTION.entrance.startScale + (1 - MOTION.entrance.startScale) * easeOut
     const entranceYOffset = MOTION.entrance.startYOffset * (1 - easeOut)
 
-    // 2. Idle life: vertical sine float
+    // 2. Idle life & Action procedural choreography (9 distinct actions)
     const floatOffsetY = computeFloatOffset(stageIndex, elapsedSeconds, MOTION.idle.floatAmplitude, MOTION.idle.floatPeriod)
+    computeActionTransform(effectiveAction, elapsedSeconds + stageIndex * 0.4, isActive, false, actionStateRef.current)
+    const act = actionStateRef.current
 
     // 3. Failure jitter
     let jitterX = 0
@@ -263,11 +320,16 @@ function StageNodeMesh({
     const hoverLerpSpeed = delta / (MOTION.hover.durationMs / 1000)
     hoverScaleRef.current += (targetHover - hoverScaleRef.current) * Math.min(1, hoverLerpSpeed * 6)
 
-    const finalScale = entranceScale * hoverScaleRef.current
-    groupRef.current.position.set(pos[0] + jitterX, pos[1] + entranceYOffset + floatOffsetY, pos[2] + jitterZ)
+    const finalScale = entranceScale * hoverScaleRef.current * act.scaleMul
+    groupRef.current.position.set(
+      pos[0] + jitterX + act.offsetX,
+      pos[1] + entranceYOffset + floatOffsetY + act.offsetY,
+      pos[2] + jitterZ + act.offsetZ
+    )
+    groupRef.current.rotation.set(act.rotX, act.rotY, act.rotZ)
     groupRef.current.scale.set(finalScale, finalScale, finalScale)
 
-    // 5. Cage 3-axis rotation
+    // 5. Orbital cage rotation
     if (cageRef.current) {
       const rotSpeed = delta * (isActive || isHighlighted ? MOTION.idle.cageRotationActive : MOTION.idle.cageRotationIdle)
       cageRef.current.rotation.x += rotSpeed * MOTION.idle.cageAxisMultipliers[0]
@@ -275,18 +337,17 @@ function StageNodeMesh({
       cageRef.current.rotation.z += rotSpeed * MOTION.idle.cageAxisMultipliers[2]
     }
 
-    // 6. Core chassis emissive breathing / flicker / boost
+    // 6. Core emissive breathing / flicker / boost
     if (coreMatRef.current) {
       if (isFailed) {
         const flick = 1.0 + 0.6 * Math.sin(elapsedSeconds * MOTION.failure.flickerFreq * Math.PI * 2) * Math.cos(elapsedSeconds * 7.5)
         coreMatRef.current.emissiveIntensity = Math.min(MOTION.failure.flickerMax, Math.max(MOTION.failure.flickerMin, flick))
       } else if (isActive) {
-        const breath = MOTION.active.emissiveMin + (MOTION.active.emissiveMax - MOTION.active.emissiveMin) * (0.5 + 0.5 * Math.sin(elapsedSeconds * MOTION.active.emissiveFreq * Math.PI * 2))
-        coreMatRef.current.emissiveIntensity = breath * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
+        coreMatRef.current.emissiveIntensity = act.emissiveMul * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
       } else if (isHighlighted) {
         coreMatRef.current.emissiveIntensity = 1.6 * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
       } else {
-        coreMatRef.current.emissiveIntensity = 0.25 * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
+        coreMatRef.current.emissiveIntensity = 0.28 * act.emissiveMul * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
       }
     }
 
@@ -328,29 +389,15 @@ function StageNodeMesh({
         if (typeof document !== 'undefined') document.body.style.cursor = ''
       }}
     >
-      {/* Outer Rotating Wireframe Cage */}
-      <mesh ref={cageRef}>
-        <boxGeometry args={[0.72, 0.72, 0.72]} />
-        <meshBasicMaterial
-          color={nodeColor}
-          wireframe
-          transparent
-          opacity={isActive || isHighlighted ? 0.95 : 0.45}
-        />
-      </mesh>
-
-      {/* Inner Solid Chassis Core */}
-      <mesh>
-        <boxGeometry args={[0.42, 0.42, 0.42]} />
-        <meshStandardMaterial
-          ref={coreMatRef}
-          color={nodeColor}
-          emissive={nodeColor}
-          emissiveIntensity={isHighlighted ? 1.6 : isActive ? 0.9 : 0.25}
-          roughness={0.25}
-          metalness={0.8}
-        />
-      </mesh>
+      {/* Iconic Low-Poly 3D Sculpture keyed by actor kind */}
+      <ActorSculpture
+        kind={kind}
+        color={nodeColor}
+        emissiveIntensity={isHighlighted ? 1.5 : isActive ? 0.95 : 0.28}
+        wireframeOpacity={isActive || isHighlighted ? 0.92 : 0.42}
+        coreMatRef={coreMatRef}
+        cageRef={cageRef as unknown as React.Ref<THREE.Group>}
+      />
 
       {/* Core Glow Halo (Additive Sprite/Plane) */}
       <mesh>
@@ -394,19 +441,21 @@ function StageNodeMesh({
         </mesh>
       )}
 
-      {/* Floating 3D HTML Billboard Label */}
-      <Html position={[0, 0.85, 0]} center distanceFactor={10} zIndexRange={[100, 0]}>
+      {/* Floating 3D HTML Billboard Label (kept mounted to avoid portal unmount races, dimmed when crowded) */}
+      <Html position={[0, 0.92, 0]} center distanceFactor={11} zIndexRange={[80, 0]}>
         <div
           onClick={(e) => {
             e.stopPropagation()
             onClick()
           }}
           title={description ? `${title} — ${description}` : title}
-          className={`cursor-pointer px-2.5 py-1.5 rounded-sm border whitespace-nowrap select-none group transition-opacity duration-300 ${
-            labelVisible ? 'opacity-100' : 'opacity-0'
+          className={`cursor-pointer px-2 py-1 rounded-sm border whitespace-nowrap select-none group transition-opacity duration-300 ${
+            labelVisible && (isActive || isNearActive || isHighlighted || stageCount <= 6)
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none'
           } ${
             isHighlighted
-              ? 'bg-red-950/95 border-red-500 text-red-300 shadow-[0_0_20px_rgba(217,65,93,0.8)] animate-pulse'
+              ? 'bg-red-950/95 border-red-500 text-red-300 shadow-[0_0_20px_rgba(217,65,93,0.8)]'
               : isActive
               ? 'bg-[#081726]/95 border-signal-cyan text-signal-cyan shadow-[0_0_15px_rgba(76,184,196,0.5)] ring-1 ring-signal-cyan/40'
               : 'bg-[#081524]/85 border-chalk-line/20 text-chalk-line/80 hover:border-chalk-line/40 hover:text-white'
@@ -414,21 +463,21 @@ function StageNodeMesh({
         >
           <div className="flex items-center justify-between gap-2 mb-0.5">
             <span className="font-mono text-[9px] uppercase tracking-widest text-brass font-bold">
-              0{stageIndex + 1}
+              {String(stageIndex + 1).padStart(2, '0')}
             </span>
             {isActive && <span className="w-1.5 h-1.5 rounded-full bg-signal-cyan animate-pulse" />}
           </div>
-          <div className="font-display text-[11px] font-semibold text-chalk-line whitespace-normal line-clamp-2 max-w-[190px] leading-tight">
+          <div className="font-display text-[11px] font-semibold text-chalk-line truncate max-w-[140px] leading-tight">
             {title || `Stage ${stageIndex + 1}`}
           </div>
           {isHighlighted && (
             <div className="font-mono text-[8px] uppercase tracking-wider text-red-400 font-bold mt-0.5">
-              ⚠️ RADAR FINDING
+              Needs attention
             </div>
           )}
           {isFailed && (
-            <div className="font-mono text-[8px] uppercase tracking-wider text-oxide-red font-bold animate-pulse mt-0.5">
-              ⚡ SIMULATED OUTAGE
+            <div className="font-mono text-[8px] uppercase tracking-wider text-oxide-red font-bold mt-0.5">
+              Hiccup test
             </div>
           )}
         </div>
@@ -734,12 +783,16 @@ function CameraRig({
   zoomAction,
   resetTrigger,
   reducedMotion,
+  stagePositions,
+  activeIdx,
 }: {
   fitResult: ReturnType<typeof computeCameraFit>
   fitTrigger: number
   zoomAction: { type: 'in' | 'out'; count: number }
   resetTrigger: number
   reducedMotion: boolean
+  stagePositions: [number, number, number][]
+  activeIdx: number
 }) {
   let camera: any = null
   try {
@@ -751,8 +804,18 @@ function CameraRig({
   const controlsRef = useRef<OrbitControlsImpl>(null)
 
   const targetPosRef = useRef<[number, number, number]>([...fitResult.position])
+  const targetLookRef = useRef<[number, number, number]>([...fitResult.center])
   const introActiveRef = useRef(!reducedMotion)
   const introStartRef = useRef(typeof performance !== 'undefined' ? performance.now() : 0)
+
+  // Catmull-Rom cinematic camera rail built across all chapters/stages
+  const splineCurve = useMemo(() => {
+    if (!stagePositions || stagePositions.length < 2) return null
+    const pts = stagePositions.map(
+      (p, i) => new THREE.Vector3(p[0], p[1] + 2.8 + (i % 2) * 0.5, p[2] + 6.4)
+    )
+    return new THREE.CatmullRomCurve3(pts)
+  }, [stagePositions])
 
   // On mount: start 1.35x further out for intro dolly if not reduced motion
   useEffect(() => {
@@ -774,9 +837,10 @@ function CameraRig({
     introStartRef.current = typeof performance !== 'undefined' ? performance.now() : 0
   }, [])
 
-  // Auto-fit to bounding box whenever triggered or nodes change
+  // Auto-fit when graph layout changes
   useEffect(() => {
     targetPosRef.current = [...fitResult.position]
+    targetLookRef.current = [...fitResult.center]
     if (!camera) return
     if (controlsRef.current) {
       controlsRef.current.target.set(...fitResult.center)
@@ -787,6 +851,24 @@ function CameraRig({
       if (camera.lookAt) camera.lookAt(...fitResult.center)
     }
   }, [fitTrigger, fitResult, camera, reducedMotion])
+
+  // Follow active chapter smoothly along Catmull-Rom path when selected
+  useEffect(() => {
+    if (!splineCurve || activeIdx < 0 || activeIdx >= stagePositions.length) return
+    const u = stagePositions.length > 1 ? activeIdx / (stagePositions.length - 1) : 0
+    splineCurve.getPointAt(u, tempVec3A)
+    const lookPt = stagePositions[activeIdx]
+    targetPosRef.current = [tempVec3A.x, tempVec3A.y, tempVec3A.z]
+    targetLookRef.current = [lookPt[0], lookPt[1], lookPt[2]]
+    if (reducedMotion && camera?.position?.set) {
+      camera.position.set(...targetPosRef.current)
+      camera.lookAt?.(...targetLookRef.current)
+    }
+    if (controlsRef.current) {
+      controlsRef.current.target.set(...targetLookRef.current)
+      controlsRef.current.update()
+    }
+  }, [activeIdx, splineCurve, stagePositions, camera, reducedMotion])
 
   // Reset Camera View
   useEffect(() => {
@@ -848,6 +930,7 @@ function CameraRig({
 
 export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   stages,
+  nodes = [],
   activeIdx,
   onSelectStage,
   selectedTemplate,
@@ -865,6 +948,23 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const [zoomAction, setZoomAction] = useState<{ type: 'in' | 'out'; count: number }>({ type: 'in', count: 0 })
 
   const stageCount = stages.length
+  const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768
+  const tierConfig = useMemo(() => {
+    const tier = detectPerformanceTier({ isMobile, reducedMotion })
+    return TIER_CONFIGS[tier]
+  }, [isMobile, reducedMotion])
+
+  const hasWebGL =
+    typeof window !== 'undefined' &&
+    typeof WebGLRenderingContext !== 'undefined' &&
+    Boolean(window.navigator) &&
+    !/jsdom/i.test(window.navigator.userAgent || '')
+
+  const nodeById = useMemo(() => {
+    const map = new Map<string, CanvasNodeInput>()
+    for (const n of nodes) map.set(n.id, n)
+    return map
+  }, [nodes])
 
   // Sugiyama 3D Layout calculation when template is DAG or when explicit connections exist
   const sugiyamaPositions = useMemo(() => {
@@ -1035,6 +1135,21 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         />
       )}
 
+      {/* Legible Chapter Caption Overlay (Bottom Right, clear of rails & minimap) */}
+      {stageCount > 0 && activeIdx >= 0 && stages[activeIdx]?.description && (
+        <div
+          className="pointer-events-none absolute bottom-4 right-4 z-20 max-w-xs sm:max-w-sm rounded-sm border border-signal-cyan/35 bg-[#081524]/92 px-3.5 py-2.5 shadow-xl backdrop-blur-sm"
+          data-testid="chapter-caption-overlay"
+        >
+          <div className="font-mono text-[9px] uppercase tracking-widest text-brass font-bold mb-0.5">
+            Step {activeIdx + 1} of {stageCount}
+          </div>
+          <p className="font-body text-[11px] text-chalk-line/90 line-clamp-2 leading-relaxed">
+            {stages[activeIdx].description}
+          </p>
+        </div>
+      )}
+
       {/* Empty State when no stages exist */}
       {stageCount === 0 && (
         <div className="absolute inset-0 z-10 flex items-center justify-center p-6 bg-[#050C16]/90">
@@ -1072,12 +1187,12 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
 
       {/* 3D WebGL Canvas */}
       <Canvas
-        dpr={[1, 1.5]}
-        gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+        dpr={tierConfig.dpr}
+        gl={{ alpha: true, antialias: tierConfig.antialias, powerPreference: 'high-performance' }}
         camera={{ position: cameraFit.position, fov: cameraFit.fov }}
       >
-        <ambientLight intensity={0.65} />
-        <directionalLight position={[12, 16, 12]} intensity={1.3} />
+        <ambientLight intensity={0.68} />
+        <directionalLight position={[12, 16, 12]} intensity={1.35} />
         <pointLight position={[-10, -10, -10]} intensity={0.4} color="#4CB8C4" />
 
         {/* Distance Fog: Nodes naturally recede into blueprint dark background */}
@@ -1094,20 +1209,37 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           />
         )}
 
-        {/* Camera Rig & Orbit Controls with Auto-Fit */}
+        {/* Camera Rig & Orbit Controls with Catmull-Rom gliding */}
         <CameraRig
           fitResult={cameraFit}
           fitTrigger={fitTrigger}
           zoomAction={zoomAction}
           resetTrigger={resetTrigger}
           reducedMotion={reducedMotion}
+          stagePositions={positions}
+          activeIdx={activeIdx}
         />
 
-        {/* 3D Nodes */}
+        {/* 3D Actor Sculptures */}
         {positions.map((pos, i) => {
+          const stg = stages[i]
           const isFailed = chaosState.nodeFailed && i === activeIdx
-          const stageId = stages[i]?.id || `stage_${i}`
-          const isHighlighted = highlightedNodeIds?.includes(stageId) || highlightedNodeIds?.includes(stages[i]?.title)
+          const stageId = stg?.id || `stage_${i}`
+          const isHighlighted = highlightedNodeIds?.includes(stageId) || highlightedNodeIds?.includes(stg?.title)
+          const linkedNode =
+            (stg?.node_id && nodeById.get(stg.node_id)) ||
+            (stg?.focus_node_ids?.[0] && nodeById.get(stg.focus_node_ids[0])) ||
+            nodes[i]
+          const rawKind =
+            stg?.kind ||
+            (linkedNode?.meta?.kind as string | undefined) ||
+            linkedNode?.node_type
+          const kind = resolveActorKind(rawKind, stg?.title || linkedNode?.label)
+          const rawAction =
+            stg?.action ||
+            (stg?.camera_keyframe?.action as string | undefined) ||
+            (linkedNode?.meta?.action as string | undefined)
+          const action = resolveChapterAction(rawAction, i, `${stg?.title || ''} ${stg?.description || ''}`)
 
           return (
             <StageNodeMesh
@@ -1116,12 +1248,15 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
               stageIndex={i}
               stageId={stageId}
               stageCount={stageCount}
-              title={stages[i]?.title || `Stage ${i + 1}`}
-              description={stages[i]?.description}
+              title={stg?.title || `Stage ${i + 1}`}
+              description={stg?.description}
+              kind={kind}
+              action={action}
               isActive={i === activeIdx}
+              isNearActive={Math.abs(i - activeIdx) <= 1}
               isFailed={isFailed}
               isHighlighted={isHighlighted}
-              color={stages[i]?.color || '#4CB8C4'}
+              color={stg?.color || '#4CB8C4'}
               onClick={() => onSelectStage(i)}
               reducedMotion={reducedMotion}
             />
@@ -1172,6 +1307,13 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             activeIdx={activeIdx}
             reducedMotion={reducedMotion}
           />
+        )}
+
+        {/* Selective Bloom strictly on high performance tier */}
+        {hasWebGL && tierConfig.bloom && (
+          <EffectComposer multisampling={0}>
+            <Bloom mipmapBlur luminanceThreshold={0.85} intensity={0.55} />
+          </EffectComposer>
         )}
       </Canvas>
     </div>

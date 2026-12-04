@@ -168,7 +168,7 @@ export default function Viewer() {
     <div
       ref={containerRef}
       onPointerMove={handlePointerMove}
-      className="relative bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink animate-fade-in"
+      className="relative bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink"
     >
       {/* Collaboration Live Cursor Layer */}
       <CursorLayer collaborators={collaborators} />
@@ -196,12 +196,12 @@ export default function Viewer() {
         </CanvasErrorBoundary>
       </div>
 
-      <div className="relative z-20 -mt-screen">
+      <div className="relative z-20 -mt-[100vh] pointer-events-none">
         {stageList.map((stage, index) => (
-          <section key={getStageId(stage) ?? `${stage.title}-${index}`} id={`stage-${index}`} className="content-visibility-auto flex min-h-screen items-center justify-end pr-8 md:pr-24">
-            <div className="max-w-sm border border-steel-border bg-blueprint-ink/95 p-6 shadow-sm">
-              <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.2em] text-signal-cyan">STAGE {String(index + 1).padStart(2, '0')} / {String(stageList.length).padStart(2, '0')}</p>
-              <h2 className="mb-3 font-display text-xl font-bold">{stage.title}</h2>
+          <section key={getStageId(stage) ?? `${stage.title}-${index}`} id={`stage-${index}`} className="content-visibility-auto flex min-h-screen items-end justify-start pb-24 sm:pb-10 pl-4 sm:pl-10 pr-4">
+            <div className="pointer-events-auto max-w-xs sm:max-w-sm rounded-sm border border-steel-border bg-blueprint-ink/90 backdrop-blur-sm p-5 shadow-lg">
+              <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-signal-cyan">STEP {String(index + 1).padStart(2, '0')} / {String(stageList.length).padStart(2, '0')}</p>
+              <h2 className="mb-2 font-display text-lg sm:text-xl font-bold">{stage.title}</h2>
               <p className="font-body text-sm leading-relaxed text-chalk-line">{stage.description ?? ''}</p>
             </div>
           </section>
@@ -209,7 +209,7 @@ export default function Viewer() {
       </div>
 
       {/* Bottom Floating Control Dock */}
-      <div className="fixed bottom-6 right-6 z-50 flex items-center space-x-3">
+      <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 flex flex-wrap items-center justify-end gap-2 sm:gap-3">
         {FEATURE_FLAGS.spatialInspectMode && (
           <button
             type="button"

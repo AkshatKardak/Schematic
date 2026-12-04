@@ -251,6 +251,7 @@ export const StudioShell: React.FC<StudioShellProps> = ({
         <main className="flex-1 flex flex-col relative overflow-hidden bg-[#050C16]">
           <CanvasViewport
             stages={stages}
+            nodes={nodes}
             activeIdx={activeIdx}
             onSelectStage={(idx) => {
               onSelectStage(idx)
