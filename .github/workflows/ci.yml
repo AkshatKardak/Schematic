@@ -66,7 +66,7 @@ jobs:
         env:
           PYTHONPATH: backend
           DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@localhost:5432/schematic_test
-          TEST_DATABASE_URL: sqlite+aiosqlite:///:memory:
+          TEST_DATABASE_URL: "sqlite+aiosqlite:///:memory:"
           SECRET_KEY: ci-test-secret-key-for-schematic-32-chars-long
           UPLOAD_DIR: uploads
         run: |
