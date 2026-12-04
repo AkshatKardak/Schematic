@@ -97,9 +97,38 @@ async def generate_scene(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Generate a 3D spatial scene graph configuration from a natural language prompt via Gemini."""
-    scene_config = await generate_scene_from_prompt_gemini(body.prompt)
-    return GenerateSceneResponse(scene_config=scene_config)
+    """Generate a 3D spatial scene graph configuration from a plain-English or expert prompt."""
+    result = await generate_scene_from_prompt_gemini(
+        body.prompt, expert_mode=body.expert_mode
+    )
+    if isinstance(result, tuple):
+        scene_config, meta = result
+    else:
+        scene_config = result
+        meta = getattr(result, "_provenance", None) or {}
+    return GenerateSceneResponse(scene_config=scene_config, **meta)
+
+
+@router.post("/generate-story")
+@limiter.limit("10/minute", key_func=get_user_id_key)
+async def generate_story_endpoint(
+    request: Request,
+    body: GenerateSceneRequest,
+    current_user: User = Depends(get_current_user),
+):
+    """Generate a validated plain-English 3D story bundle via the 5-step resilient chain."""
+    from app.services.ai.story_chain import StoryChainOrchestrator
+    from app.services.story_mapper import story_to_scene_config
+
+    chain_res = await StoryChainOrchestrator().generate_story(body.prompt)
+    return {
+        "story": chain_res.story.model_dump(by_alias=True),
+        "scene_config": story_to_scene_config(chain_res.story),
+        "provider_used": chain_res.provider_used,
+        "fallback_reason": chain_res.fallback_reason,
+        "used_fallback": chain_res.used_fallback,
+        "notice": chain_res.notice,
+    }
 
 
 @router.post("/generations", response_model=AiGenerationResponse, status_code=status.HTTP_202_ACCEPTED)

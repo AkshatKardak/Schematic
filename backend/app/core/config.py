@@ -33,11 +33,15 @@ class Settings(BaseSettings):
     AI_PROVIDER: str = "gemini"
     # Note: gemini-3.6-flash is recommended default; gemini-3.8-flash is alternative preview (2.5 flash retired)
     AI_MODEL: str = "gemini-3.6-flash"
+    GEMINI_MODEL: str = "gemini-3.6-flash"
+    GEMINI_MODEL_LITE: str = "gemini-3.5-flash-lite"
     AI_TIMEOUT_SECONDS: int = 30
     AI_MAX_RETRIES: int = 3
     GEMINI_API_KEY: str = ""
     GROQ_API_KEY: str = ""
     GROQ_MODEL: str = "openai/gpt-oss-120b"
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = "google/gemma-3-27b-it:free"
 
     # Redis Pub/Sub & Shared Cache
     REDIS_URL: str = "redis://localhost:6379/0"

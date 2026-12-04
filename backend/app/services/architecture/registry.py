@@ -310,17 +310,48 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
     # Core backbone nodes
     nodes_map: dict[str, dict[str, Any]] = {}
 
+    def _infer_kind_and_action(nid: str, ntype: str) -> tuple[str, str]:
+        if ntype == "client":
+            return ("phone" if building_key == "mobile_app" else "website"), "arrives"
+        if ntype == "gateway":
+            return "website", "checks"
+        if ntype == "cache":
+            return "clock", "checks"
+        if ntype == "queue":
+            return "message", "notifies"
+        if ntype == "database":
+            return "vault", "stores"
+        if ntype == "external":
+            return "payment", "pays"
+        if "payment" in nid or "billing" in nid:
+            return "payment", "pays"
+        if "review" in nid or "approval" in nid:
+            return "team", "approves"
+        if "email" in nid or "alert" in nid:
+            return "message", "notifies"
+        if "report" in nid:
+            return "delivery", "delivers"
+        return "brain", "checks"
+
     def add_node(node_dict: dict[str, Any]) -> None:
         nid = node_dict["id"]
         if nid not in nodes_map:
+            desc = node_dict.get("description", "")
+            ntype = node_dict.get("node_type", "service")
+            skind, saction = _infer_kind_and_action(nid, ntype)
             nodes_map[nid] = {
                 "id": nid,
                 "label": node_dict["label"],
-                "node_type": node_dict.get("node_type", "service"),
+                "node_type": ntype,
                 "redundancy": int(node_dict.get("redundancy", 1)),
                 "is_public": bool(node_dict.get("is_public", False)),
                 "has_auth": bool(node_dict.get("has_auth", True)),
-                "meta": {"description": node_dict.get("description", "")},
+                "meta": {
+                    "description": desc,
+                    "role": desc,
+                    "kind": skind,
+                    "action": saction,
+                },
             }
 
     add_node({
@@ -462,11 +493,19 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
     if audience_key not in ans:
         defaults_applied.append("Skipped audience defaulted to Public Customers.")
 
+    from app.services.architecture.story_recipes import build_local_story
+
+    story_prompt = f"{title} {' '.join(cap_labels)}"
+    story_spec = build_local_story(story_prompt, answers={**ans, "title": title})
+    story_dump = story_spec.model_dump(by_alias=True)
+
     config_json = {
         "template": b_spec["template_type"],
         "stages": stages,
         "nodes": nodes,
         "edges": edges,
+        "story": story_dump,
+        "narrative_shape": story_dump["narrative_shape"],
         "theme": {"primary": "#A67C3D", "background": "#0E2238"},
     }
 
@@ -479,6 +518,7 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         "stages": stages,
         "defaults_applied": defaults_applied,
         "config_json": config_json,
+        "story": story_dump,
     }
 
 

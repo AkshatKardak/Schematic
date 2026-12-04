@@ -1,6 +1,6 @@
 import logging
-from typing import Optional, List
-from pydantic import BaseModel, Field
+from typing import Any, List, Optional
+from pydantic import BaseModel, Field, PrivateAttr
 
 logger = logging.getLogger(__name__)
 
@@ -8,6 +8,7 @@ logger = logging.getLogger(__name__)
 class GenerateSceneRequest(BaseModel):
     prompt: str = Field(..., min_length=3, max_length=2000)
     project_id: Optional[str] = None
+    expert_mode: bool = False
 
 
 class GeneratedNode(BaseModel):
@@ -16,6 +17,7 @@ class GeneratedNode(BaseModel):
     type: str = "service"
     position: List[float] = Field(default_factory=lambda: [0.0, 0.0, 0.0])
     color: Optional[str] = "#4CB8C4"
+    meta: Optional[dict[str, Any]] = None
 
 
 class GeneratedEdge(BaseModel):
@@ -30,12 +32,19 @@ class GeneratedStage(BaseModel):
     title: str
     description: str
     order: int
+    action: Optional[str] = None
     focus_node_ids: List[str] = Field(default_factory=list)
+    focus_edge_ids: List[str] = Field(default_factory=list)
+    camera_keyframe: Optional[dict[str, Any]] = None
 
 
 class GeneratedSceneConfig(BaseModel):
+    _provenance: Optional[dict[str, Any]] = PrivateAttr(default=None)
+
     title: str
     description: str
+    narrative_shape: Optional[str] = None
+    story: Optional[dict[str, Any]] = None
     nodes: List[GeneratedNode]
     edges: List[GeneratedEdge]
     stages: List[GeneratedStage]
@@ -43,6 +52,10 @@ class GeneratedSceneConfig(BaseModel):
 
 class GenerateSceneResponse(BaseModel):
     scene_config: GeneratedSceneConfig
+    provider_used: Optional[str] = None
+    fallback_reason: Optional[str] = None
+    used_fallback: bool = False
+    notice: Optional[str] = None
 
 
 def generate_fallback_scene_config(prompt: str) -> GeneratedSceneConfig:
@@ -116,7 +129,12 @@ def generate_fallback_scene_config(prompt: str) -> GeneratedSceneConfig:
     )
 
 
-async def generate_scene_from_prompt_gemini(prompt: str) -> GeneratedSceneConfig:
-    """Delegates to the consolidated async AI generation service."""
-    from app.services.ai.generate import generate_3d_scene_config
-    return await generate_3d_scene_config(prompt)
+async def generate_scene_from_prompt_gemini(
+    prompt: str,
+    expert_mode: bool = False,
+) -> GeneratedSceneConfig:
+    """Delegates to the consolidated async AI generation service while attaching provenance metadata."""
+    from app.services.ai.generate import generate_3d_scene_config_with_meta
+    cfg, meta = await generate_3d_scene_config_with_meta(prompt, expert_mode=expert_mode)
+    cfg._provenance = meta
+    return cfg

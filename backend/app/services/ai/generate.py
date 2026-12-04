@@ -43,24 +43,82 @@ async def generate_schematic_ir(
     provider: Optional[AIProvider] = None,
 ) -> AiIntermediateRepresentation:
     """Core entry point for generating architectural schematic intermediate representation."""
+    if options.get("story_mode") and provider is None and input_type in {"natural_language", "text", ""}:
+        from app.services.ai.story_chain import StoryChainOrchestrator
+        from app.services.story_mapper import story_to_ir
+
+        content = str(input_payload.get("content") or input_payload.get("text") or "").strip()
+        chain_res = await StoryChainOrchestrator().generate_story(content)
+        return story_to_ir(
+            chain_res.story,
+            provider_used=chain_res.provider_used,
+            fallback_reason=chain_res.fallback_reason,
+            used_fallback=chain_res.used_fallback,
+        )
+
     p = provider or get_unified_ai_provider()
     return await p.generate_schematic(input_type, input_payload, options)
 
 
-async def generate_3d_scene_config(
+async def generate_3d_scene_config_with_meta(
     prompt: str,
     provider: Optional[AIProvider] = None,
-) -> GeneratedSceneConfig:
+    expert_mode: bool = False,
+) -> tuple[GeneratedSceneConfig, Dict[str, Any]]:
     """
-    Consolidated 3D spatial scene config generator.
-    Converts prompt through unified provider and positions nodes across 3D coordinates.
+    Generate a 3D scene configuration with provenance metadata.
+    Default mode generates a vivid plain-English story via the 5-step fallback chain;
+    expert_mode=True uses the engineering pipeline cleanly.
     """
+    if not expert_mode and provider is None:
+        from app.services.ai.story_chain import StoryChainOrchestrator
+        from app.services.story_mapper import story_to_scene_config
+
+        chain_res = await StoryChainOrchestrator().generate_story(prompt)
+        cfg_dict = story_to_scene_config(chain_res.story)
+        return (
+            GeneratedSceneConfig.model_validate(cfg_dict),
+            {
+                "provider_used": chain_res.provider_used,
+                "fallback_reason": chain_res.fallback_reason,
+                "used_fallback": chain_res.used_fallback,
+                "notice": chain_res.notice,
+            },
+        )
+
     ir = await generate_schematic_ir(
         input_type="natural_language",
         input_payload={"content": prompt},
         options={"visual_style": "modern_dark", "flow_type": "architecture_overview"},
         provider=provider,
     )
+
+    cfg = await _ir_to_generated_scene_config(ir)
+    meta = {
+        "provider_used": ir.provider_used,
+        "fallback_reason": ir.fallback_reason,
+        "used_fallback": bool(ir.used_fallback),
+        "notice": "Made with the backup helper" if ir.used_fallback else None,
+    }
+    return cfg, meta
+
+
+async def generate_3d_scene_config(
+    prompt: str,
+    provider: Optional[AIProvider] = None,
+    expert_mode: bool = False,
+) -> GeneratedSceneConfig:
+    """
+    Consolidated 3D spatial scene config generator.
+    Converts prompt through unified provider and positions nodes across 3D coordinates.
+    """
+    cfg, _ = await generate_3d_scene_config_with_meta(
+        prompt, provider=provider, expert_mode=expert_mode
+    )
+    return cfg
+
+
+async def _ir_to_generated_scene_config(ir: AiIntermediateRepresentation) -> GeneratedSceneConfig:
 
     color_map = {
         "client": "#C9D6E3",

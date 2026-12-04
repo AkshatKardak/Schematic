@@ -70,10 +70,16 @@ def extract_deduplicated_graph(
 
         raw_idx += 1
         label = str(
-            raw_dict.get("label") or raw_dict.get("title") or raw_dict.get("id") or f"Node {raw_idx}"
+            raw_dict.get("plainName")
+            or raw_dict.get("label")
+            or raw_dict.get("title")
+            or raw_dict.get("id")
+            or f"Node {raw_idx}"
         ).strip()
         raw_id = str(raw_dict.get("id") or label.lower().replace(" ", "_")).strip()
-        node_type = str(raw_dict.get("node_type") or raw_dict.get("type") or "service").strip().lower()
+        node_type = str(
+            raw_dict.get("kind") or raw_dict.get("node_type") or raw_dict.get("type") or "service"
+        ).strip().lower()
 
         # Preserve UUIDs if already minted by this service, else mint deterministic UUIDv5 per scene
         if raw_id in nodes_by_id:
@@ -88,8 +94,16 @@ def extract_deduplicated_graph(
             is_public, has_auth, redundancy = _infer_flags(label, node_type, raw_dict)
             meta = dict(raw_dict.get("meta") or {})
             meta.setdefault("local_id", raw_id)
+            if raw_dict.get("role") and "role" not in meta:
+                meta["role"] = raw_dict["role"]
+            if raw_dict.get("action") and "action" not in meta:
+                meta["action"] = raw_dict["action"]
+            if raw_dict.get("kind") and "kind" not in meta:
+                meta["kind"] = raw_dict["kind"]
             if raw_dict.get("description") and "description" not in meta:
                 meta["description"] = raw_dict["description"]
+            elif raw_dict.get("role") and "description" not in meta:
+                meta["description"] = raw_dict["role"]
             nodes_by_id[db_id] = {
                 "id": db_id,
                 "scene_id": scene_id,
@@ -126,7 +140,7 @@ def extract_deduplicated_graph(
             latency_ms = max(1, int(raw.get("latency_ms", raw.get("latencyMs", 20))))
         except (TypeError, ValueError):
             latency_ms = 20
-        label = raw.get("label")
+        label = raw.get("label") if raw.get("label") is not None else raw.get("whatMoves")
         label_str = str(label) if label is not None else None
         edge_id = _edge_db_id(scene_id, src_id, dst_id, protocol, label_str)
         if edge_id not in edges_by_id:
@@ -159,7 +173,12 @@ def extract_deduplicated_graph(
             nid = register_node(n)
             if nid and nid not in f_nodes:
                 f_nodes.append(nid)
-        for fn in stg.get("focusNodeIds", stg.get("focus_node_ids", [])) or []:
+        for fn in (
+            stg.get("focusNodeIds")
+            or stg.get("focus_node_ids")
+            or stg.get("actors")
+            or []
+        ):
             resolved = resolve_node_ref(str(fn))
             if resolved and resolved not in f_nodes:
                 f_nodes.append(resolved)
