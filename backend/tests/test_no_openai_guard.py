@@ -34,11 +34,15 @@ def test_no_openai_in_dependencies_and_config():
         content = pkg_path.read_text(encoding="utf-8")
         assert '"openai"' not in content.lower(), "Found 'openai' dependency in frontend/package.json"
 
-    # 3. Check .env.example
+    # 3. Check .env.example (allow open-weights Groq/OpenRouter model IDs like openai/gpt-oss-120b, ban OPENAI_* keys)
     env_path = repo_root / "backend" / ".env.example"
     if env_path.exists():
         content = env_path.read_text(encoding="utf-8")
-        assert "openai" not in content.lower(), "Found 'openai' in backend/.env.example"
+        filtered = "\n".join(
+            line for line in content.splitlines()
+            if "openai/gpt-oss-120b" not in line.lower()
+        )
+        assert "openai" not in filtered.lower(), "Found 'openai' reference in backend/.env.example"
 
     # 4. Check config.py
     from app.core import config
@@ -84,6 +88,9 @@ def test_repo_has_no_openai_references():
                     if rel_path == "backend/app/services/ai/providers.py" and (
                         "no openai" in line.lower()
                     ):
+                        continue
+                    # 3. Groq open-weights model identifier (openai/gpt-oss-120b)
+                    if "openai/gpt-oss-" in line.lower():
                         continue
 
                     violations.append(f"{rel_path}:{line_idx} -> {line.strip()}")

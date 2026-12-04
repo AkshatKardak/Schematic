@@ -8,7 +8,7 @@
  * - Collapsible with persistent state in localStorage
  */
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import type { UseFieldArrayReturn, UseFormRegister, UseFormWatch } from 'react-hook-form'
 import type { LeftRailTab, StudioStage } from './studioTypes'
 
@@ -59,13 +59,16 @@ export const LeftRail: React.FC<LeftRailProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<LeftRailTab>('stages')
   const [isAdvancedOpen, setIsAdvancedOpen] = useState(false)
+  const prevStagesLenRef = useRef(stages.length)
 
-  // Switch to generate tab automatically if no stages exist
+  // Return to Stages tab cleanly once async stages populate
   useEffect(() => {
-    if (stages.length === 0) {
-      setActiveTab('generate')
+    const prevLen = prevStagesLenRef.current
+    prevStagesLenRef.current = stages.length
+    if (prevLen === 0 && stages.length > 0 && activeTab === 'generate') {
+      setActiveTab('stages')
     }
-  }, [stages.length])
+  }, [stages.length, activeTab])
 
   if (isCollapsed) {
     return (

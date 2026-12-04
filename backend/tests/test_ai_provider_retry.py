@@ -333,3 +333,55 @@ async def test_gemini_429_fallback_transient_reason_and_retry_after():
     assert ir.fallback_reason.startswith("gemini_transient:")
     # Slept Retry-After duration of 3 (or 3.0)
     assert any(args[0] == 3 or args[0] == 3.0 for args, _ in sleep_mock.call_args_list)
+
+
+@pytest.mark.asyncio
+async def test_groq_uses_settings_model_reasoning_effort_and_json_schema(monkeypatch):
+    """GroqProvider reads settings.GROQ_MODEL and sends reasoning_effort=low with json_schema response_format."""
+    monkeypatch.setattr(settings, "GROQ_MODEL", "openai/gpt-oss-120b")
+    groq = GroqProvider(api_key="gsk_fake_groq_test_key")
+
+    valid_payload = {
+        "title": "Checkout Flow",
+        "description": "Order processing pipeline",
+        "confidence_score": 0.92,
+        "assumptions": [],
+        "warnings": [],
+        "scenes": [{
+            "title": "Checkout",
+            "stages": [{
+                "title": "API Entry",
+                "type": "gateway",
+                "description": "Receives checkout orders",
+                "nodes": [{"id": "gw", "label": "Order Entry Gate", "type": "gateway"}],
+                "connections": [],
+                "source_references": [],
+            }],
+        }],
+    }
+    mock_resp = MagicMock(spec=httpx.Response)
+    mock_resp.status_code = 200
+    mock_resp.is_error = False
+    mock_resp.json.return_value = {"choices": [{"message": {"content": json.dumps(valid_payload)}}]}
+    mock_resp.raise_for_status = MagicMock()
+
+    client_inst = AsyncMock()
+    client_inst.post = AsyncMock(return_value=mock_resp)
+    cm = MagicMock()
+    cm.__aenter__.return_value = client_inst
+    cm.__aexit__.return_value = None
+
+    with patch("httpx.AsyncClient", return_value=cm):
+        ir = await groq.generate_schematic("natural_language", {"content": "Order checkout"}, {})
+
+    assert ir.provider_used == "groq"
+    sent_json = client_inst.post.call_args.kwargs["json"]
+    assert sent_json["model"] == "openai/gpt-oss-120b"
+    assert sent_json["reasoning_effort"] == "low"
+    assert sent_json["response_format"]["type"] == "json_schema"
+
+    # Overriding settings.GROQ_MODEL immediately overrides outbound payload model
+    monkeypatch.setattr(settings, "GROQ_MODEL", "custom-groq-override")
+    with patch("httpx.AsyncClient", return_value=cm):
+        await groq.generate_schematic("natural_language", {"content": "Order checkout"}, {})
+    assert client_inst.post.call_args.kwargs["json"]["model"] == "custom-groq-override"

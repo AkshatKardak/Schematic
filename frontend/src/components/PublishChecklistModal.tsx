@@ -19,7 +19,7 @@ export default function PublishChecklistModal({
 }: Props) {
   const { data: checklist, isLoading } = useQuery<PublishChecklist>({
     queryKey: ['publish-checklist', sceneId],
-    queryFn: () => api.get(`/scenes/${sceneId}/publish-checklist`),
+    queryFn: () => api.get<PublishChecklist>(`/scenes/${sceneId}/publish-checklist`).then((r) => r.data),
     enabled: isOpen && !!sceneId,
   })
 

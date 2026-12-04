@@ -37,6 +37,7 @@ class Settings(BaseSettings):
     AI_MAX_RETRIES: int = 3
     GEMINI_API_KEY: str = ""
     GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
 
     # Redis Pub/Sub & Shared Cache
     REDIS_URL: str = "redis://localhost:6379/0"

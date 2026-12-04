@@ -64,6 +64,29 @@ const stageSchema = z.object({
   focus_edge_ids: z.array(z.string()).optional(),
 })
 
+const serializeSnapshot = (
+  template: TemplateType,
+  stages: Array<Record<string, any>>,
+  connections: InferredConnection[]
+) =>
+  JSON.stringify({
+    template,
+    stages: stages.map((s) => ({
+      id: s.id || '',
+      title: s.title || '',
+      description: s.description || '',
+      color: s.color || '#4CB8C4',
+      presenter_notes: s.presenter_notes || '',
+      narration_asset_id: s.narration_asset_id ?? null,
+      architectural_type: s.architectural_type || '',
+    })),
+    connections: connections.map((c) => ({
+      from: c.from,
+      to: c.to,
+      protocol: c.protocol || 'HTTPS',
+    })),
+  })
+
 const sceneSchema = z.object({
   stages: z.array(stageSchema).min(1, 'Add at least one stage'),
 })
@@ -149,7 +172,7 @@ export default function SceneBuilder() {
   })
 
   // Project Query
-  const { data: project } = useQuery<Project>({
+  const { data: project, isLoading: isProjectLoading } = useQuery<Project>({
     queryKey: ['project', id],
     queryFn: () => api.get(`/projects/${id}`).then((r) => r.data),
     enabled: !!id,
@@ -159,8 +182,9 @@ export default function SceneBuilder() {
   const [oneBoxPrompt, setOneBoxPrompt] = useState('')
   const [oneBoxMode, setOneBoxMode] = useState<'prompt' | 'url_spec'>('prompt')
   const [isOneBoxGenerating, setIsOneBoxGenerating] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
 
-  // Form State
+  // Form State — start empty while loading so starter stages never flash over a loaded scene
   const {
     register,
     control,
@@ -170,18 +194,29 @@ export default function SceneBuilder() {
   } = useForm<FormData>({
     resolver: zodResolver(sceneSchema),
     defaultValues: {
-      stages: generateStarterStages('System Architecture', 'Production Service Flow'),
+      stages: [],
     },
   })
 
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'stages' })
   const watchedStages = watch('stages')
 
-  // Auto-seed on mount / empty scene so canvas is never blank
+  // Track initial load completion & last saved snapshot for debounced autosave
   const hasPopulatedRef = useRef(false)
+  const [isInitialized, setIsInitialized] = useState(false)
+  const lastSavedSnapshotRef = useRef<string>('')
   useEffect(() => {
+    if (isLoading || isProjectLoading) return
+    if (isError) {
+      reset({ stages: [] })
+      return
+    }
     if (hasPopulatedRef.current) return
-    if (scene) {
+
+    if (scene != null) {
+      if (scene.template_type) {
+        setSelectedTemplate(scene.template_type)
+      }
       const existing =
         scene.stages && scene.stages.length > 0
           ? scene.stages.map((s: any) => ({
@@ -210,53 +245,119 @@ export default function SceneBuilder() {
           : null
 
       const cfgAny = scene.config_json as any
+      let initialConnections: InferredConnection[] = []
       if (Array.isArray(scene.edges) && scene.edges.length > 0) {
-        setCustomConnections(
-          scene.edges.map((e) => ({
-            from: e.from_node_id,
-            to: e.to_node_id,
-            protocol: e.protocol || 'HTTPS',
-            latencyMs: e.latency_ms,
-          }))
-        )
+        initialConnections = scene.edges.map((e) => ({
+          from: e.from_node_id,
+          to: e.to_node_id,
+          protocol: e.protocol || 'HTTPS',
+          latencyMs: e.latency_ms,
+        }))
+        setCustomConnections(initialConnections)
       } else if (Array.isArray(cfgAny?.edges) && cfgAny.edges.length > 0) {
-        setCustomConnections(
-          cfgAny.edges.map((e: any) => ({
-            from: e.from_node || e.from || e.from_node_id,
-            to: e.to_node || e.to || e.to_node_id,
-            protocol: e.protocol || 'HTTPS',
-            latencyMs: e.latency_ms ?? e.latencyMs,
-          }))
-        )
+        initialConnections = cfgAny.edges.map((e: any) => ({
+          from: e.from_node || e.from || e.from_node_id,
+          to: e.to_node || e.to || e.to_node_id,
+          protocol: e.protocol || 'HTTPS',
+          latencyMs: e.latency_ms ?? e.latencyMs,
+        }))
+        setCustomConnections(initialConnections)
       } else if (Array.isArray(cfgAny?.connections) && cfgAny.connections.length > 0) {
-        setCustomConnections(
-          cfgAny.connections.map((c: any) => ({
-            from: c.from,
-            to: c.to,
-            protocol: c.protocol || 'HTTPS',
-            latencyMs: c.latencyMs,
-          }))
-        )
+        initialConnections = cfgAny.connections.map((c: any) => ({
+          from: c.from,
+          to: c.to,
+          protocol: c.protocol || 'HTTPS',
+          latencyMs: c.latencyMs,
+        }))
+        setCustomConnections(initialConnections)
       }
 
       if (existing && existing.length > 0) {
         reset({ stages: existing })
+        lastSavedSnapshotRef.current = serializeSnapshot(
+          scene.template_type || selectedTemplate,
+          existing,
+          initialConnections
+        )
         hasPopulatedRef.current = true
+        setIsInitialized(true)
         return
       }
     }
 
-    if (project || scene) {
+    // Only seed starter stages once loading succeeded cleanly with no populated stages
+    if (project || scene !== undefined) {
       const starter = generateStarterStages(
         project?.name || scene?.title || 'System Architecture',
         project?.description || ''
       )
       reset({ stages: starter })
-      if (project?.name || !id) {
+      lastSavedSnapshotRef.current = serializeSnapshot(
+        scene?.template_type || selectedTemplate,
+        starter,
+        customConnections
+      )
+      if (project?.name || scene != null || !id) {
         hasPopulatedRef.current = true
+        setIsInitialized(true)
       }
     }
-  }, [scene, project, reset, id])
+  }, [scene, project, isLoading, isProjectLoading, isError, reset, id])
+
+  // Debounced autosave (~800ms) to PATCH /scenes/:id whenever stages, template, or conduits change
+  const latestAutosaveRef = useRef({
+    template: selectedTemplate,
+    stages: watchedStages || [],
+    connections: customConnections,
+    configJson: scene?.config_json,
+  })
+  latestAutosaveRef.current = {
+    template: selectedTemplate,
+    stages: watchedStages || [],
+    connections: customConnections,
+    configJson: scene?.config_json,
+  }
+
+  const currentSnapshot = serializeSnapshot(
+    selectedTemplate,
+    watchedStages || [],
+    customConnections
+  )
+  const sceneId = scene?.id
+
+  useEffect(() => {
+    if (isLoading || isError || !isInitialized || !sceneId) return
+    if (currentSnapshot === lastSavedSnapshotRef.current) return
+
+    setIsSaving(true)
+    const snapshotToSave = currentSnapshot
+
+    const timer = setTimeout(async () => {
+      const { template, stages, connections, configJson } = latestAutosaveRef.current
+      try {
+        const baseConfig =
+          typeof configJson === 'object' && configJson ? configJson : {}
+        await api.patch(`/scenes/${sceneId}`, {
+          template_type: template,
+          config_json: {
+            ...baseConfig,
+            template,
+            stages,
+            connections,
+          },
+        })
+        lastSavedSnapshotRef.current = snapshotToSave
+        qc.invalidateQueries({ queryKey: ['scene-health', sceneId] })
+        qc.invalidateQueries({ queryKey: ['scene-versions', sceneId] })
+      } catch {
+        showToast('Could not autosave scene changes', 'error')
+      } finally {
+        setIsSaving(false)
+      }
+    }, 800)
+
+    return () => clearTimeout(timer)
+  }, [currentSnapshot, isLoading, isError, isInitialized, sceneId, qc, showToast])
 
   // One-Box One-Shot Generation Pipeline
   const handleOneBoxGenerate = async () => {
@@ -575,6 +676,7 @@ export default function SceneBuilder() {
         healthData={healthData}
         isHealthLoading={isHealthLoading}
         collaboratorCount={collaboratorCount}
+        isSaving={isSaving}
         sceneStatus={scene?.status || undefined}
         shareSlug={scene?.share_slug || undefined}
         onNavigateDashboard={() => navigate('/dashboard')}

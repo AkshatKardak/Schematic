@@ -244,10 +244,15 @@ export const Inspector: React.FC<InspectorProps> = ({
               </label>
               <input
                 key={`title-${selectedStageIdx}`}
-                {...register(`stages.${selectedStageIdx}.title` as const)}
+                value={currentStage.title || ''}
+                onChange={(e) =>
+                  setValue(`stages.${selectedStageIdx}.title`, e.target.value, {
+                    shouldDirty: true,
+                    shouldTouch: true,
+                  })
+                }
                 placeholder="Component title"
                 data-testid="inspector-stage-title"
-                defaultValue={currentStage.title}
                 className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line font-display text-sm font-semibold focus:border-signal-cyan focus:outline-none"
               />
             </div>
@@ -258,11 +263,16 @@ export const Inspector: React.FC<InspectorProps> = ({
               </label>
               <textarea
                 key={`desc-${selectedStageIdx}`}
-                {...register(`stages.${selectedStageIdx}.description` as const)}
+                value={currentStage.description || ''}
+                onChange={(e) =>
+                  setValue(`stages.${selectedStageIdx}.description`, e.target.value, {
+                    shouldDirty: true,
+                    shouldTouch: true,
+                  })
+                }
                 placeholder="Describe role, SLAs, and data contracts..."
                 rows={3}
                 data-testid="inspector-stage-description"
-                defaultValue={currentStage.description || ''}
                 className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line font-body text-xs focus:border-signal-cyan focus:outline-none resize-none"
               />
             </div>
@@ -317,11 +327,16 @@ export const Inspector: React.FC<InspectorProps> = ({
             </label>
             <textarea
               key={`notes-${selectedStageIdx}`}
-              {...register(`stages.${selectedStageIdx}.presenter_notes` as const)}
+              value={currentStage.presenter_notes || ''}
+              onChange={(e) =>
+                setValue(`stages.${selectedStageIdx}.presenter_notes`, e.target.value, {
+                  shouldDirty: true,
+                  shouldTouch: true,
+                })
+              }
               placeholder="Script, talking points, or architectural rationale for presenting this stage..."
               rows={3}
               data-testid="inspector-presenter-notes"
-              defaultValue={currentStage.presenter_notes || ''}
               className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line/90 font-mono text-xs focus:border-brass focus:outline-none resize-none"
             />
           </div>

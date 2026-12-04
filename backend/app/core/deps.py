@@ -27,24 +27,11 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 def _verify_clerk_token(token: str) -> Optional[Dict[str, Any]]:
     """
-    Attempt to verify token as a Clerk JWT.
-    If Clerk keys are provided (CLERK_JWT_KEY or CLERK_SECRET_KEY), verify signature.
-    Otherwise, if unverified payload looks like Clerk (sub starts with 'user_'),
-    and we are in development/test mode without Clerk keys, return decoded claims.
+    Attempt to verify token as a Clerk JWT using configured keys
+    (CLERK_JWT_KEY or CLERK_SECRET_KEY). Returns None if neither key is
+    configured or verification fails.
     """
     try:
-        unverified_header = jwt.get_unverified_header(token)
-        unverified_claims = jwt.decode(token, options={"verify_signature": False})
-
-        sub = str(unverified_claims.get("sub", ""))
-        is_clerk = (
-            sub.startswith("user_")
-            or unverified_claims.get("iss", "").startswith("https://clerk.")
-            or "clerk" in unverified_claims.get("iss", "")
-        )
-        if not is_clerk and unverified_header.get("alg") == "HS256":
-            return None
-
         # 1. If CLERK_JWT_KEY is available (PEM formatted public key)
         if settings.CLERK_JWT_KEY:
             pem_key = settings.CLERK_JWT_KEY
@@ -72,10 +59,6 @@ def _verify_clerk_token(token: str) -> Optional[Dict[str, Any]]:
                     return req_state.payload
             except Exception as e:
                 logger.warning(f"Clerk authenticate_request failed: {e}")
-
-        # 3. Fallback for test / dev environment if sub starts with user_
-        if is_clerk:
-            return unverified_claims
     except Exception as e:
         logger.debug(f"Not a valid Clerk token: {e}")
         return None

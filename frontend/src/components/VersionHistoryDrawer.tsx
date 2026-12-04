@@ -15,13 +15,16 @@ export default function VersionHistoryDrawer({ isOpen, sceneId, onClose }: Props
 
   const { data: versions, isLoading } = useQuery<SceneVersion[]>({
     queryKey: ['scene-versions', sceneId],
-    queryFn: () => api.get(`/scenes/${sceneId}/versions`),
+    queryFn: () => api.get<SceneVersion[]>(`/scenes/${sceneId}/versions`).then((r) => r.data),
     enabled: isOpen && !!sceneId,
   })
 
   const { data: diffData } = useQuery<{ version: SceneVersion; diff_from_current: VersionDiff }>({
     queryKey: ['scene-version-diff', sceneId, selectedVerId],
-    queryFn: () => api.get(`/scenes/${sceneId}/versions/${selectedVerId}`),
+    queryFn: () =>
+      api.get<{ version: SceneVersion; diff_from_current: VersionDiff }>(
+        `/scenes/${sceneId}/versions/${selectedVerId}`
+      ).then((r) => r.data),
     enabled: isOpen && !!selectedVerId,
   })
 

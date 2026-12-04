@@ -209,6 +209,45 @@ async def update_scene(
     scene.updated_at = datetime.now(timezone.utc)
 
     if config_changed and scene.config_json:
+        if isinstance(scene.config_json, dict) and "stages" in scene.config_json:
+            cfg_stages = scene.config_json.get("stages") or []
+            res_existing = await db.execute(
+                select(Stage).where(Stage.scene_id == scene.id).order_by(Stage.order_index)
+            )
+            existing_stages = res_existing.scalars().all()
+            existing_by_id = {str(s.id): s for s in existing_stages}
+            retained_ids: set[str] = set()
+
+            for idx, raw_stg in enumerate(cfg_stages):
+                if not isinstance(raw_stg, dict):
+                    continue
+                raw_id = str(raw_stg.get("id") or "").strip()
+                if raw_id and raw_id in existing_by_id:
+                    stg_obj = existing_by_id[raw_id]
+                elif not raw_id and idx < len(existing_stages) and str(existing_stages[idx].id) not in retained_ids:
+                    stg_obj = existing_stages[idx]
+                else:
+                    stg_obj = Stage(
+                        id=raw_id or str(uuid.uuid4()),
+                        scene_id=scene.id,
+                        order_index=idx,
+                        title=str(raw_stg.get("title") or f"Stage {idx + 1}"),
+                    )
+                    db.add(stg_obj)
+                retained_ids.add(str(stg_obj.id))
+                stg_obj.order_index = idx
+                stg_obj.title = str(raw_stg.get("title") or f"Stage {idx + 1}")
+                stg_obj.description = str(raw_stg.get("description") or "")
+                stg_obj.color = str(raw_stg.get("color") or "#4CB8C4")
+                stg_obj.presenter_notes = raw_stg.get("presenter_notes")
+                stg_obj.narration_asset_id = raw_stg.get("narration_asset_id")
+                raw_stg["id"] = str(stg_obj.id)
+
+            for old_stg in existing_stages:
+                if str(old_stg.id) not in retained_ids:
+                    await db.delete(old_stg)
+            await db.flush()
+
         await sync_scene_graph(db, scene)
         max_ver_q = await db.execute(
             select(func.max(SceneVersion.version_number)).where(SceneVersion.scene_id == scene_id)

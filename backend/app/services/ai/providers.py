@@ -645,12 +645,20 @@ class GroqProvider:
             "Content-Type": "application/json",
         }
         payload = {
-            "model": "llama-3.3-70b-versatile",
+            "model": getattr(settings, "GROQ_MODEL", "openai/gpt-oss-120b"),
             "messages": [
                 {"role": "system", "content": build_system_prompt(domain)},
                 {"role": "user", "content": prompt_text},
             ],
-            "response_format": {"type": "json_object"},
+            "reasoning_effort": "low",
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "ai_schematic_ir",
+                    "strict": False,
+                    "schema": AiIntermediateRepresentation.model_json_schema(),
+                },
+            },
             "temperature": temperature,
             "seed": seed,
         }
@@ -732,11 +740,12 @@ class GroqProvider:
             "Content-Type": "application/json",
         }
         payload = {
-            "model": "llama-3.3-70b-versatile",
+            "model": getattr(settings, "GROQ_MODEL", "openai/gpt-oss-120b"),
             "messages": [
                 {"role": "system", "content": system_instruction},
                 {"role": "user", "content": prompt},
             ],
+            "reasoning_effort": "low",
             "temperature": 0.25,
         }
 

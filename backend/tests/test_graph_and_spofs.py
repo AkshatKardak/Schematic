@@ -180,3 +180,65 @@ async def test_migration_0008_deduplicates_shared_node_across_stages(tmp_path):
     assert nodes[0][1] == "Shared DB"
     for (fn_json,) in stages:
         assert nodes[0][0] in json.loads(fn_json)
+
+
+@pytest.mark.asyncio
+async def test_patch_scene_syncs_stage_edits_for_reload(client: AsyncClient):
+    reg = await client.post(
+        "/api/v1/auth/register",
+        json={"email": "autosave_tester@example.com", "password": "password123", "name": "Autosave User"},
+    )
+    assert reg.status_code in (200, 201)
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    proj = await client.post("/api/projects", headers=headers, json={"name": "Autosave Story"})
+    assert proj.status_code in (200, 201)
+    pid = proj.json()["id"]
+
+    create_res = await client.post(
+        f"/api/projects/{pid}/scenes",
+        headers=headers,
+        json={
+            "title": "Story",
+            "template_type": "linear_pipeline",
+            "config_json": {
+                "template": "linear_pipeline",
+                "stages": [
+                    {"title": "Initial Step", "description": "Original desc", "color": "#4CB8C4"}
+                ],
+            },
+        },
+    )
+    assert create_res.status_code == 201
+    scene_id = create_res.json()["id"]
+
+    # Create initial stage row then patch config_json stages (as editor autosave does)
+    stg_res = await client.post(
+        f"/api/scenes/{scene_id}/stages",
+        headers=headers,
+        json={"title": "Initial Step", "description": "Original desc", "order_index": 0, "color": "#4CB8C4"},
+    )
+    assert stg_res.status_code in (200, 201)
+    stg_id = stg_res.json()["id"]
+
+    patch_res = await client.patch(
+        f"/api/scenes/{scene_id}",
+        headers=headers,
+        json={
+            "template_type": "linear_pipeline",
+            "config_json": {
+                "template": "linear_pipeline",
+                "stages": [
+                    {"id": stg_id, "title": "Edited Autosaved Step", "description": "Saved caption", "color": "#A67C3D"}
+                ],
+            },
+        },
+    )
+    assert patch_res.status_code == 200
+
+    reloaded = await client.get(f"/api/scenes/{scene_id}", headers=headers)
+    assert reloaded.status_code == 200
+    stages = reloaded.json()["stages"]
+    assert len(stages) == 1
+    assert stages[0]["title"] == "Edited Autosaved Step"
+    assert stages[0]["description"] == "Saved caption"
