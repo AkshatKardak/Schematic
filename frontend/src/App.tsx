@@ -4,13 +4,13 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuthStore } from './stores/authStore'
 import Landing from './pages/Landing'
-import Login from './pages/Login'
-import Register from './pages/Register'
-import Examples from './pages/Examples'
-import Dashboard from './pages/Dashboard'
 import CommandPalette from './components/CommandPalette'
 import ToastContainer from './components/ToastContainer'
 
+const Login = lazy(() => import('./pages/Login'))
+const Register = lazy(() => import('./pages/Register'))
+const Examples = lazy(() => import('./pages/Examples'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Templates = lazy(() => import('./pages/Templates'))
 const SceneBuilder = lazy(() => import('./pages/SceneBuilder'))
 const AIGenerateWorkspace = lazy(() => import('./pages/AIGenerateWorkspace'))

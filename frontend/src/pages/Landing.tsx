@@ -17,7 +17,6 @@ import EngineHUD from '../components/EngineHUD'
 import ProblemSection from '../components/ProblemSection'
 import HowItWorks from '../components/HowItWorks'
 import BreakItSection from '../components/BreakItSection'
-import TemplateGallery from '../components/TemplateGallery'
 import AuthCTASection from '../components/AuthCTASection'
 import FooterSection from '../components/FooterSection'
 import useReducedMotion from '../hooks/useReducedMotion'
@@ -25,6 +24,21 @@ import { useUIStore } from '../stores/uiStore'
 import type { WorldHandle } from '../three/World'
 
 const World = lazy(() => import('../three/World'))
+const TemplateGallery = lazy(() => import('../components/TemplateGallery'))
+
+function TemplateGallerySkeleton() {
+  return (
+    <section
+      id="templates"
+      aria-label="Parametric 3D Topologies Gallery"
+      className="bg-transparent border-t border-chalk-line/15 py-24 md:py-32 text-blueprint-paper"
+    >
+      <div className="max-w-7xl mx-auto px-6 md:px-12">
+        <div className="h-[680px] rounded-sm border border-chalk-line/15 bg-blueprint-ink/60 animate-pulse" />
+      </div>
+    </section>
+  )
+}
 
 export default function Landing() {
   const worldRef = useRef<WorldHandle>(null)
@@ -74,8 +88,10 @@ export default function Landing() {
         {/* Scene 4: Break It */}
         <BreakItSection />
 
-        {/* Scene 5: Templates */}
-        <TemplateGallery />
+        {/* Scene 5: Templates (lazy-loaded below the fold with fixed-height skeleton) */}
+        <Suspense fallback={<TemplateGallerySkeleton />}>
+          <TemplateGallery />
+        </Suspense>
 
         {/* Scene 6: CTA */}
         <AuthCTASection />

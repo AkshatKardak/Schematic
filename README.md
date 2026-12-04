@@ -14,6 +14,7 @@ Interactive 3D system mapping, deterministic single-point-of-failure graph diagn
   <a href="#system-architecture-and-folder-structure">System Architecture and Folder Structure</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#tech-stack">Tech Stack</a> ·
+  <a href="#measured">Measured</a> ·
   <a href="#how-to-clone-and-run">How to Clone and Run</a>
 </p>
 
@@ -138,6 +139,19 @@ Schematic/
 | Backend | FastAPI, Python 3.12, SQLAlchemy 2.0, Pydantic v2, Alembic, PostgreSQL, SQLite |
 | Analysis & Parsing | NumPy, scikit-learn, Joblib, PyYAML, sqlglot |
 | Auth, Export & Infra | Clerk, Google Gemini API, Groq API, Resend API, ReportLab, python-pptx, Docker, Playwright, Vitest, pytest |
+
+---
+
+## Measured
+
+| Metric | Measured Result | Conditions / Target | Reproduce Command |
+|---|---|---|---|
+| Date / Commit Baseline | `2026-12-04` · `0e535d2` *(pre-bundle fix baseline)* | Linux x86\_64, Node `v22.23.5`, npm `10.9.9` | `git rev-parse --short HEAD && node -v && npm -v` |
+| Frontend Tests | `100 passed`, `1 skipped` (`101` total across `19` files) in `9.51s` | jsdom (`WebGL` projection test skips in jsdom and runs in Playwright E2E) | `cd frontend && npx vitest run --reporter=basic` |
+| Backend Tests & Lint | `159 passed`, `0` lint issues | In-memory SQLite (`ruff check .` + `pytest -q`) | `cd backend && TEST_DATABASE_URL="sqlite+aiosqlite:///:memory:" SECRET_KEY="ci-test-secret-key-for-schematic-32-chars-long" pytest -q` |
+| Initial JS Bundle (gzip) | `214.60 kB` gzip (`index` `61.51` + `react-vendor` `83.18` + `gsap` `44.51` + `clerk-auth` `24.96` + `rolldown-runtime` `0.44`) | **Passes `< 300 kB` target** (`-85.40 kB` headroom; down from `559.78 kB` gzip). `TemplateGallery`, `Login`/`Register`/`Dashboard`, `PostLoginScene`, and `World` lazy-loaded | `cd frontend && npx vite build && grep modulepreload dist/index.html` |
+| `three-core` & `r3f-ecosystem` Chunks (gzip) | `three-core` `184.45 kB` gzip + `r3f-ecosystem` `131.11 kB` gzip | **Deferred (not in initial `<link rel="modulepreload">` set)** under Rolldown `codeSplitting.groups` | `cd frontend && npx vite build && grep modulepreload dist/index.html` |
+| Mid-Tier FPS (`min / median / max`) | `0.7 / 4.5 / 23.4 fps` across `0%..100%` scroll stops (`1280×720`) | **Non-representative: headless SwiftShader** CPU renderer (below `60 fps` median hardware target; hardware GPU measurement unverified) | Set `window.__SCHEMATIC_ENABLE_FPS_DEBUG__ = true` on `mid` tier in Playwright `vite preview` at `1280×720` |
 
 ---
 

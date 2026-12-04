@@ -5,26 +5,41 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          const normalized = id.replace(/\\/g, '/')
-          if (normalized.includes('/node_modules/three/')) {
-            return 'three-core'
-          }
-          if (
-            normalized.includes('/node_modules/@react-three/') ||
-            normalized.includes('/node_modules/postprocessing/') ||
-            normalized.includes('/node_modules/three-stdlib/')
-          ) {
-            return 'r3f-ecosystem'
-          }
-          if (normalized.includes('/node_modules/gsap/')) {
-            return 'gsap'
-          }
-          if (normalized.includes('/node_modules/@clerk/')) {
-            return 'clerk-auth'
-          }
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /[\\/]node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom|zustand|use-sync-external-store)[\\/]/,
+              priority: 30,
+              minSize: 0,
+            },
+            {
+              name: 'clerk-auth',
+              test: /[\\/]node_modules[\\/]@clerk[\\/]/,
+              priority: 25,
+              minSize: 0,
+            },
+            {
+              name: 'gsap',
+              test: /[\\/]node_modules[\\/]gsap[\\/]/,
+              priority: 25,
+              minSize: 0,
+            },
+            {
+              name: 'three-core',
+              test: /[\\/]node_modules[\\/]three[\\/]/,
+              priority: 20,
+              minSize: 0,
+            },
+            {
+              name: 'r3f-ecosystem',
+              test: /[\\/]node_modules[\\/](@react-three|postprocessing|three-stdlib)[\\/]/,
+              priority: 15,
+              minSize: 0,
+            },
+          ],
         },
       },
     },

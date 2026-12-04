@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, useId } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useCallback, useId } from 'react'
 import gsap from 'gsap'
 import {
   playLoginSuccessSound,
@@ -6,7 +6,9 @@ import {
   playWarpLaunchSound,
 } from '../lib/soundEngine'
 import useReducedMotion from '../hooks/useReducedMotion'
-import PostLoginScene, { type PostLoginStage } from './intro/PostLoginScene'
+import type { PostLoginStage } from './intro/PostLoginScene'
+
+const PostLoginScene = lazy(() => import('./intro/PostLoginScene'))
 
 interface LoginAnimationOverlayProps {
   userName?: string
@@ -246,12 +248,14 @@ export default function LoginAnimationOverlay({
     >
       {/* 3D React Three Fiber Cinematic Post-Login Scene */}
       {!use3DFallback && !reducedMotion && (
-        <PostLoginScene
-          stage={currentStage}
-          progressRef={progressRef}
-          warpIntensityRef={warpIntensityRef}
-          onContextLost={() => setUse3DFallback(true)}
-        />
+        <Suspense fallback={null}>
+          <PostLoginScene
+            stage={currentStage}
+            progressRef={progressRef}
+            warpIntensityRef={warpIntensityRef}
+            onContextLost={() => setUse3DFallback(true)}
+          />
+        </Suspense>
       )}
 
       {/* Atmospheric Radial Vignette */}
