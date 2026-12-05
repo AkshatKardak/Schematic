@@ -50,5 +50,7 @@ __pycache__/
 .coverage.*
 .pytest_cache/
 htmlcov/
+test-results/
+playwright-report/
 phases_*.txt.vite/
 phases_7_8_9.txt

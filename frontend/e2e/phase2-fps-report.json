@@ -1,0 +1,61 @@
+{
+  "gpuInfo": {
+    "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+    "tier": "mid"
+  },
+  "samples": [
+    {
+      "stop": 1,
+      "scrollY": 0,
+      "fps": 6.3
+    },
+    {
+      "stop": 2,
+      "scrollY": 668,
+      "fps": 18.2
+    },
+    {
+      "stop": 3,
+      "scrollY": 1337,
+      "fps": 12.1
+    },
+    {
+      "stop": 4,
+      "scrollY": 2005,
+      "fps": 11.2
+    },
+    {
+      "stop": 5,
+      "scrollY": 2674,
+      "fps": 32.9
+    },
+    {
+      "stop": 6,
+      "scrollY": 3342,
+      "fps": 1.3
+    },
+    {
+      "stop": 7,
+      "scrollY": 4011,
+      "fps": 6.1
+    },
+    {
+      "stop": 8,
+      "scrollY": 4679,
+      "fps": 3
+    },
+    {
+      "stop": 9,
+      "scrollY": 5348,
+      "fps": 6.1
+    },
+    {
+      "stop": 10,
+      "scrollY": 6016,
+      "fps": 3.7
+    }
+  ],
+  "minFps": 1.3,
+  "medianFps": 6.3,
+  "maxFps": 32.9
+}
