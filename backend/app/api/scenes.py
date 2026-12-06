@@ -152,8 +152,8 @@ async def assemble_scene_endpoint(
             title=stg["title"],
             description=stg.get("description", ""),
             color=stg.get("color", "#A67C3D"),
-            focus_node_ids=[],
-            focus_edge_ids=[],
+            focus_node_ids=stg.get("focus_node_ids", []),
+            focus_edge_ids=stg.get("focus_edge_ids", []),
         )
         db.add(stage)
     await db.flush()

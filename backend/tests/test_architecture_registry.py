@@ -99,6 +99,8 @@ async def test_assemble_endpoint_works_without_llm_keys(client: AsyncClient, mon
     assert len(scene["edges"]) >= 5
     assert len(scene["stages"]) == 3
     assert len(payload["defaults_applied"]) >= 3
+    assert all(len(s.get("focus_node_ids") or []) > 0 for s in scene["stages"])
+    assert any(len(s.get("focus_edge_ids") or []) > 0 for s in scene["stages"])
     assert all(len(s.get("focus_edge_ids") or []) > 0 for s in scene["stages"])
     persisted_edge_ids = {e["id"] for e in scene["edges"]}
     covered_persisted = {eid for s in scene["stages"] for eid in s.get("focus_edge_ids", [])}
