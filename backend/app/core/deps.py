@@ -48,14 +48,16 @@ def _verify_clerk_token(token: str) -> Optional[Dict[str, Any]]:
         # 2. If clerk_backend_api is configured with CLERK_SECRET_KEY
         if settings.CLERK_SECRET_KEY:
             try:
+                from types import SimpleNamespace
                 import clerk_backend_api
                 from clerk_backend_api import AuthenticateRequestOptions
-                from clerk_backend_api.security import Requestish
 
-                req_obj = Requestish(headers={"authorization": f"Bearer {token}"})
+                req_obj = SimpleNamespace(headers={"Authorization": f"Bearer {token}"})
                 opts = AuthenticateRequestOptions(secret_key=settings.CLERK_SECRET_KEY)
                 req_state = clerk_backend_api.authenticate_request(req_obj, opts)
-                if req_state.is_signed_in and req_state.payload:
+                if not req_state.is_signed_in:
+                    logger.warning("Clerk auth rejected: %s", getattr(req_state, "reason", None))
+                elif req_state.payload:
                     return req_state.payload
             except Exception as e:
                 logger.warning(f"Clerk authenticate_request failed: {e}")
