@@ -971,11 +971,18 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     if (selectedTemplate !== 'microservices_dag' && (!connections || connections.length === 0)) {
       return null
     }
-    const gNodes = stages.map((s, idx) => ({
-      id: s.id || `stage_${idx}`,
-      label: s.title || `Stage ${idx + 1}`,
-      type: idx === 0 ? 'client' : idx === stages.length - 1 ? 'database' : 'service',
-    }))
+    const gNodes =
+      nodes && nodes.length > 0
+        ? nodes.map((n, idx) => ({
+            id: n.id,
+            label: n.label || `Node ${idx + 1}`,
+            type: n.node_type || 'service',
+          }))
+        : stages.map((s, idx) => ({
+            id: s.id || `stage_${idx}`,
+            label: s.title || `Stage ${idx + 1}`,
+            type: idx === 0 ? 'client' : idx === stages.length - 1 ? 'database' : 'service',
+          }))
     const gEdges = (connections && connections.length > 0 ? connections : []).map((c) => ({
       from: typeof c.from === 'string' ? c.from : (stages[c.from]?.id || `stage_${c.from}`),
       to: typeof c.to === 'string' ? c.to : (stages[c.to]?.id || `stage_${c.to}`),
@@ -988,14 +995,14 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       primaryAxis: 'x',
     })
     return res.nodePositions
-  }, [stages, connections, selectedTemplate])
+  }, [stages, nodes, connections, selectedTemplate])
 
   // 3D Node positions by parametric topology
   const positions = useMemo(() => {
     const count = Math.max(stageCount, 1)
     if (sugiyamaPositions) {
       return Array.from({ length: count }, (_, idx): [number, number, number] => {
-        const id = stages[idx]?.id || `stage_${idx}`
+        const id = nodes?.[idx]?.id ?? stages[idx]?.id ?? `stage_${idx}`
         return sugiyamaPositions.get(id) || [idx * 2.4 - ((count - 1) * 2.4) / 2, 0, 0]
       })
     }
@@ -1064,7 +1071,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       0,
       0,
     ])
-  }, [stageCount, selectedTemplate, sugiyamaPositions, stages])
+  }, [stageCount, selectedTemplate, sugiyamaPositions, stages, nodes])
 
   // Compute camera fit whenever node positions change
   const cameraFit = useMemo(() => {
@@ -1080,8 +1087,8 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   const effectiveConnections = useMemo(() => {
     if (connections && connections.length > 0) {
       return connections.map((c) => {
-        let fromIdx = typeof c.from === 'number' ? c.from : stages.findIndex((s) => s.id === c.from || s.title === c.from)
-        let toIdx = typeof c.to === 'number' ? c.to : stages.findIndex((s) => s.id === c.to || s.title === c.to)
+        let fromIdx = typeof c.from === 'number' ? c.from : stages.findIndex((s, i) => s.id === c.from || s.title === c.from || s.node_id === c.from || s.focus_node_ids?.includes(c.from as string) || nodes?.[i]?.id === c.from)
+        let toIdx = typeof c.to === 'number' ? c.to : stages.findIndex((s, i) => s.id === c.to || s.title === c.to || s.node_id === c.to || s.focus_node_ids?.includes(c.to as string) || nodes?.[i]?.id === c.to)
         if (fromIdx < 0) fromIdx = 0
         if (toIdx < 0) toIdx = Math.min(1, stageCount - 1)
         return { fromIdx, toIdx, protocol: c.protocol, latencyMs: c.latencyMs }
@@ -1093,7 +1100,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
       protocol: undefined as string | undefined,
       latencyMs: undefined as number | undefined,
     }))
-  }, [connections, stageCount, stages])
+  }, [connections, stageCount, stages, nodes])
 
   const handleFit = useCallback(() => setFitTrigger((c) => c + 1), [])
   const handleReset = useCallback(() => setResetTrigger((c) => c + 1), [])

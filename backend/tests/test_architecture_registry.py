@@ -152,3 +152,36 @@ def test_assemble_edges_and_stage_connections_match_node_ids():
             assert conn["to_node"] in node_ids
     for node in assembled["nodes"]:
         assert len(node["label"]) <= 24
+
+
+def test_all_8_story_recipes_yield_8_to_14_actors_and_5_to_7_chapters():
+    """Accept A3: all 8 recipes produce 8-14 distinct actors, 5-7 chapters, all referenced."""
+    from app.services.architecture.story_recipes import (
+        _recipe_food_delivery,
+        _recipe_online_store,
+        _recipe_clinic_booking,
+        _recipe_school_courses,
+        _recipe_ride_booking,
+        _recipe_event_tickets,
+        _recipe_approvals,
+        _recipe_contextual,
+    )
+
+    recipes = [
+        _recipe_food_delivery(),
+        _recipe_online_store(),
+        _recipe_clinic_booking(),
+        _recipe_school_courses(),
+        _recipe_ride_booking(),
+        _recipe_event_tickets(),
+        _recipe_approvals(),
+        _recipe_contextual("Build a custom pet sitting marketplace"),
+    ]
+    assert len(recipes) == 8
+    for recipe in recipes:
+        actor_ids = [a["id"] for a in recipe["actors"]]
+        assert len(actor_ids) == len(set(actor_ids))
+        assert 8 <= len(actor_ids) <= 14
+        assert 5 <= len(recipe["chapters"]) <= 7
+        referenced = {aid for ch in recipe["chapters"] for aid in ch["actors"]}
+        assert set(actor_ids).issubset(referenced)
