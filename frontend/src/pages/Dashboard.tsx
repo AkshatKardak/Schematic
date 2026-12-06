@@ -71,7 +71,7 @@ export default function Dashboard() {
         showToast(payload.notice, 'info')
       }
 
-      const projRes = await api.post<Project>('/projects', {
+      const projRes = await api.post<Project>('/projects/', {
         name: sceneConfig.title || promptText.slice(0, 60),
         description: sceneConfig.description || 'Interactive 3D visual story',
       })
@@ -118,7 +118,7 @@ export default function Dashboard() {
   } = useQuery<Project[]>({
     queryKey: ['projects'],
     queryFn: async () => {
-      const response = await api.get<Project[]>('/projects')
+      const response = await api.get<Project[]>('/projects/')
       return response.data
     },
     retry: 1,
@@ -127,7 +127,7 @@ export default function Dashboard() {
 
   const createProjectMutation = useMutation({
     mutationFn: async (name: string) => {
-      const response = await api.post<Project>('/projects', {
+      const response = await api.post<Project>('/projects/', {
         name: name || 'Untitled Story',
         description: 'Interactive 3D story',
       })

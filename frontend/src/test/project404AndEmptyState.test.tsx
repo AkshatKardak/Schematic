@@ -161,7 +161,7 @@ describe('Fix 17: Project Empty State, Failed Create, and 404 Navigation', () =>
 
     // Wait for mutation to fail
     await waitFor(() => {
-      expect(mockedApiPost).toHaveBeenCalledWith('/projects', {
+      expect(mockedApiPost).toHaveBeenCalledWith('/projects/', {
         name: 'Fault Tolerant Mesh',
         description: 'Interactive 3D story',
       })

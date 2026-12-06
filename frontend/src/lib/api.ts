@@ -61,9 +61,9 @@ export const auth = {
 }
 
 export const projects = {
-  list: async (limit = 20, offset = 0) => (await api.get(`/projects?limit=${limit}&offset=${offset}`)).data,
+  list: async (limit = 20, offset = 0) => (await api.get(`/projects/?limit=${limit}&offset=${offset}`)).data,
   get: async (id: string | number) => (await api.get(`/projects/${id}`)).data,
-  create: async (payload: any) => (await api.post('/projects', payload)).data,
+  create: async (payload: any) => (await api.post('/projects/', payload)).data,
   update: async (id: string | number, payload: any) => (await api.patch(`/projects/${id}`, payload)).data,
   delete: async (id: string | number) => (await api.delete(`/projects/${id}`)).data,
 }

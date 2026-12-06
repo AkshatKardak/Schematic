@@ -270,7 +270,7 @@ describe('Fix 21: AISceneGeneratorModal Project & Scene Context Handling', () =>
         })
       )
       // Must NOT create a new project
-      expect(api.post).not.toHaveBeenCalledWith('/projects', expect.anything())
+      expect(api.post).not.toHaveBeenCalledWith('/projects/', expect.anything())
       // Must NOT navigate away
       expect(mockNavigate).not.toHaveBeenCalled()
       // Call onApplied callback and close
@@ -341,7 +341,7 @@ describe('Fix 21: AISceneGeneratorModal Project & Scene Context Handling', () =>
           }),
         })
       )
-      expect(api.post).not.toHaveBeenCalledWith('/projects', expect.anything())
+      expect(api.post).not.toHaveBeenCalledWith('/projects/', expect.anything())
     })
   })
 
@@ -401,7 +401,7 @@ describe('Fix 21: AISceneGeneratorModal Project & Scene Context Handling', () =>
         })
       )
       // Never created a new project
-      expect(mockPost).not.toHaveBeenCalledWith('/projects', expect.anything())
+      expect(mockPost).not.toHaveBeenCalledWith('/projects/', expect.anything())
     })
   })
 
@@ -420,7 +420,7 @@ describe('Fix 21: AISceneGeneratorModal Project & Scene Context Handling', () =>
           },
         })
       }
-      if (url === '/projects') {
+      if (url === '/projects/') {
         return Promise.resolve({
           data: { id: 88, name: 'Autonomous Fleet Router' },
         })
@@ -455,7 +455,7 @@ describe('Fix 21: AISceneGeneratorModal Project & Scene Context Handling', () =>
     await waitFor(() => {
       // 1. Created real project
       expect(mockPost).toHaveBeenCalledWith(
-        '/projects',
+        '/projects/',
         expect.objectContaining({ name: 'Autonomous Fleet Router' })
       )
       // 2. Created initial scene with converted preview

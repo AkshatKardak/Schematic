@@ -55,7 +55,7 @@ describe('Phase 3 Plain English Everywhere & Expert View Toggle', () => {
           },
         }
       }
-      if (url === '/projects') {
+      if (url === '/projects/') {
         return { data: { id: 77, name: 'How a Dinner Delivery Reaches Your Door' } }
       }
       if (url === '/projects/77/scenes') {
