@@ -328,26 +328,28 @@ export const Inspector: React.FC<InspectorProps> = ({
             </div>
           </div>
 
-          {/* Presenter Notes (Private) */}
-          <div className="border-t border-chalk-line/15 pt-3 space-y-1.5">
-            <label className="text-[10px] uppercase tracking-wider text-brass font-bold flex items-center gap-1.5">
-              <span>🎙</span> Presenter Talking Notes (Private)
-            </label>
-            <textarea
-              key={`notes-${selectedStageIdx}`}
-              value={currentStage.presenter_notes || ''}
-              onChange={(e) =>
-                setValue(`stages.${selectedStageIdx}.presenter_notes`, e.target.value, {
-                  shouldDirty: true,
-                  shouldTouch: true,
-                })
-              }
-              placeholder="Script, talking points, or architectural rationale for presenting this stage..."
-              rows={3}
-              data-testid="inspector-presenter-notes"
-              className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line/90 font-mono text-xs focus:border-brass focus:outline-none resize-none"
-            />
-          </div>
+          {/* Presenter Notes (Private — Expert View only) */}
+          {expertView && (
+            <div className="border-t border-chalk-line/15 pt-3 space-y-1.5">
+              <label className="text-[10px] uppercase tracking-wider text-brass font-bold flex items-center gap-1.5">
+                <span>🎙</span> Presenter Talking Notes (Private)
+              </label>
+              <textarea
+                key={`notes-${selectedStageIdx}`}
+                value={currentStage.presenter_notes || ''}
+                onChange={(e) =>
+                  setValue(`stages.${selectedStageIdx}.presenter_notes`, e.target.value, {
+                    shouldDirty: true,
+                    shouldTouch: true,
+                  })
+                }
+                placeholder="Script, talking points, or architectural rationale for presenting this stage..."
+                rows={3}
+                data-testid="inspector-presenter-notes"
+                className="w-full px-2.5 py-1.5 rounded bg-[#0A1828] border border-chalk-line/20 text-chalk-line/90 font-mono text-xs focus:border-brass focus:outline-none resize-none"
+              />
+            </div>
+          )}
 
           {/* Narration Audio Upload */}
           <div className="border-t border-chalk-line/15 pt-3">

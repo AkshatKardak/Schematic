@@ -17,6 +17,7 @@ import {
 } from '../components/studio/studio3DUtils'
 import { StudioShell } from '../components/studio/StudioShell'
 import ViewControls from '../components/studio/ViewControls'
+import { useUIStore } from '../stores/uiStore'
 import type { StudioStage } from '../components/studio/studioTypes'
 
 // Mock 3D Canvas & Drei
@@ -174,7 +175,14 @@ describe('Studio 3-Pane Workspace Selection Synchronization', () => {
   }
 
   it('syncs stage selection to Inspector: clicking stage 2 reveals its title and presenter notes', () => {
+    useUIStore.setState({ expertView: false })
     render(<TestStudioHarness />)
+
+    // Presenter notes are hidden when Expert View is OFF
+    expect(screen.queryByTestId('inspector-presenter-notes')).toBeNull()
+
+    // Toggle Expert View ON -> Presenter notes panel appears
+    fireEvent.click(screen.getByTestId('expert-view-toggle'))
 
     // Initially stage 0 is active
     const titleInput = screen.getByTestId('inspector-stage-title') as HTMLInputElement

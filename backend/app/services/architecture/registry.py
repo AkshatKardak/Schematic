@@ -457,6 +457,7 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         {
             "title": "1. Entry & Check",
             "description": f"Requests from {a_spec['label'].lower()} enter through {nodes_map['gateway']['label']} first.",
+            "presenter_notes": "Requests arrive at the front doorway and pass basic safety checks first.",
             "color": "#4CB8C4",
             "focus_node_ids": entry_focus,
             "focus_edge_ids": [e["id"] for e in entry_edges],
@@ -466,6 +467,7 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         {
             "title": "2. Main Features",
             "description": f"{b_spec['core_label']} handles {', '.join(cap_labels).lower()}.",
+            "presenter_notes": "Your main app handles the core features and coordinates each user request.",
             "color": "#A67C3D",
             "focus_node_ids": feature_focus,
             "focus_edge_ids": [e["id"] for e in feature_edges],
@@ -475,6 +477,7 @@ def assemble(answers: dict[str, Any] | None = None) -> dict[str, Any]:
         {
             "title": "3. Saving & Follow-Up",
             "description": "Saved records and follow-up work finish reliably without losing requests.",
+            "presenter_notes": "Important data is saved safely so background tasks can finish without losing work.",
             "color": "#6E8B5C",
             "focus_node_ids": storage_focus,
             "focus_edge_ids": [e["id"] for e in storage_edges],

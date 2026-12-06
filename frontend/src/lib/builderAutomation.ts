@@ -143,19 +143,19 @@ export function generateStarterStages(
       title: `${name} Entry Doorway`,
       description: 'First stop that welcomes traffic, limits bursts, and routes requests cleanly.',
       color: '#4CB8C4',
-      presenter_notes: 'P99 latency < 15ms with automatic rate limiting and DDoS protection.',
+      presenter_notes: 'Incoming requests enter here first so bad traffic is stopped before reaching your app.',
     },
     {
       title: `${name} App Service`,
       description: 'Runs your core features, business rules, and day-to-day workflows.',
       color: '#C99A52',
-      presenter_notes: 'Horizontal Pod Autoscaler dynamically maintaining target CPU/memory utilization.',
+      presenter_notes: 'The main app processes user actions and adds extra capacity when traffic grows.',
     },
     {
       title: 'Primary Database',
       description: 'Stores important records safely with backup copies ready if one stops.',
       color: '#6E8B5C',
-      presenter_notes: 'ACID compliance with synchronous replication across 3 failure domains.',
+      presenter_notes: 'User records and application state are saved safely with backup copies ready.',
     },
   ]
 }
