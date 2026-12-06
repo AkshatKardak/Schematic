@@ -67,6 +67,7 @@ export default function Viewer() {
   const [showExportModal, setShowExportModal] = useState(false)
   const [showXRMode, setShowXRMode] = useState(false)
   const reducedMotion = useReducedMotion()
+  const [isAutoPlaying, setIsAutoPlaying] = useState(() => !reducedMotion)
 
   const { data: scene, isLoading } = useQuery<Scene>({
     queryKey: ['public-scene', shareSlug],
@@ -107,7 +108,7 @@ export default function Viewer() {
   // Emit Open Graph & Twitter Card meta tags for social previews
   useEffect(() => {
     if (!scene) return
-    const title = scene.title || 'Interactive 3D System Blueprint | Schematic'
+    const title = scene.title || 'Interactive Story | Schematic'
     document.title = title
 
     const updateOrCreateMeta = (attr: string, key: string, content: string) => {
@@ -172,12 +173,42 @@ export default function Viewer() {
     }
   }, [reducedMotion, scene, shareSlug, stageList])
 
+  // Phase G: Viewer auto-play chapter 1 -> N (off under prefers-reduced-motion; manual scroll pauses)
+  useEffect(() => {
+    if (reducedMotion || !isAutoPlaying || !scene || stageList.length <= 1) return
+
+    const pauseOnManualScroll = () => setIsAutoPlaying(false)
+    window.addEventListener('wheel', pauseOnManualScroll, { passive: true, once: true })
+    window.addEventListener('touchstart', pauseOnManualScroll, { passive: true, once: true })
+
+    const timer = window.setInterval(() => {
+      setActiveIdx((prev) => {
+        const next = prev + 1
+        if (next >= stageList.length) {
+          setIsAutoPlaying(false)
+          return prev
+        }
+        const el = document.getElementById(`stage-${next}`)
+        if (el && typeof el.scrollIntoView === 'function') {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+        return next
+      })
+    }, 3600)
+
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('wheel', pauseOnManualScroll)
+      window.removeEventListener('touchstart', pauseOnManualScroll)
+    }
+  }, [reducedMotion, isAutoPlaying, scene, stageList.length])
+
   if (isLoading) {
     return <div className="flex min-h-screen items-center justify-center bg-blueprint-ink"><InlinePulse rows={4} /></div>
   }
 
   if (!scene) {
-    return <div className="flex min-h-screen items-center justify-center bg-blueprint-ink text-chalk-line"><p className="font-mono text-sm uppercase tracking-widest">Scene not found.</p></div>
+    return <div className="flex min-h-screen items-center justify-center bg-blueprint-ink text-chalk-line"><p className="font-mono text-sm uppercase tracking-widest">Story not found.</p></div>
   }
 
   return (
@@ -197,7 +228,7 @@ export default function Viewer() {
         {collaboratorCount > 1 && (
           <div className="flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-signal-cyan shadow-lg">
             <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
-            <span>{collaboratorCount} Architects Live</span>
+            <span>{collaboratorCount} Viewers Live</span>
           </div>
         )}
       </div>
@@ -205,8 +236,8 @@ export default function Viewer() {
       <div className="sticky top-0 z-10 h-screen pointer-events-none">
         {/* Screen Reader Alternative */}
         <div className="sr-only" aria-live="polite">
-          Architecture 3D Stages: {stageList.length} stages.
-          Stages: {stageList.map((s, i) => `0${i + 1}: ${s.title}`).join(', ')}.
+          How it works, step by step: {stageList.length} steps.
+          Steps: {stageList.map((s, i) => `0${i + 1}: ${s.title}`).join(', ')}.
         </div>
         <CanvasErrorBoundary fallback={<div className="grid h-full place-items-center font-mono text-xs uppercase tracking-widest text-chalk-line/60">Viewer preview unavailable</div>}>
           <GraphFlow3DScene stages={stageList} activeIdx={activeIdx} nodes={scene.nodes} edges={scene.edges} />
@@ -231,6 +262,17 @@ export default function Viewer() {
 
       {/* Bottom Floating Control Dock */}
       <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:bottom-6 sm:right-6 z-50 flex flex-wrap items-center justify-end gap-2 sm:gap-3">
+        {!reducedMotion && stageList.length > 1 && (
+          <button
+            type="button"
+            data-testid="viewer-autoplay-toggle"
+            onClick={() => setIsAutoPlaying((p) => !p)}
+            className="motion-pressable rounded border border-signal-cyan/40 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-signal-cyan hover:bg-signal-cyan hover:text-blueprint-ink font-semibold transition-colors shadow-lg"
+          >
+            {isAutoPlaying ? '⏸ Pause' : '▶ Auto-Play'}
+          </button>
+        )}
+
         {FEATURE_FLAGS.spatialInspectMode && (
           <button
             type="button"
@@ -246,7 +288,7 @@ export default function Viewer() {
           onClick={() => setShowExportModal(true)}
           className="motion-pressable rounded border border-chalk-line/30 bg-blueprint-ink/90 px-3.5 py-2 font-mono text-xs uppercase tracking-widest text-chalk-line hover:border-chalk-line hover:text-white transition-colors shadow-lg"
         >
-          Export Deck ⤓
+          Download ⤓
         </button>
 
         <button

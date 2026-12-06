@@ -591,14 +591,22 @@ export default function SceneBuilder() {
     }
   }
 
+  const [publishedShareUrl, setPublishedShareUrl] = useState<string | null>(null)
+  const [copiedShareUrl, setCopiedShareUrl] = useState(false)
+
   // Publish Mutation
   const publish = useMutation({
     mutationFn: (sceneId: string) => api.post(`/scenes/${sceneId}/publish`, {}),
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['scene', id] })
       qc.invalidateQueries({ queryKey: ['scene-health', scene?.id] })
       setShowPublishModal(false)
-      showToast('Scene published successfully!', 'success')
+      const slug = res?.data?.share_slug || scene?.share_slug
+      if (slug && typeof window !== 'undefined') {
+        setPublishedShareUrl(`${window.location.origin}/p/${slug}`)
+      }
+      setCopiedShareUrl(false)
+      showToast('Story published! Share link ready.', 'success')
     },
   })
 
@@ -737,6 +745,51 @@ export default function SceneBuilder() {
         setValue={setValue}
         watch={watch}
       />
+
+      {/* Phase G: Publish Celebration Share Card */}
+      {publishedShareUrl && (
+        <div
+          data-testid="publish-celebration-card"
+          className="fixed bottom-20 right-6 z-50 w-80 rounded border border-olive-success/60 bg-blueprint-ink/95 p-4 shadow-2xl backdrop-blur-md animate-[fadeIn_0.25s_ease-out]"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-olive-success font-bold">
+              ✦ Story Published
+            </span>
+            <button
+              type="button"
+              onClick={() => setPublishedShareUrl(null)}
+              className="text-xs text-chalk-line/50 hover:text-white"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="font-body text-xs text-chalk-line/80 mb-3">
+            Your interactive story is live and ready to share.
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="copy-share-url-btn"
+              onClick={() => {
+                navigator.clipboard?.writeText(publishedShareUrl).catch(() => {})
+                setCopiedShareUrl(true)
+              }}
+              className="flex-1 rounded bg-signal-cyan px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-blueprint-ink hover:bg-signal-cyan/90 transition-colors"
+            >
+              {copiedShareUrl ? 'Copied!' : 'Copy Share Link'}
+            </button>
+            <a
+              href={publishedShareUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded border border-chalk-line/30 px-2.5 py-1.5 font-mono text-[11px] uppercase text-chalk-line hover:border-white hover:text-white"
+            >
+              Open ↗
+            </a>
+          </div>
+        </div>
+      )}
 
       {/* Floating Action Bar for Chaos Deck & Copilot */}
       <div className="absolute top-16 right-4 z-20 flex items-center gap-2">
