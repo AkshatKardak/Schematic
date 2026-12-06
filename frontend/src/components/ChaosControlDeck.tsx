@@ -172,7 +172,7 @@ export default function ChaosControlDeck({
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded border border-chalk-line/10 bg-blueprint-ink/80 mb-4">
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-chalk-line font-medium">Inject Ingress Node Failure:</span>
-          <span className="text-[10px] text-chalk-line/50">(Simulate Worker / Gateway Crash)</span>
+          <span className="text-[10px] text-chalk-line/50">(Simulated failure — estimated impact)</span>
         </div>
         <button
           type="button"

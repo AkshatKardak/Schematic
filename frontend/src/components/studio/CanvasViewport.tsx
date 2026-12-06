@@ -8,7 +8,7 @@
 
 import React, { useMemo, useRef, useEffect, useState, useCallback } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Line, OrbitControls, Html } from '@react-three/drei'
+import { Line, OrbitControls, Html, ContactShadows, Environment } from '@react-three/drei'
 import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import * as THREE from 'three'
@@ -31,7 +31,15 @@ import {
   type ChapterAction,
   type ActionTransformState,
 } from '../../lib/storyMotion'
+import { computeFailureSequence } from '../../lib/openingAssembly'
 import { ActorSculpture } from '../three/ActorMesh'
+import {
+  FailureBurstAndRipples,
+  AmbientDustParticles,
+  ActorGroundRing,
+  ConduitWalkersInstanced,
+  type AffectedConduit,
+} from './StudioSceneFX'
 import {
   computeCameraFit,
   computeEntranceDelay,
@@ -176,6 +184,7 @@ function StageNodeMesh({
   isActive,
   isNearActive,
   isFailed,
+  isDownstreamFailed,
   isHighlighted,
   color,
   onClick,
@@ -192,6 +201,7 @@ function StageNodeMesh({
   isActive: boolean
   isNearActive: boolean
   isFailed: boolean
+  isDownstreamFailed?: boolean
   isHighlighted?: boolean
   color: string
   onClick: () => void
@@ -304,15 +314,24 @@ function StageNodeMesh({
     computeActionTransform(effectiveAction, elapsedSeconds + stageIndex * 0.4, isActive, false, actionStateRef.current)
     const act = actionStateRef.current
 
-    // 3. Failure jitter
+    // 3. Failure jitter + crack scale pulse & emissive spike (Phase B2)
     let jitterX = 0
     let jitterZ = 0
+    let failScaleMul = 1
+    let failEmissiveBoost = 0
+    let recovered = false
     if (isFailed) {
       const failElapsed = nodeAnimRef.current.failStartTime ? (now - nodeAnimRef.current.failStartTime) / 1000 : 0
-      const decay = Math.max(0, 1 - failElapsed / MOTION.failure.jitterDecayTime)
-      const amp = MOTION.failure.jitterMin + decay * (MOTION.failure.jitterMax - MOTION.failure.jitterMin)
-      jitterX = Math.sin(elapsedSeconds * MOTION.failure.jitterFreq * Math.PI * 2) * amp
-      jitterZ = Math.cos(elapsedSeconds * MOTION.failure.jitterFreq * Math.PI * 2 * 1.3) * amp
+      const seq = computeFailureSequence(failElapsed, reducedMotion)
+      recovered = seq.recovered
+      if (!recovered) {
+        const decay = Math.max(0, 1 - failElapsed / MOTION.failure.jitterDecayTime)
+        const amp = MOTION.failure.jitterMin + decay * (MOTION.failure.jitterMax - MOTION.failure.jitterMin)
+        jitterX = Math.sin(elapsedSeconds * MOTION.failure.jitterFreq * Math.PI * 2) * amp
+        jitterZ = Math.cos(elapsedSeconds * MOTION.failure.jitterFreq * Math.PI * 2 * 1.3) * amp
+        failScaleMul = seq.crackScaleMul
+        failEmissiveBoost = seq.crackEmissiveBoost
+      }
     }
 
     // 4. Hover scale lerp
@@ -320,7 +339,7 @@ function StageNodeMesh({
     const hoverLerpSpeed = delta / (MOTION.hover.durationMs / 1000)
     hoverScaleRef.current += (targetHover - hoverScaleRef.current) * Math.min(1, hoverLerpSpeed * 6)
 
-    const finalScale = entranceScale * hoverScaleRef.current * act.scaleMul
+    const finalScale = entranceScale * hoverScaleRef.current * act.scaleMul * failScaleMul
     groupRef.current.position.set(
       pos[0] + jitterX + act.offsetX,
       pos[1] + entranceYOffset + floatOffsetY + act.offsetY,
@@ -339,9 +358,9 @@ function StageNodeMesh({
 
     // 6. Core emissive breathing / flicker / boost
     if (coreMatRef.current) {
-      if (isFailed) {
+      if (isFailed && !recovered) {
         const flick = 1.0 + 0.6 * Math.sin(elapsedSeconds * MOTION.failure.flickerFreq * Math.PI * 2) * Math.cos(elapsedSeconds * 7.5)
-        coreMatRef.current.emissiveIntensity = Math.min(MOTION.failure.flickerMax, Math.max(MOTION.failure.flickerMin, flick))
+        coreMatRef.current.emissiveIntensity = Math.min(MOTION.failure.flickerMax, Math.max(MOTION.failure.flickerMin, flick)) + failEmissiveBoost
       } else if (isActive) {
         coreMatRef.current.emissiveIntensity = act.emissiveMul * (isHovered ? MOTION.hover.emissiveBoost : 1.0)
       } else if (isHighlighted) {
@@ -368,7 +387,14 @@ function StageNodeMesh({
     }
   })
 
-  const nodeColor = isFailed || isHighlighted ? '#D9415D' : isActive ? '#4CB8C4' : color || '#C9D6E3'
+  const nodeColor =
+    isFailed || isHighlighted
+      ? '#D9415D'
+      : isDownstreamFailed
+      ? '#64748B'
+      : isActive
+      ? '#4CB8C4'
+      : color || '#C9D6E3'
 
   return (
     <group
@@ -928,15 +954,19 @@ function CameraRig({
   )
 }
 
+const EMPTY_NODES: CanvasNodeInput[] = []
+const EMPTY_HIGHLIGHTED: string[] = []
+const EMPTY_CONNECTIONS: InferredConnection[] = []
+
 export const CanvasViewport: React.FC<CanvasViewportProps> = ({
   stages,
-  nodes = [],
+  nodes = EMPTY_NODES,
   activeIdx,
   onSelectStage,
   selectedTemplate,
   chaosState,
-  highlightedNodeIds = [],
-  connections = [],
+  highlightedNodeIds = EMPTY_HIGHLIGHTED,
+  connections = EMPTY_CONNECTIONS,
   onOpenGenerate,
   onAddStage,
   className = '',
@@ -1102,6 +1132,38 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
     }))
   }, [connections, stageCount, stages, nodes])
 
+  const failStartRef = useRef<number | null>(null)
+  useEffect(() => {
+    failStartRef.current = chaosState.nodeFailed ? performance.now() : null
+  }, [chaosState.nodeFailed])
+
+  const { affectedConduits, downstreamSet, walkerConduits, backupPos } = useMemo(() => {
+    const affected: AffectedConduit[] = []
+    const downstream = new Set<number>()
+    const allWalkers: AffectedConduit[] = []
+
+    for (const c of effectiveConnections) {
+      const p1 = positions[c.fromIdx]
+      const p2 = positions[c.toIdx]
+      if (!p1 || !p2) continue
+      const lift = isAsyncQueueProtocol(c.protocol) ? MOTION.conduit.liftAsync : MOTION.conduit.liftDefault
+      allWalkers.push({ fromPos: p1, toPos: p2, lift })
+      if (c.fromIdx === activeIdx || c.toIdx === activeIdx) {
+        affected.push({ fromPos: p1, toPos: p2, lift })
+        if (c.fromIdx === activeIdx && c.toIdx !== activeIdx) downstream.add(c.toIdx)
+        if (c.toIdx === activeIdx && c.fromIdx !== activeIdx) downstream.add(c.fromIdx)
+      }
+    }
+    const backupIdx = stageCount > 1 ? (activeIdx + 1) % stageCount : -1
+    const bPos = backupIdx >= 0 ? positions[backupIdx] || null : null
+    return {
+      affectedConduits: affected,
+      downstreamSet: downstream,
+      walkerConduits: allWalkers,
+      backupPos: bPos,
+    }
+  }, [effectiveConnections, positions, activeIdx, stageCount])
+
   const handleFit = useCallback(() => setFitTrigger((c) => c + 1), [])
   const handleReset = useCallback(() => setResetTrigger((c) => c + 1), [])
   const handleZoomIn = useCallback(() => setZoomAction((z) => ({ type: 'in', count: z.count + 1 })), [])
@@ -1109,7 +1171,7 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
 
   return (
     <div
-      className={`relative w-full h-full bg-[#050C16] overflow-hidden select-none ${className}`}
+      className={`relative w-full h-full bg-gradient-to-b from-[#040913] via-[#06101F] to-[#0B1C31] overflow-hidden select-none ${className}`}
       data-testid="studio-canvas-viewport"
     >
       {/* Screen Reader Alternative */}
@@ -1205,6 +1267,21 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
         {/* Distance Fog: Nodes naturally recede into blueprint dark background */}
         <fog attach="fog" args={['#050C16', cameraFit.distance * 0.85, cameraFit.distance * 3.5]} />
 
+        {/* Phase C: Tier-gated Environment lighting & ContactShadows (high tier only) */}
+        {tierConfig.tier === 'high' && hasWebGL && (
+          <>
+            <Environment preset="city" />
+            <ContactShadows
+              position={[cameraFit.center[0], cameraFit.gridY + 0.01, cameraFit.center[2]]}
+              opacity={0.42}
+              scale={Math.max(18, cameraFit.gridSize)}
+              blur={2.2}
+              far={6}
+            />
+            <AmbientDustParticles center={cameraFit.center} reducedMotion={reducedMotion} />
+          </>
+        )}
+
         {/* Dynamic Grid Floor with breathing opacity and scan ring */}
         {showGrid && (
           <DynamicFloor
@@ -1249,24 +1326,35 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
           const action = resolveChapterAction(rawAction, i, `${stg?.title || ''} ${stg?.description || ''}`)
 
           return (
-            <StageNodeMesh
-              key={`node-${stageId}`}
-              pos={pos}
-              stageIndex={i}
-              stageId={stageId}
-              stageCount={stageCount}
-              title={stg?.title || `Stage ${i + 1}`}
-              description={stg?.description}
-              kind={kind}
-              action={action}
-              isActive={i === activeIdx}
-              isNearActive={Math.abs(i - activeIdx) <= 1}
-              isFailed={isFailed}
-              isHighlighted={isHighlighted}
-              color={stg?.color || '#4CB8C4'}
-              onClick={() => onSelectStage(i)}
-              reducedMotion={reducedMotion}
-            />
+            <group key={`node-wrap-${stageId}`}>
+              <StageNodeMesh
+                pos={pos}
+                stageIndex={i}
+                stageId={stageId}
+                stageCount={stageCount}
+                title={stg?.title || `Stage ${i + 1}`}
+                description={stg?.description}
+                kind={kind}
+                action={action}
+                isActive={i === activeIdx}
+                isNearActive={Math.abs(i - activeIdx) <= 1}
+                isFailed={isFailed}
+                isDownstreamFailed={chaosState.nodeFailed && downstreamSet.has(i)}
+                isHighlighted={isHighlighted}
+                color={stg?.color || '#4CB8C4'}
+                onClick={() => onSelectStage(i)}
+                reducedMotion={reducedMotion}
+              />
+              {(tierConfig.tier === 'high' || tierConfig.tier === 'mid') && (
+                <ActorGroundRing
+                  pos={pos}
+                  color={isFailed ? '#D9415D' : stg?.color || '#4CB8C4'}
+                  action={action}
+                  isActive={i === activeIdx}
+                  reducedMotion={reducedMotion}
+                />
+              )}
+            </group>
           )
         })}
 
@@ -1312,6 +1400,26 @@ export const CanvasViewport: React.FC<CanvasViewportProps> = ({
             positions={positions}
             chaosState={chaosState}
             activeIdx={activeIdx}
+            reducedMotion={reducedMotion}
+          />
+        )}
+
+        {/* Phase E1: Instanced Walkers along conduits (max 3 visible) */}
+        {walkerConduits.length > 0 && !chaosState.nodeFailed && (
+          <ConduitWalkersInstanced
+            conduits={walkerConduits}
+            color="#4CB8C4"
+            reducedMotion={reducedMotion}
+          />
+        )}
+
+        {/* Phase B2: Break-it Fragment Burst, Red Conduit Ripples & Backup Ring Pulse */}
+        {chaosState.nodeFailed && positions[activeIdx] && (
+          <FailureBurstAndRipples
+            failedPos={positions[activeIdx]}
+            backupPos={backupPos}
+            affectedConduits={affectedConduits}
+            failStartRef={failStartRef}
             reducedMotion={reducedMotion}
           />
         )}

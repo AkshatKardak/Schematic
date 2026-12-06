@@ -11,13 +11,20 @@
  * 7. Instant static render for prefers-reduced-motion.
  */
 
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Line, Html } from '@react-three/drei'
 import { EffectComposer, Bloom } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import useReducedMotion from '../hooks/useReducedMotion'
 import { clampFrameDelta } from '../lib/motion'
+import {
+  computeOpeningPlan,
+  getActorReveal,
+  getLinkReveal,
+  getOpeningCameraSwoop,
+  type OpeningPlan,
+} from '../lib/openingAssembly'
 import { detectPerformanceTier, TIER_CONFIGS } from '../three/performanceTier'
 import {
   resolveActorKind,
@@ -58,12 +65,16 @@ function StageCameraController({
   targetPos,
   targetLookAt,
   reducedMotion,
+  openingPlan,
+  assemblyStateRef,
 }: {
   keyframes: { pos: THREE.Vector3; tgt: THREE.Vector3 }[]
   activeIdx: number
   targetPos: THREE.Vector3
   targetLookAt: THREE.Vector3
   reducedMotion: boolean
+  openingPlan: OpeningPlan
+  assemblyStateRef: React.MutableRefObject<{ elapsed: number; skipped: boolean }>
 }) {
   const { camera } = useThree()
   const curPos = useRef(targetPos.clone())
@@ -79,19 +90,38 @@ function StageCameraController({
 
   useFrame((_, rawDelta) => {
     if (reducedMotion) {
+      assemblyStateRef.current.skipped = true
       camera.position.copy(targetPos)
       camera.lookAt(targetLookAt)
       return
     }
 
     const delta = clampFrameDelta(rawDelta)
+    if (!assemblyStateRef.current.skipped) {
+      assemblyStateRef.current.elapsed += delta
+    }
+
     if (!initialized.current) {
-      curPos.current.copy(targetPos)
+      curPos.current.copy(targetPos).add(tempViewerVecA.set(0, 2.4, 3.8))
       curTgt.current.copy(targetLookAt)
       initialized.current = true
     }
 
-    if (pathSpline && keyframes.length > 1) {
+    const swoop = getOpeningCameraSwoop(
+      assemblyStateRef.current.elapsed,
+      openingPlan,
+      reducedMotion,
+      assemblyStateRef.current.skipped
+    )
+
+    if (swoop.active) {
+      tempViewerVecA.set(
+        targetPos.x,
+        targetPos.y + 2.4 * (1 - swoop.swoopT),
+        targetPos.z + 3.8 * (1 - swoop.swoopT)
+      )
+      curPos.current.lerp(tempViewerVecA, Math.min(1, delta * 6))
+    } else if (pathSpline && keyframes.length > 1) {
       const targetU = Math.min(1, Math.max(0, activeIdx / (keyframes.length - 1)))
       progressRef.current += (targetU - progressRef.current) * Math.min(1, delta * 3.5)
       pathSpline.getPointAt(progressRef.current, tempViewerVecA)
@@ -120,6 +150,8 @@ function ViewerActorNode({
   isNearFocused,
   totalNodes,
   reducedMotion,
+  openingPlan,
+  assemblyStateRef,
   onSelect,
 }: {
   id: string
@@ -133,6 +165,8 @@ function ViewerActorNode({
   isNearFocused: boolean
   totalNodes: number
   reducedMotion: boolean
+  openingPlan: OpeningPlan
+  assemblyStateRef: React.MutableRefObject<{ elapsed: number; skipped: boolean }>
   onSelect: () => void
 }) {
   const groupRef = useRef<THREE.Group>(null)
@@ -148,7 +182,6 @@ function ViewerActorNode({
     scaleMul: 1,
     emissiveMul: 0.7,
   })
-  const startTimeRef = useRef(typeof performance !== 'undefined' ? performance.now() : 0)
 
   useFrame((state, rawDelta) => {
     if (!groupRef.current) return
@@ -174,20 +207,24 @@ function ViewerActorNode({
     }
 
     const elapsed = state.clock.getElapsedTime()
-    const revealElapsed = Math.max(0, (typeof performance !== 'undefined' ? performance.now() : 0) - startTimeRef.current - index * 55)
-    const revealT = Math.min(1, revealElapsed / 420)
-    const easeOut = 1 - Math.pow(1 - revealT, 3)
+    const reveal = getActorReveal(
+      assemblyStateRef.current.elapsed,
+      index,
+      openingPlan,
+      reducedMotion,
+      assemblyStateRef.current.skipped
+    )
 
     computeActionTransform(action, elapsed + index * 0.45, isFocused, false, actionRef.current)
     const a = actionRef.current
 
     groupRef.current.position.set(
       basePos[0] + a.offsetX,
-      basePos[1] - 0.5 * (1 - easeOut) + a.offsetY,
+      basePos[1] + reveal.yOffset + a.offsetY,
       basePos[2] + a.offsetZ
     )
     groupRef.current.rotation.set(a.rotX, a.rotY, a.rotZ)
-    groupRef.current.scale.setScalar((0.01 + 0.99 * easeOut) * a.scaleMul)
+    groupRef.current.scale.setScalar(reveal.scale * a.scaleMul)
 
     if (cageRef.current) {
       cageRef.current.rotation.y += delta * (isFocused ? 0.5 : 0.15)
@@ -233,6 +270,46 @@ function ViewerActorNode({
           </div>
         </div>
       </Html>
+    </group>
+  )
+}
+
+function ViewerRevealedLink({
+  index,
+  origin,
+  openingPlan,
+  assemblyStateRef,
+  reducedMotion,
+  children,
+}: {
+  index: number
+  origin: [number, number, number]
+  openingPlan: OpeningPlan
+  assemblyStateRef: React.MutableRefObject<{ elapsed: number; skipped: boolean }>
+  reducedMotion: boolean
+  children: React.ReactNode
+}) {
+  const outerRef = useRef<THREE.Group>(null)
+
+  useFrame(() => {
+    if (!outerRef.current) return
+    const reveal = getLinkReveal(
+      assemblyStateRef.current.elapsed,
+      index,
+      openingPlan,
+      reducedMotion,
+      assemblyStateRef.current.skipped
+    )
+    outerRef.current.visible = reveal.visible
+    const s = Math.max(0.001, reveal.progress)
+    outerRef.current.scale.setScalar(s)
+  })
+
+  return (
+    <group position={origin}>
+      <group ref={outerRef}>
+        <group position={[-origin[0], -origin[1], -origin[2]]}>{children}</group>
+      </group>
     </group>
   )
 }
@@ -402,6 +479,33 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
   const targetCamPos = activeKeyframe?.pos || new THREE.Vector3(0, 4, 12)
   const targetCamLook = activeKeyframe?.tgt || new THREE.Vector3(0, 0, 0)
 
+  const openingPlan = useMemo(
+    () => computeOpeningPlan(layout.nodes.length, layout.edges.length),
+    [layout.nodes.length, layout.edges.length]
+  )
+  const assemblyStateRef = useRef<{ elapsed: number; skipped: boolean }>({
+    elapsed: 0,
+    skipped: reducedMotion,
+  })
+
+  useEffect(() => {
+    if (reducedMotion) {
+      assemblyStateRef.current.skipped = true
+      return
+    }
+    const skip = () => {
+      assemblyStateRef.current.skipped = true
+    }
+    window.addEventListener('pointerdown', skip, { passive: true, once: true })
+    window.addEventListener('keydown', skip, { passive: true, once: true })
+    window.addEventListener('wheel', skip, { passive: true, once: true })
+    return () => {
+      window.removeEventListener('pointerdown', skip)
+      window.removeEventListener('keydown', skip)
+      window.removeEventListener('wheel', skip)
+    }
+  }, [reducedMotion])
+
   return (
     <Canvas
       frameloop={reducedMotion ? 'demand' : 'always'}
@@ -423,6 +527,8 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
         targetPos={targetCamPos}
         targetLookAt={targetCamLook}
         reducedMotion={reducedMotion}
+        openingPlan={openingPlan}
+        assemblyStateRef={assemblyStateRef}
       />
 
       {/* Iconic Positioned 3D Story Sculptures */}
@@ -448,13 +554,15 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
             isNearFocused={Math.abs(i - activeIdx) <= 1}
             totalNodes={layout.nodes.length}
             reducedMotion={reducedMotion}
+            openingPlan={openingPlan}
+            assemblyStateRef={assemblyStateRef}
             onSelect={() => onSelectStage?.(i)}
           />
         )
       })}
 
       {/* Positioned Protocol Conduits, Packets & Async Queue Rings */}
-      {layout.edges.map((edge) => {
+      {layout.edges.map((edge, edgeIdx) => {
         const mid: [number, number, number] = [
           (edge.p1[0] + edge.p2[0]) / 2,
           (edge.p1[1] + edge.p2[1]) / 2 + 0.08,
@@ -462,7 +570,14 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
         ]
 
         return (
-          <group key={edge.id}>
+          <ViewerRevealedLink
+            key={edge.id}
+            index={edgeIdx}
+            origin={edge.p1}
+            openingPlan={openingPlan}
+            assemblyStateRef={assemblyStateRef}
+            reducedMotion={reducedMotion}
+          >
             <Line
               points={[edge.p1, edge.p2]}
               color={edge.color}
@@ -487,7 +602,7 @@ export default function GraphFlow3DScene({ stages, activeIdx, onSelectStage, nod
                 <meshStandardMaterial color="#D97706" emissive="#D97706" emissiveIntensity={2.0} />
               </mesh>
             )}
-          </group>
+          </ViewerRevealedLink>
         )
       })}
 
