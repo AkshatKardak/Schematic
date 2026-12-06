@@ -17,12 +17,16 @@ export default function HealthScoreBadge({
 }: Props) {
   const [open, setOpen] = useState(false)
 
-  if (isLoading || !health) {
+  if (isLoading) {
     return (
       <div className="font-mono text-xs text-graphite-muted px-2.5 py-1 bg-chalk-bg rounded border border-steel-border">
-        Score: --
+        Scoring...
       </div>
     )
+  }
+
+  if (!health || typeof health.score !== 'number') {
+    return null
   }
 
   const score = health.score
