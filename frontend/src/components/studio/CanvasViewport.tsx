@@ -831,6 +831,7 @@ function CameraRig({
 
   const targetPosRef = useRef<[number, number, number]>([...fitResult.position])
   const targetLookRef = useRef<[number, number, number]>([...fitResult.center])
+  const camAnimatingRef = useRef(true)
   const introActiveRef = useRef(!reducedMotion)
   const introStartRef = useRef(typeof performance !== 'undefined' ? performance.now() : 0)
 
@@ -867,6 +868,7 @@ function CameraRig({
   useEffect(() => {
     targetPosRef.current = [...fitResult.position]
     targetLookRef.current = [...fitResult.center]
+    camAnimatingRef.current = true
     if (!camera) return
     if (controlsRef.current) {
       controlsRef.current.target.set(...fitResult.center)
@@ -886,6 +888,7 @@ function CameraRig({
     const lookPt = stagePositions[activeIdx]
     targetPosRef.current = [tempVec3A.x, tempVec3A.y, tempVec3A.z]
     targetLookRef.current = [lookPt[0], lookPt[1], lookPt[2]]
+    camAnimatingRef.current = true
     if (reducedMotion && camera?.position?.set) {
       camera.position.set(...targetPosRef.current)
       camera.lookAt?.(...targetLookRef.current)
@@ -900,6 +903,7 @@ function CameraRig({
   useEffect(() => {
     if (!resetTrigger || !camera) return
     targetPosRef.current = [...fitResult.position]
+    camAnimatingRef.current = true
     if (controlsRef.current) {
       controlsRef.current.target.set(...fitResult.center)
       controlsRef.current.update()
@@ -919,6 +923,7 @@ function CameraRig({
       targetPosRef.current[1] * factor,
       targetPosRef.current[2] * factor,
     ]
+    camAnimatingRef.current = true
     if (reducedMotion || !camera.position?.lerp) {
       if (camera.position?.set) camera.position.set(...targetPosRef.current)
     }
@@ -928,11 +933,15 @@ function CameraRig({
   }, [zoomAction, camera, reducedMotion])
 
   useFrame((_, delta) => {
-    if (!camera || reducedMotion || !camera.position?.lerp) return
+    if (!camera || reducedMotion || !camera.position?.lerp || !camAnimatingRef.current) return
 
     const k = 1 - Math.exp(-MOTION.camera.lerpFactor * delta)
     tempVec3A.set(...targetPosRef.current)
     camera.position.lerp(tempVec3A, k)
+
+    if (camera.position.distanceTo(tempVec3A) < 0.02) {
+      camAnimatingRef.current = false
+    }
 
     if (introActiveRef.current) {
       const now = typeof performance !== 'undefined' ? performance.now() : 0
@@ -945,6 +954,10 @@ function CameraRig({
   return (
     <OrbitControls
       ref={controlsRef}
+      makeDefault
+      onStart={() => {
+        camAnimatingRef.current = false
+      }}
       enableDamping
       dampingFactor={0.06}
       maxPolarAngle={Math.PI / 2 + 0.05}
