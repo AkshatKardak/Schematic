@@ -15,6 +15,7 @@ import React, { useState } from 'react'
 import type { TemplateType, HealthScore } from '../../lib/types'
 import { useUIStore } from '../../stores/uiStore'
 import HealthScoreBadge from '../HealthScoreBadge'
+import SoundToggle from '../SoundToggle'
 import StatusBadge from '../StatusBadge'
 
 export const DEFAULT_TEMPLATES: TemplateType[] = [
@@ -192,6 +193,9 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
         <div title={healthData?.score !== undefined ? `Health Score: ${healthData.score}/100` : 'Story completeness score'}>
           <HealthScoreBadge health={healthData} isLoading={isHealthLoading} />
         </div>
+
+        {/* Global Sound Toggle */}
+        <SoundToggle showLabel={false} />
 
         {/* AI Copilot & Radar Button */}
         <button

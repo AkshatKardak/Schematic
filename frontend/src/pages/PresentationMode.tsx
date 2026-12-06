@@ -10,6 +10,8 @@ import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 import GraphFlow3DScene from '../components/GraphFlow3DScene'
 import { ChapterTransitionText } from '../components/ChapterTransitionText'
 import useReducedMotion from '../hooks/useReducedMotion'
+import SoundToggle from '../components/SoundToggle'
+import { playChapterChangeSound } from '../lib/soundEngine'
 import { Mic, Volume2, VolumeX, Eye, EyeOff, Play, Pause, ChevronRight } from 'lucide-react'
 
 type PresentableStage = Stage | (StageConfig & { presenter_notes?: string; narration_asset_id?: string | null })
@@ -75,6 +77,14 @@ export default function PresentationMode() {
   const maxStageIndex = Math.max(0, stageList.length - 1)
   const currentStage = stageList[activeIdx]
   const nextStage = activeIdx < maxStageIndex ? stageList[activeIdx + 1] : null
+
+  const prevActiveIdxRef = useRef(0)
+  useEffect(() => {
+    if (prevActiveIdxRef.current !== activeIdx) {
+      prevActiveIdxRef.current = activeIdx
+      playChapterChangeSound()
+    }
+  }, [activeIdx])
 
   // Play narration audio for stage if available
   useEffect(() => {
@@ -198,7 +208,8 @@ export default function PresentationMode() {
       </div>
 
       {/* Top Header & Presenter Controls */}
-      <div className="absolute top-6 right-6 flex items-center gap-3 z-30">
+      <div className="absolute top-6 right-6 flex items-center gap-3 z-30" onClick={(e) => e.stopPropagation()}>
+        <SoundToggle showLabel={false} />
         {/* Narration indicator & control */}
         {currentStage?.narration_asset_id && (
           <div

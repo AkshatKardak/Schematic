@@ -6,10 +6,35 @@
 type SoundListener = (muted: boolean) => void
 const listeners: Set<SoundListener> = new Set()
 
+const MASTER_VOLUME = 0.35
 let audioCtx: AudioContext | null = null
+let hasUserGesture = false
+let explicitlyEnabled = false
+let gestureListenerAttached = false
+
+function attachGestureGate(): void {
+  if (typeof window === 'undefined' || gestureListenerAttached) return
+  gestureListenerAttached = true
+  const onGesture = () => {
+    hasUserGesture = true
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {})
+    }
+  }
+  window.addEventListener('pointerdown', onGesture, { passive: true })
+  window.addEventListener('keydown', onGesture, { passive: true })
+  window.addEventListener('touchstart', onGesture, { passive: true })
+}
+
+attachGestureGate()
+
+function isReducedMotionBlocked(): boolean {
+  if (explicitlyEnabled || typeof window === 'undefined' || !window.matchMedia) return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 function getAudioContext(): AudioContext | null {
-  if (typeof window === 'undefined') return null
+  if (typeof window === 'undefined' || !hasUserGesture) return null
   if (!audioCtx) {
     const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
     if (AudioContextClass) {
@@ -22,7 +47,7 @@ function getAudioContext(): AudioContext | null {
   return audioCtx
 }
 
-// Sound muted state persisted in localStorage
+// Sound muted state persisted in localStorage (muted by default)
 let isMuted = true
 try {
   const stored = localStorage.getItem('schematic-sound-muted')
@@ -39,6 +64,10 @@ export function isSoundMuted(): boolean {
 
 export function setSoundMuted(muted: boolean): void {
   isMuted = muted
+  if (!muted) {
+    hasUserGesture = true
+    explicitlyEnabled = true
+  }
   try {
     localStorage.setItem('schematic-sound-muted', muted ? '1' : '0')
   } catch {
@@ -64,7 +93,7 @@ export function subscribeToSound(fn: SoundListener): () => void {
 
 /** Play short UI click / tick sound */
 export function playUiClick(): void {
-  if (isMuted) return
+  if (isMuted || isReducedMotionBlocked()) return
   const ctx = getAudioContext()
   if (!ctx) return
 
@@ -76,7 +105,7 @@ export function playUiClick(): void {
     osc.frequency.setValueAtTime(800, ctx.currentTime)
     osc.frequency.exponentialRampToValueAtTime(300, ctx.currentTime + 0.04)
 
-    gain.gain.setValueAtTime(0.08, ctx.currentTime)
+    gain.gain.setValueAtTime(0.08 * MASTER_VOLUME, ctx.currentTime)
     gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04)
 
     osc.connect(gain)
@@ -86,6 +115,77 @@ export function playUiClick(): void {
     osc.stop(ctx.currentTime + 0.04)
   } catch {
     // Ignore audio playback failures
+  }
+}
+
+/** Soft click + camera whoosh on chapter change */
+export function playChapterChangeSound(): void {
+  if (isMuted || isReducedMotionBlocked()) return
+  const ctx = getAudioContext()
+  if (!ctx) return
+
+  try {
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(260, now)
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.14)
+    gain.gain.setValueAtTime(0.09 * MASTER_VOLUME, now)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16)
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start(now)
+    osc.stop(now + 0.16)
+  } catch {
+    // Ignore audio errors
+  }
+}
+
+/** Semantic tone keyed to chapter/failure action (pays, fails, recovers) */
+export function playActionTone(action: string): void {
+  if (isMuted || isReducedMotionBlocked()) return
+  const ctx = getAudioContext()
+  if (!ctx) return
+
+  try {
+    const now = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+
+    if (action === 'pays') {
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(880, now)
+      osc.frequency.setValueAtTime(1318.5, now + 0.06)
+      gain.gain.setValueAtTime(0.11 * MASTER_VOLUME, now)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + 0.2)
+    } else if (action === 'fails') {
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(300, now)
+      osc.frequency.exponentialRampToValueAtTime(150, now + 0.24)
+      gain.gain.setValueAtTime(0.12 * MASTER_VOLUME, now)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + 0.25)
+    } else if (action === 'recovers') {
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(523.25, now)
+      osc.frequency.setValueAtTime(659.25, now + 0.07)
+      gain.gain.setValueAtTime(0.1 * MASTER_VOLUME, now)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now)
+      osc.stop(now + 0.24)
+    }
+  } catch {
+    // Ignore audio errors
   }
 }
 

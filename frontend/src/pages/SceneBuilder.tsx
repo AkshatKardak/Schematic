@@ -17,6 +17,7 @@ import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import api from '../lib/api'
+import { playChapterChangeSound, playActionTone } from '../lib/soundEngine'
 import { useUIStore } from '../stores/uiStore'
 import type { Scene, TemplateType, HealthScore, Project } from '../lib/types'
 import {
@@ -112,6 +113,22 @@ export default function SceneBuilder() {
   })
 
   // AI Copilot & Risk Radar Drawer State
+  const prevActiveIdxRef = useRef(0)
+  useEffect(() => {
+    if (prevActiveIdxRef.current !== activeIdx) {
+      prevActiveIdxRef.current = activeIdx
+      playChapterChangeSound()
+    }
+  }, [activeIdx])
+
+  const prevNodeFailedRef = useRef(false)
+  useEffect(() => {
+    if (prevNodeFailedRef.current !== chaosState.nodeFailed) {
+      prevNodeFailedRef.current = chaosState.nodeFailed
+      playActionTone(chaosState.nodeFailed ? 'fails' : 'recovers')
+    }
+  }, [chaosState.nodeFailed])
+
   const [showCopilotDrawer, setShowCopilotDrawer] = useState(false)
   const [highlightedNodes, setHighlightedNodes] = useState<string[]>([])
 

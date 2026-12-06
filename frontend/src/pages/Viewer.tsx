@@ -18,6 +18,8 @@ import { useSceneCollaboration } from '../hooks/useSceneCollaboration'
 import { CursorLayer } from '../components/CursorLayer'
 import { API_BASE_URL } from '../lib/api'
 import { FEATURE_FLAGS } from '../lib/featureFlags'
+import SoundToggle from '../components/SoundToggle'
+import { playChapterChangeSound, playActionTone } from '../lib/soundEngine'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -80,6 +82,19 @@ export default function Viewer() {
   const handlePointerMove = useCallback((e: React.PointerEvent) => {
     sendCursor(e.clientX, e.clientY, 0)
   }, [sendCursor])
+
+  const prevActiveIdxRef = useRef(0)
+  useEffect(() => {
+    if (prevActiveIdxRef.current !== activeIdx) {
+      prevActiveIdxRef.current = activeIdx
+      playChapterChangeSound()
+      const stg = stageList[activeIdx] as Record<string, any> | undefined
+      const act = stg?.action || stg?.camera_keyframe?.action
+      if (act === 'pays' || act === 'fails' || act === 'recovers') {
+        playActionTone(act)
+      }
+    }
+  }, [activeIdx, stageList])
 
   useEffect(() => {
     if (!shareSlug) return
@@ -178,6 +193,7 @@ export default function Viewer() {
 
       {/* Top Presence & Quick Actions Bar */}
       <div className="fixed left-6 top-6 z-50 flex items-center gap-3">
+        <SoundToggle showLabel={false} />
         {collaboratorCount > 1 && (
           <div className="flex items-center gap-2 rounded border border-signal-cyan/40 bg-blueprint-ink/90 px-3 py-1.5 font-mono text-[10px] uppercase tracking-widest text-signal-cyan shadow-lg">
             <span className="h-1.5 w-1.5 rounded-full bg-signal-cyan animate-pulse" />
