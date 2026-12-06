@@ -1,9 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import fs from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const SCRATCH_DIR =
-  '/home/akshat/.gemini/antigravity-cli/brain/c3193b7f-8848-43d3-8a52-f041f4d72df4/scratch'
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const SCRATCH_DIR = path.resolve(__dirname, '../test-results/phase2')
 
 const SAMPLE_STORY_SCENE = {
   id: 'scene-story-food-delivery',

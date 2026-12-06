@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'fix/**' ]
   pull_request:
     branches: [ main, master ]
 
@@ -127,3 +127,10 @@ jobs:
       - run: cd frontend && npm run test:e2e
         env:
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_bmVlZGVkLWRvcnktODg5LmNsZXJrLmFjY291bnRzLmRldiQ
+      - name: Upload Playwright & Phase 2 FPS artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-e2e-artifacts
+          path: frontend/test-results/
+          retention-days: 14
