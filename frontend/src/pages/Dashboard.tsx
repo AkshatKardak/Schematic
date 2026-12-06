@@ -9,6 +9,7 @@ import type { Project } from '../lib/types'
 import InlinePulse from '../components/Spinner'
 import SpatialCard from '../components/SpatialCard'
 import AISceneGeneratorModal from '../components/AISceneGeneratorModal'
+import { useSharedCardPreviewRenderer, CardThumbnailPreview } from '../components/SharedCardPreview3D'
 
 const PAGE_SIZE = 20
 
@@ -29,6 +30,8 @@ export default function Dashboard() {
   const [ideaPrompt, setIdeaPrompt] = useState('')
   const [isGeneratingIdea, setIsGeneratingIdea] = useState(false)
   const [ideaFallbackNotice, setIdeaFallbackNotice] = useState<string | null>(null)
+  const [hoveredCardId, setHoveredCardId] = useState<string | null>(null)
+  const { startHover, stopHover } = useSharedCardPreviewRenderer()
   const expertView = useUIStore((state) => state.expertView)
 
   const STORY_IDEA_EXAMPLES = [
@@ -486,12 +489,22 @@ export default function Dashboard() {
         {!isLoading && !isError && paginatedProjects.length > 0 && (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {paginatedProjects.map((project) => (
-              <SpatialCard
+              <div
                 key={project.id}
-                onClick={() => navigate(`/projects/${project.id}/edit`)}
-                className="cursor-pointer rounded border border-chalk-line/15 bg-blueprint-ink/50 p-6 transition-all hover:border-brass/40"
+                onMouseEnter={() => setHoveredCardId(String(project.id))}
+                onMouseLeave={() => setHoveredCardId((cur) => (cur === String(project.id) ? null : cur))}
               >
-                <div className="flex items-start justify-between">
+                <SpatialCard
+                  onClick={() => navigate(`/projects/${project.id}/edit`)}
+                  className="cursor-pointer rounded border border-chalk-line/15 bg-blueprint-ink/50 p-6 transition-all hover:border-brass/40"
+                >
+                  <CardThumbnailPreview
+                    projectId={String(project.id)}
+                    isHovered={hoveredCardId === String(project.id)}
+                    onHoverStart={startHover}
+                    onHoverEnd={stopHover}
+                  />
+                  <div className="flex items-start justify-between">
                   <div className="flex-1">
                     <div className="flex items-center gap-2 mb-2">
                       <span className="h-2 w-2 rounded-full bg-signal-cyan" />
@@ -525,6 +538,7 @@ export default function Dashboard() {
                   </span>
                 </div>
               </SpatialCard>
+            </div>
             ))}
           </div>
         )}
