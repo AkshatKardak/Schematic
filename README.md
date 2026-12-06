@@ -88,7 +88,6 @@ Schematic/
 │   │   └── services/       # Graph sync, deterministic registry, AI cascade, parsers, PDF/PPTX exporters
 │   ├── tests/              # Pytest API, migration, graph SPOF, and registry unit/integration suite
 │   └── requirements.txt
-├── docs/                   # Design specifications
 ├── frontend/
 │   ├── e2e/                # Playwright hero corridor, continuous scroll, and smoke specs
 │   ├── public/             # Static public images and icons
