@@ -8,6 +8,8 @@ import type { Scene, Stage, StageConfig } from '../lib/types'
 import InlinePulse from '../components/Spinner'
 import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 import GraphFlow3DScene from '../components/GraphFlow3DScene'
+import { ChapterTransitionText } from '../components/ChapterTransitionText'
+import useReducedMotion from '../hooks/useReducedMotion'
 import { Mic, Volume2, VolumeX, Eye, EyeOff, Play, Pause, ChevronRight } from 'lucide-react'
 
 type PresentableStage = Stage | (StageConfig & { presenter_notes?: string; narration_asset_id?: string | null })
@@ -57,6 +59,7 @@ export default function PresentationMode() {
   const [showPresenterNotes, setShowPresenterNotes] = useState(false)
   const [isPlayingAudio, setIsPlayingAudio] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
+  const reducedMotion = useReducedMotion()
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const { data: scene, isLoading } = useQuery<Scene>({
@@ -183,12 +186,14 @@ export default function PresentationMode() {
             <span className="text-chalk-line/30">|</span>
             <span className="text-chalk-line/70">{scene.title || 'SYSTEM TOPOLOGY'}</span>
           </p>
-          <h1 className="font-display text-3xl md:text-5xl font-bold mb-4 tracking-tight leading-tight">
-            {currentStage?.title}
-          </h1>
-          <p className="font-body text-chalk-line text-sm md:text-base leading-relaxed max-w-lg">
-            {currentStage?.description ?? ''}
-          </p>
+          <ChapterTransitionText
+            title={currentStage?.title || ''}
+            caption={currentStage?.description ?? ''}
+            isActive={true}
+            reducedMotion={reducedMotion}
+            titleClassName="font-display text-3xl md:text-5xl font-bold mb-4 tracking-tight leading-tight"
+            captionClassName="font-body text-chalk-line text-sm md:text-base leading-relaxed max-w-lg"
+          />
         </div>
       </div>
 

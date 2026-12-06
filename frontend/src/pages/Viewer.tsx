@@ -7,6 +7,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import type { Scene, Stage, StageConfig } from '../lib/types'
 import InlinePulse from '../components/Spinner'
+import { ChapterTransitionText } from '../components/ChapterTransitionText'
 import ViewerFeedbackModal from '../components/ViewerFeedbackModal'
 import CanvasErrorBoundary from '../components/CanvasErrorBoundary'
 import useReducedMotion from '../hooks/useReducedMotion'
@@ -201,8 +202,12 @@ export default function Viewer() {
           <section key={getStageId(stage) ?? `${stage.title}-${index}`} id={`stage-${index}`} className="content-visibility-auto flex min-h-screen items-end justify-start pb-24 sm:pb-10 pl-4 sm:pl-10 pr-4">
             <div className="pointer-events-auto max-w-xs sm:max-w-sm rounded-sm border border-steel-border bg-blueprint-ink/90 backdrop-blur-sm p-5 shadow-lg">
               <p className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-signal-cyan">STEP {String(index + 1).padStart(2, '0')} / {String(stageList.length).padStart(2, '0')}</p>
-              <h2 className="mb-2 font-display text-lg sm:text-xl font-bold">{stage.title}</h2>
-              <p className="font-body text-sm leading-relaxed text-chalk-line">{stage.description ?? ''}</p>
+              <ChapterTransitionText
+                title={stage.title}
+                caption={stage.description ?? ''}
+                isActive={index === activeIdx}
+                reducedMotion={reducedMotion}
+              />
             </div>
           </section>
         ))}
