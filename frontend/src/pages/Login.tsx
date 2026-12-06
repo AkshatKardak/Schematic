@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { SignIn } from '@clerk/clerk-react'
 import AuthLeftPanel from '../components/AuthLeftPanel'
 import LoginAnimationOverlay from '../components/LoginAnimationOverlay'
@@ -45,7 +45,7 @@ export default function Login() {
   }
 
   return (
-    <main className="h-screen w-screen flex bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink overflow-hidden">
+    <main className="min-h-screen lg:h-screen w-screen flex flex-col lg:flex-row bg-blueprint-ink text-blueprint-paper selection:bg-brass selection:text-blueprint-ink overflow-x-hidden lg:overflow-hidden">
       {/* Cinematic Post-Login GSAP Animation Overlay */}
       {showAuthAnimation && (
         <LoginAnimationOverlay
@@ -64,30 +64,20 @@ export default function Login() {
         <div className="pointer-events-none absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-signal-cyan/5 blur-3xl" />
 
         <div className="w-full max-w-md my-auto relative z-10 flex flex-col items-center">
-          {/* Mobile Logo */}
-          <div className="lg:hidden mb-8 text-center">
-            <Link to="/" className="font-heading font-extrabold text-brass text-2xl tracking-widest uppercase">
-              SCHEMATIC
-            </Link>
-            <p className="font-mono text-[10px] text-chalk-line/50 uppercase tracking-widest mt-1">
-              3D Spatial Flow Engine
-            </p>
-          </div>
-
           <div className="w-full flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-brass animate-pulse" />
-              <span className="font-mono text-[10px] uppercase tracking-widest text-brass font-bold">
-                ARCHITECT AUTHENTICATION
+              <span className="font-mono text-[11px] uppercase tracking-widest text-brass font-bold">
+                Sign in
               </span>
             </div>
             <button
               type="button"
               onClick={handlePreviewAnimation}
-              className="rounded border border-brass/40 bg-brass/10 px-2 py-0.5 font-mono text-[9px] uppercase tracking-widest text-brass hover:bg-brass hover:text-blueprint-ink transition-colors"
-              title="Preview GSAP Login Animation"
+              className="rounded border border-brass/40 bg-brass/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-brass hover:bg-brass hover:text-blueprint-ink transition-colors"
+              title="Watch a short preview"
             >
-              ▶ Preview Animation
+              See a quick preview
             </button>
           </div>
 
