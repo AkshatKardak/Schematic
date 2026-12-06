@@ -177,9 +177,14 @@ export default function Viewer() {
   useEffect(() => {
     if (reducedMotion || !isAutoPlaying || !scene || stageList.length <= 1) return
 
-    const pauseOnManualScroll = () => setIsAutoPlaying(false)
+    let isAutoScrolling = false
+    let autoScrollTimer: number | null = null
+    const pauseOnManualScroll = () => {
+      if (!isAutoScrolling) setIsAutoPlaying(false)
+    }
     window.addEventListener('wheel', pauseOnManualScroll, { passive: true, once: true })
     window.addEventListener('touchstart', pauseOnManualScroll, { passive: true, once: true })
+    window.addEventListener('scroll', pauseOnManualScroll, { passive: true })
 
     const timer = window.setInterval(() => {
       setActiveIdx((prev) => {
@@ -190,16 +195,23 @@ export default function Viewer() {
         }
         const el = document.getElementById(`stage-${next}`)
         if (el && typeof el.scrollIntoView === 'function') {
+          isAutoScrolling = true
+          if (autoScrollTimer) window.clearTimeout(autoScrollTimer)
+          autoScrollTimer = window.setTimeout(() => {
+            isAutoScrolling = false
+          }, 700)
           el.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }
         return next
       })
-    }, 3600)
+    }, 5500)
 
     return () => {
       window.clearInterval(timer)
+      if (autoScrollTimer) window.clearTimeout(autoScrollTimer)
       window.removeEventListener('wheel', pauseOnManualScroll)
       window.removeEventListener('touchstart', pauseOnManualScroll)
+      window.removeEventListener('scroll', pauseOnManualScroll)
     }
   }, [reducedMotion, isAutoPlaying, scene, stageList.length])
 

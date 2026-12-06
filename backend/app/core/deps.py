@@ -127,7 +127,7 @@ async def get_current_user(
                 raise credentials_exc
             user_id = int(raw_sub)
         except Exception as e:
-            logger.error(f"AUTH DEBUG: token decode error: {e}")
+            logger.debug("token decode failed: %s", e)
             raise credentials_exc
 
         result = await db.execute(select(User).where(User.id == user_id))
